@@ -115,17 +115,26 @@ Name: Shipping [decided]
 
 Id: 9
 Type: use-case
-Name: Create eBay listing and review [decided 2026-10-27, changed]
+Name: Create eBay listing and review [decided 2026-10-27, changed twice]
 
-- eBay offers no draft API to individuals (see docs/spikes/ebay-api.md). Therefore the app's
-  Summary step is the real review: it shows the complete listing exactly as it will be published,
-  including the eBay fee preview.
-- On confirm the app publishes the listing via the Inventory API and opens the live listing
-  (https://www.ebay.de/itm/<id>) in the system browser. Corrections after that are made on ebay.de
-  or through the app (update offer).
-- Until published, the offer exists only locally plus as an unpublished eBay offer, so a wizard can
-  be abandoned without anything going live.
-- Offer status in the app: draft -> published -> (later) sold / ended.
+Requirement: I review the article on ebay.de before it is online. The app must not put a
+listing live by itself; it creates drafts only.
+
+Constraint: eBay offers no draft API to individuals (docs/spikes/ebay-api.md). Both Inventory
+API publishOffer and Trading API AddItem make a listing live.
+
+Implementation: scheduled listing as the draft equivalent.
+- The app creates the complete listing via the Inventory API with listingStartDate in the future
+  (default: 24 h ahead, configurable). eBay validates it fully at that point and reports errors.
+- Scheduled listings appear in Seller Hub on ebay.de under "Geplant" (scheduled). There I review,
+  edit, start immediately, or delete it. Nothing is online until the start time.
+- The app opens the scheduled listing on ebay.de in the system browser right after creating it.
+- The app's Summary step still shows everything before creation, including the fee preview.
+- Offer status in the app: draft -> scheduled -> (later) live / sold / ended.
+- To verify in the sandbox spike: minimum lead time for listingStartDate, whether ebay.de charges
+  a fee for a scheduled start for private sellers, and that scheduled listings are editable in
+  Seller Hub. Fallback if scheduling is unusable: browser automation that fills the ebay.de
+  listing form (which autosaves a real draft), or publish from the app after review there.
 
 Id: 10
 Type: non-functional
