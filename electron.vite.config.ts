@@ -6,7 +6,9 @@ export default defineConfig({
   main: {
     resolve: { alias: { '@shared': resolve('src/shared') } }
   },
-  preload: {},
+  preload: {
+    resolve: { alias: { '@shared': resolve('src/shared') } }
+  },
   renderer: {
     resolve: {
       alias: {

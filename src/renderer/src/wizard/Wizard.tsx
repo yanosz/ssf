@@ -1,0 +1,53 @@
+import { useState } from 'react'
+import type { Offer } from '@shared/types'
+import { PicturesStep } from './PicturesStep'
+import { STEPS } from './steps'
+
+interface Props {
+  offer: Offer
+  otherOffers: Offer[]
+  onChange: (offer: Offer) => void
+  onClose: () => void
+}
+
+export function Wizard({ offer, otherOffers, onChange, onClose }: Props): React.JSX.Element {
+  const [stepIndex, setStepIndex] = useState(0)
+  const step = STEPS[stepIndex]
+  const canContinue = step.key !== 'pictures' || offer.pictureIds.length > 0
+
+  return (
+    <div className="wizard">
+      <ol className="steps">
+        {STEPS.map((s, i) => (
+          <li key={s.key} className={i === stepIndex ? 'active' : i < stepIndex ? 'done' : ''}>
+            {s.label}
+          </li>
+        ))}
+      </ol>
+      <div className="wizard-body">
+        {step.key === 'pictures' ? (
+          <PicturesStep offer={offer} otherOffers={otherOffers} onChange={onChange} />
+        ) : (
+          <section>
+            <h2>{step.label}</h2>
+            <p className="muted">Noch nicht umgesetzt.</p>
+          </section>
+        )}
+      </div>
+      <footer className="wizard-footer">
+        <button onClick={onClose}>Schließen</button>
+        <span className="spacer" />
+        <button disabled={stepIndex === 0} onClick={() => setStepIndex(stepIndex - 1)}>
+          Zurück
+        </button>
+        <button
+          className="primary"
+          disabled={!canContinue || stepIndex === STEPS.length - 1}
+          onClick={() => setStepIndex(stepIndex + 1)}
+        >
+          Weiter
+        </button>
+      </footer>
+    </div>
+  )
+}

@@ -1,8 +1,73 @@
+import { useCallback, useEffect, useState } from 'react'
+import type { AppConfig, Offer } from '@shared/types'
+import { api } from './api'
+import { OfferList } from './components/OfferList'
+import { Settings } from './components/Settings'
+import { Wizard } from './wizard/Wizard'
+
+type View = { kind: 'list' } | { kind: 'settings' } | { kind: 'wizard'; offerId: string }
+
 function App(): React.JSX.Element {
+  const [config, setConfig] = useState<AppConfig | null>(null)
+  const [offers, setOffers] = useState<Offer[]>([])
+  const [view, setView] = useState<View>({ kind: 'list' })
+
+  const reloadOffers = useCallback(() => api.listOffers().then(setOffers), [])
+
+  useEffect(() => {
+    api.getConfig().then(setConfig)
+    reloadOffers()
+  }, [reloadOffers])
+
+  const updateOffer = useCallback((offer: Offer) => {
+    setOffers((list) => list.map((o) => (o.id === offer.id ? offer : o)))
+    api
+      .saveOffer(offer)
+      .then((saved) => setOffers((list) => list.map((o) => (o.id === saved.id ? saved : o))))
+  }, [])
+
+  if (!config) return <main />
+
+  const needsFolder = !config.pictureFolder
+  const current = view.kind === 'wizard' ? offers.find((o) => o.id === view.offerId) : undefined
+
   return (
     <main>
-      <h1>ebay-sell</h1>
-      <p>Wizard not implemented yet. See docs/reqs.txt.</p>
+      <header className="row">
+        <h1>ebay-sell</h1>
+        <span className="spacer" />
+        {view.kind !== 'list' && (
+          <button className="link" onClick={() => setView({ kind: 'list' })}>
+            Angebote
+          </button>
+        )}
+        <button className="link" onClick={() => setView({ kind: 'settings' })}>
+          Einstellungen
+        </button>
+      </header>
+
+      {view.kind === 'settings' || needsFolder ? (
+        <Settings config={config} onChange={setConfig} />
+      ) : current ? (
+        <Wizard
+          offer={current}
+          otherOffers={offers.filter((o) => o.id !== current.id)}
+          onChange={updateOffer}
+          onClose={() => setView({ kind: 'list' })}
+        />
+      ) : (
+        <OfferList
+          offers={offers}
+          onNew={() =>
+            api.createOffer().then((offer) => {
+              setOffers((list) => [offer, ...list])
+              setView({ kind: 'wizard', offerId: offer.id })
+            })
+          }
+          onOpen={(offer) => setView({ kind: 'wizard', offerId: offer.id })}
+          onDelete={(offer) => api.deleteOffer(offer.id).then(reloadOffers)}
+        />
+      )}
     </main>
   )
 }
