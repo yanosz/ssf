@@ -68,6 +68,13 @@ Name: Item identification and offer drafting [decided]
   short, mentions condition and that it is a private sale), eBay category suggestion, item specifics.
 - AI proposes a meaningful picture order (hero picture first) from the selection.
 - Everything AI produces is a proposal shown in the wizard and editable before continuing.
+- Listing text style [decided 2026-10-27]:
+  - Auctions (title, description, item specifics) are in German.
+  - Description is very brief and factual, no flourish, no marketing language.
+  - The most important product details are given as bullet points (e.g. brand, model, size,
+    year, key specs).
+  - Every description contains the line "Lieferumfang wie abgebildet".
+  - Plus the private-sale line from Id 11.
 
 Id: 6
 Type: use-case
