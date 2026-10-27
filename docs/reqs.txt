@@ -225,3 +225,19 @@ Name: README.md
 The project has a brief README.md explaining how to use the app: setup (eBay developer keys,
 Anthropic API key, picture folder), running it, and the wizard steps. The reader knows the app's
 purpose; do not repeat the motivation. Keep it current when setup or commands change.
+
+Id: 19
+Type: use-case
+Name: Correct the AI draft with feedback [decided 2026-10-27]
+
+- If the identification is wrong or the draft describes the article poorly, I can type free-text
+  feedback in the Artikel step (e.g. "Das ist kein Bosch, sondern Makita, Modell DHP453, Akku
+  fehlt").
+- The app sends the feedback together with the pictures and the current draft to the LLM, which
+  returns an updated draft (identification, title, bullet points, description, category, item
+  specifics, size/weight estimate). The updated draft replaces the proposal; my manual edits in
+  other fields are kept where possible.
+- Feedback can be given repeatedly. Each round stays in the offer's history so the context is
+  available for the next round and I can see what changed.
+- Same model and prompt module as Id 5 and Id 13; feedback is an additional conversation turn,
+  not a new prompt from scratch.
