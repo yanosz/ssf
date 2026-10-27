@@ -21,8 +21,20 @@ Keep that file the single source of truth: when a decision is made in conversati
   or the OS keychain. Never log them.
 - eBay API calls run against the sandbox until a listing flow has been verified end to end.
 - Do not add npm dependencies beyond the stack in `docs/reqs.txt` without a short note why.
+- During development, explore and verify external APIs (eBay, Anthropic, DHL) with `curl` from the
+  shell, not with built-in fetch tools or ad-hoc scripts. Save useful calls as shell snippets under
+  `docs/spikes/`. This is about the dev workflow only; the app itself uses normal HTTP clients.
+- Scaffold layout: `src/main` (Electron main), `src/preload`, `src/renderer/src` (React),
+  `src/shared` (pure logic shared by main and renderer, imported as `@shared/*`; this is where
+  unit-tested code lives).
 
 ## Commands
 
-Not scaffolded yet. Once the project exists, the standard commands are expected to be:
-`pnpm install`, `pnpm dev`, `pnpm test`, `pnpm lint`, `pnpm build`. Update this section when they exist.
+pnpm is installed in `~/.local/bin` (not on the default PATH of non-interactive shells).
+
+- `pnpm install` - install dependencies (downloads Electron)
+- `pnpm dev` - run the app with hot reload
+- `pnpm test` / `pnpm test:watch` - Vitest unit tests (`src/**/*.test.ts`)
+- `pnpm lint`, `pnpm typecheck`, `pnpm format`
+- `pnpm check` - lint + typecheck + test; run before every commit
+- `pnpm build:mac` - package for macOS (only meaningful on a Mac)

@@ -1,7 +1,8 @@
 node_modules/
 dist/
 out/
+.eslintcache
+*.log*
 .env
 .env.*
-*.log
 .DS_Store
