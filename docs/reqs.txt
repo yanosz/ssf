@@ -195,3 +195,11 @@ Name: Open points
 - [open] Exact iCloud folder path on the Mac and whether HEIC arrives or JPEG.
 - [open] Whether Sofort-Kaufen should be on by default.
 - [open] DHL price table source and update cadence.
+
+Id: 18
+Type: non-functional
+Name: README.md
+
+The project has a brief README.md explaining how to use the app: setup (eBay developer keys,
+Anthropic API key, picture folder), running it, and the wizard steps. The reader knows the app's
+purpose; do not repeat the motivation. Keep it current when setup or commands change.
