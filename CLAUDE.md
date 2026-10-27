@@ -21,8 +21,9 @@ Keep that file the single source of truth: when a decision is made in conversati
   shell). `pnpm dev` opens a real window there. To verify UI changes: run `pnpm dev` in the
   background, wait for the window with `xdotool search --name '^ebay-sell$'`, capture it with
   `import -window <id> shot.png` and look at the image. Stop with `pkill -f "electron-vit[e] dev"` (the bracket keeps pkill from matching its own shell).
-- Secrets (Anthropic API key, eBay OAuth credentials) never go into the repo. Use `.env` (ignored)
-  or the OS keychain. Never log them.
+- Secrets (Anthropic API key, eBay OAuth credentials) never go into the repo. Use `.env` (ignored,
+  variables documented in `.env.example`) or the OS keychain. Never log them. When adding a
+  variable, add it to `.env.example` too.
 - eBay API calls run against the sandbox until a listing flow has been verified end to end.
 - Do not add npm dependencies beyond the stack in `docs/reqs.txt` without a short note why.
 - During development, explore and verify external APIs (eBay, Anthropic, DHL) with `curl` from the
