@@ -1,0 +1,185 @@
+ebay-sell requirements
+======================
+Format: one block per requirement. Ids are stable, append new ones, never renumber.
+Types: use-case | non-functional | constraint | open
+Status in [brackets] where relevant: [decided] [assumed] [open]
+
+Id: 1
+Type: use-case
+Name: Purpose
+
+I (private person, Jan) need this app to sell old personal stuff on eBay Germany with minimum effort.
+The overall goal is to empty the basement. A minimal tolerable price is good enough; there is hardly
+any incentive to earn a few euros more, but a strong one to not have a pile in the living room.
+
+Core flow (one offer):
+1. App waits for new pictures and shows older, unused pictures.
+2. I select the pictures that belong to one offer (n:m, a picture can serve several offers).
+3. App identifies the item, drafts the offer (German title, description, category, item specifics).
+4. I describe the condition (known defects, missing parts, etc.).
+5. App proposes price and shipping options; I confirm whether shipping makes sense or pickup only.
+6. App creates a draft on eBay with all metadata and opens it in the system browser.
+7. I review on ebay.de, adjust, publish.
+
+Id: 2
+Type: non-functional
+Name: Tech stack [decided]
+
+- Runtime: Electron, TypeScript (strict).
+- Renderer: React.
+- Build/dev: pnpm, electron-vite.
+- Tests: Vitest.
+- Lint/format: ESLint, Prettier.
+- AI: Anthropic API (Claude, vision-capable model) for all AI-related queries.
+- Target: macOS (Apple Silicon). Pictures are taken on iPhone and arrive via iCloud.
+- Development: Linux. Everything must build and run tests on Linux; macOS-specific parts
+  (packaging, opening system browser, default paths) behind small adapters.
+
+Id: 3
+Type: non-functional
+Name: UX [decided]
+
+Wizard-like flow with one step per screen: Pictures -> Item & Description -> Condition ->
+Price & Shipping -> Summary -> "Open on eBay". Back/forward navigation, state is kept so a wizard
+can be left and resumed. The final step opens the eBay draft in the system browser; the app itself
+never embeds eBay pages. Minimal UI, no theming work beyond defaults.
+
+Id: 4
+Type: use-case
+Name: Picture intake [decided]
+
+- App watches one configurable folder (e.g. an iCloud Drive folder the iPhone syncs to) for new
+  image files (JPEG, HEIC, PNG). New files appear in the picture pane without manual refresh.
+- Older pictures in the folder are shown too, newest first.
+- Pictures already assigned to an offer are visibly marked as used; they can still be selected for
+  another offer (n:m).
+- HEIC must be displayable in the app (convert to JPEG for display and for upload to eBay).
+- The app never moves or deletes source pictures.
+
+Id: 5
+Type: use-case
+Name: Item identification and offer drafting [decided]
+
+- From the selected pictures, AI identifies the item: type, brand, model, variant where visible.
+- If vendor data is available (manufacturer specs: name, dimensions, weight, EAN), use it for
+  title, item specifics and shipping estimation. Source: AI knowledge plus eBay catalog/product
+  lookup where the API offers it.
+- AI drafts in German: title (eBay limit 80 chars), description (plain text/simple HTML, honest,
+  short, mentions condition and that it is a private sale), eBay category suggestion, item specifics.
+- AI proposes a meaningful picture order (hero picture first) from the selection.
+- Everything AI produces is a proposal shown in the wizard and editable before continuing.
+
+Id: 6
+Type: use-case
+Name: Condition input [decided]
+
+- I enter condition as free text (known defects, missing parts, age, usage) and pick an eBay
+  condition value (Neu, Neu: sonstige, Sehr gut, Gut, Akzeptabel, Defekt).
+- AI merges my condition text into the description without hiding defects.
+
+Id: 7
+Type: use-case
+Name: Pricing [decided]
+
+- AI estimates the item's value based on identification and condition.
+- App queries eBay (Browse API, completed/sold or active comparable listings on ebay.de) for
+  comparable items and shows a small comps list (title, price, link).
+- Proposal aims at the lower end: a "minimal tolerable price" that sells fast, not market maximum.
+- Listing format: auction. Start price = minimal tolerable price, plus optional Sofort-Kaufen
+  (buy-it-now) price proposed by AI. Both are editable.
+- Duration: default 7 days [assumed].
+
+Id: 8
+Type: use-case
+Name: Shipping [decided]
+
+- Local pickup is always offered on every listing.
+- Shipping (DHL Germany) is additionally offered when it makes sense; the app proposes yes/no
+  (based on size, weight, value vs. shipping cost), I decide.
+- Buyer pays shipping at DHL list price; shipping is never included in the item price.
+- Size and weight: from vendor data if available, otherwise AI estimate from pictures and item type.
+- Box size = item dimensions + 10 cm on each dimension. Map the box to the DHL tier
+  (Päckchen S/M, Paket 2/5/10/20/31,5 kg; dimension limits per tier). DHL price table is
+  configuration in the app (JSON), easy to update when DHL changes prices.
+- Items that exceed DHL limits or are impractical to ship default to pickup only.
+
+Id: 9
+Type: use-case
+Name: Create eBay draft and review [decided]
+
+- App creates an item draft on eBay via the Sell Listing API (createItemDraft) with pictures,
+  title, description, category, item specifics, condition, price, format, shipping and pickup.
+- App opens the returned draft URL in the system browser. I review, adjust and publish on ebay.de.
+- After opening, the offer status in the app becomes "handed over"; the app does not need to
+  track the live listing (nice to have later: pull sold status).
+
+Id: 10
+Type: non-functional
+Name: eBay integration [decided, verify]
+
+- eBay developer account, OAuth 2.0 user token (authorization code flow, loopback redirect in
+  Electron), scopes for Listing (item draft) and Browse APIs. Refresh token stored in OS keychain
+  or encrypted local file.
+- Marketplace EBAY_DE, currency EUR, language de-DE.
+- Verify in a first spike: the Listing API createItemDraft endpoint
+  (sell/listing/v1_beta/item_draft) supports EBAY_DE and auction format. Documentation could not
+  be retrieved during planning. Fallback if unsupported: Sell Inventory + Offer APIs (publishOffer),
+  with review happening on the live listing, or Trading API AddItem/VerifyAddItem.
+- Use eBay sandbox until the full flow works once end to end.
+
+Id: 11
+Type: non-functional
+Name: Listing defaults [decided]
+
+- Private seller: "Privatverkauf, keine Rücknahme, keine Garantie oder Gewährleistung"
+  in every description; returns excluded in listing settings.
+- Pictures uploaded in eBay's required format (JPEG, max 12 per listing, min 500 px).
+- Payment: eBay managed payments, no extra configuration.
+
+Id: 12
+Type: non-functional
+Name: Local state [decided]
+
+- Local store (SQLite via better-sqlite3, or JSON files if simpler) in the app's user data dir.
+- Entities: Picture (path, hash, taken-at, used-in-offers), Offer (wizard data, AI proposals,
+  my edits, eBay draft id/url), Status (draft, handed over, sold, cancelled).
+- Wizard can be resumed from any step; offer history is visible in a simple list.
+
+Id: 13
+Type: non-functional
+Name: AI usage [decided]
+
+- All AI calls go through one module with typed request/response (JSON output, validated).
+- Prompts live in the repo as versioned files; responses are parsed defensively.
+- Pictures are downscaled before sending to the API (cost, speed).
+- Cost per offer should stay in the low cents range; cache identification results per offer.
+
+Id: 14
+Type: non-functional
+Name: Testing [decided]
+
+Unit tests (Vitest) for core logic only: pricing proposal, DHL tier mapping, box size calculation,
+data model and store, AI response parsing, eBay payload building. No E2E tests for the Electron UI.
+
+Id: 15
+Type: non-functional
+Name: Security and secrets [decided]
+
+Anthropic API key and eBay credentials never in the repo. `.env` (git-ignored) for development,
+OS keychain for the packaged app. No telemetry, no cloud besides Anthropic and eBay APIs.
+
+Id: 16
+Type: constraint
+Name: Scope
+
+Single user, single eBay account, single marketplace (ebay.de). No multi-account, no multi-language
+listings, no inventory management, no order fulfilment beyond what eBay provides.
+
+Id: 17
+Type: open
+Name: Open points
+
+- [open] Confirm EBAY_DE and auction support in the Listing API draft endpoint (see Id 10).
+- [open] Exact iCloud folder path on the Mac and whether HEIC arrives or JPEG.
+- [open] Default auction duration (7 days assumed) and whether Sofort-Kaufen should be on by default.
+- [open] DHL price table source and update cadence.
