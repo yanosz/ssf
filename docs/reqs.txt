@@ -108,26 +108,32 @@ Name: Shipping [decided]
 
 Id: 9
 Type: use-case
-Name: Create eBay draft and review [decided]
+Name: Create eBay listing and review [decided 2026-10-27, changed]
 
-- App creates an item draft on eBay via the Sell Listing API (createItemDraft) with pictures,
-  title, description, category, item specifics, condition, price, format, shipping and pickup.
-- App opens the returned draft URL in the system browser. I review, adjust and publish on ebay.de.
-- After opening, the offer status in the app becomes "handed over"; the app does not need to
-  track the live listing (nice to have later: pull sold status).
+- eBay offers no draft API to individuals (see docs/spikes/ebay-api.md). Therefore the app's
+  Summary step is the real review: it shows the complete listing exactly as it will be published,
+  including the eBay fee preview.
+- On confirm the app publishes the listing via the Inventory API and opens the live listing
+  (https://www.ebay.de/itm/<id>) in the system browser. Corrections after that are made on ebay.de
+  or through the app (update offer).
+- Until published, the offer exists only locally plus as an unpublished eBay offer, so a wizard can
+  be abandoned without anything going live.
+- Offer status in the app: draft -> published -> (later) sold / ended.
 
 Id: 10
 Type: non-functional
-Name: eBay integration [decided, verify]
+Name: eBay integration [decided 2026-10-27]
 
-- eBay developer account, OAuth 2.0 user token (authorization code flow, loopback redirect in
-  Electron), scopes for Listing (item draft) and Browse APIs. Refresh token stored in OS keychain
-  or encrypted local file.
-- Marketplace EBAY_DE, currency EUR, language de-DE.
-- Verify in a first spike: the Listing API createItemDraft endpoint
-  (sell/listing/v1_beta/item_draft) supports EBAY_DE and auction format. Documentation could not
-  be retrieved during planning. Fallback if unsupported: Sell Inventory + Offer APIs (publishOffer),
-  with review happening on the live listing, or Trading API AddItem/VerifyAddItem.
+- eBay developer account (free), app keys for sandbox and production.
+- OAuth 2.0 authorization code flow with loopback redirect in Electron. Scopes: sell.inventory,
+  sell.account; application token (client credentials) for the Browse API. Refresh token stored
+  in OS keychain or encrypted local file.
+- Marketplace EBAY_DE, currency EUR, Content-Language de-DE.
+- APIs: Inventory API (inventory item, offer, get_listing_fees, publish), Account API (one-time
+  setup of fulfillment/payment/return business policies and one inventory location = my address),
+  Browse API (price comps, active listings only), picture upload API to be chosen in a spike.
+- The Sell Listing API (item drafts) is a limited-release partner API and not available; do not
+  plan with it.
 - Use eBay sandbox until the full flow works once end to end.
 
 Id: 11
@@ -182,7 +188,10 @@ Id: 17
 Type: open
 Name: Open points
 
-- [open] Confirm EBAY_DE and auction support in the Listing API draft endpoint (see Id 10).
+- [open] Sofort-Kaufen on auctions is not a field in Inventory API offers. Decide: auction only,
+  or Trading API for that feature (docs/spikes/ebay-api.md).
+- [open] Picture upload API (Media API vs. Trading API UploadSiteHostedPictures).
+- [open] Register eBay developer account and sandbox keys; run the curl spike end to end.
 - [open] Exact iCloud folder path on the Mac and whether HEIC arrives or JPEG.
 - [open] Whether Sofort-Kaufen should be on by default.
 - [open] DHL price table source and update cadence.
