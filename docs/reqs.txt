@@ -176,8 +176,9 @@ Name: Security and secrets [decided 2026-10-27]
 
 - Anthropic: plain API key. Workload Identity Federation was considered and rejected: it needs an
   OIDC issuer with signed JWTs and a JWKS endpoint, which this desktop app does not have and eBay
-  does not provide (no OpenID Connect discovery, opaque access tokens). Protect the key with a
-  monthly spend limit in the Anthropic Console.
+  does not provide (no OpenID Connect discovery, opaque access tokens).
+- Spend limit: none configured as of 2026-10-27. The key runs on promo credits ($100 per month),
+  so a limit is not needed yet. Revisit when the account moves to paid usage.
 - eBay: OAuth 2.0 user login once in the browser, refresh token (18 months) stored locally.
 - Keys never in the repo. `.env` (git-ignored, documented in `.env.example`) for development,
   macOS keychain for the packaged app. No telemetry, no cloud besides Anthropic and eBay APIs.
