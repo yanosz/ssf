@@ -17,6 +17,10 @@ Keep that file the single source of truth: when a decision is made in conversati
   AI response parsing, eBay payload building. No E2E tests for the Electron UI.
 - Development happens on Linux, the app targets macOS. Everything must build and test on Linux.
   macOS-only behaviour (packaging, system browser, file system paths) stays behind small adapters.
+- The dev machine is a graphical ThinLinc session (IDE on X display `:10`, `DISPLAY` is set in the
+  shell). `pnpm dev` opens a real window there. To verify UI changes: run `pnpm dev` in the
+  background, wait for the window with `xdotool search --name '^ebay-sell$'`, capture it with
+  `import -window <id> shot.png` and look at the image. Stop with `pkill -f "electron-vite dev"`.
 - Secrets (Anthropic API key, eBay OAuth credentials) never go into the repo. Use `.env` (ignored)
   or the OS keychain. Never log them.
 - eBay API calls run against the sandbox until a listing flow has been verified end to end.
