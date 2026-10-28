@@ -36,14 +36,16 @@ export function businessDaysBetween(from: Date, to: Date): number {
   return count
 }
 
+export const HANDLING_DAYS_MAX = 30
+
 /**
- * The eBay handling time to declare so that shipping on `shipBy` keeps the promise: business
- * days from the expected auction end to the ship-by date, rounded up to an allowed value.
- * Capped at 30 (eBay's maximum); a date before the auction end gives 0 and is a warning case.
+ * The eBay handling time to declare so that shipping on `shipBy` keeps the promise even for a
+ * Sofort-Kaufen on the first day: business days from the earliest possible sale to the ship-by
+ * date, rounded up to an allowed value. null when more than eBay's maximum of 30 would be needed.
  */
-export function handlingDaysFor(auctionEnd: Date, shipBy: Date): number {
-  const needed = businessDaysBetween(auctionEnd, shipBy)
-  return HANDLING_DAYS_ALLOWED.find((v) => v >= needed) ?? 30
+export function handlingDaysFor(earliestSale: Date, shipBy: Date): number | null {
+  const needed = businessDaysBetween(earliestSale, shipBy)
+  return HANDLING_DAYS_ALLOWED.find((v) => v >= needed) ?? null
 }
 
 /** Expected auction end if it starts now: now + duration days. */

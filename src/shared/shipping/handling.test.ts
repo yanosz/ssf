@@ -25,12 +25,13 @@ describe('businessDaysBetween', () => {
 })
 
 describe('handlingDaysFor', () => {
-  it('rounds up to an allowed eBay value and caps at 30', () => {
-    const end = parseIsoDate('2026-11-06')
-    expect(handlingDaysFor(end, parseIsoDate('2026-11-07'))).toBe(0)
-    expect(handlingDaysFor(end, parseIsoDate('2026-11-09'))).toBe(1)
-    expect(handlingDaysFor(end, parseIsoDate('2026-11-18'))).toBe(10) // 8 business days -> 10
-    expect(handlingDaysFor(end, parseIsoDate('2027-03-01'))).toBe(30)
+  it('rounds up to an allowed eBay value, null beyond 30', () => {
+    const today = parseIsoDate('2026-11-06')
+    expect(handlingDaysFor(today, parseIsoDate('2026-11-07'))).toBe(0)
+    expect(handlingDaysFor(today, parseIsoDate('2026-11-09'))).toBe(1)
+    expect(handlingDaysFor(today, parseIsoDate('2026-11-18'))).toBe(10) // 8 business days -> 10
+    expect(handlingDaysFor(today, parseIsoDate('2026-12-18'))).toBe(30)
+    expect(handlingDaysFor(today, parseIsoDate('2027-03-01'))).toBeNull()
   })
 })
 

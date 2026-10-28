@@ -110,4 +110,8 @@ export interface AppConfig {
   pictureFolder: string | null
   /** Auction duration of the last offer, preselected for the next one (Id 7). */
   lastDurationDays: DurationDays
+  /** Ship-by date of the last offer (ISO date), preselected while it is still in the future (Id 26). */
+  lastShipByDate: string | null
+  /** Self-hosted LanguageTool server for spellchecking (Id 27); null = system spellchecker. */
+  languageToolUrl: string | null
 }

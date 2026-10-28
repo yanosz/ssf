@@ -350,7 +350,7 @@ button.danger {
 .item-step h3 {
   font-size: 14px;
   font-weight: 600;
-  margin-top: 8px;
+  margin-top: 4px;
 }
 
 .comps {
@@ -440,7 +440,7 @@ button.danger {
 }
 
 .mini-calendar .day {
-  padding: 4px 0;
+  padding: 2px 0;
   border-radius: 4px;
   background: transparent;
   border: 1px solid transparent;
@@ -470,4 +470,21 @@ button.danger {
 .mini-calendar .day.selected {
   background: #2f6feb;
   color: white;
+}
+
+.ship-when {
+  display: flex;
+  gap: 24px;
+  align-items: flex-start;
+}
+
+.ship-when > div {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ship-when .mini-calendar {
+  flex: none;
 }

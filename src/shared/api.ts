@@ -43,6 +43,8 @@ export interface Api {
   proposePrice(offerId: string): Promise<Offer>
   /** Remembers the auction duration for the next offer. */
   rememberDuration(days: DurationDays): Promise<AppConfig>
+  /** Remembers the ship-by date for the next offer. */
+  rememberShipByDate(iso: string): Promise<AppConfig>
 }
 
 export interface ResearchState {
@@ -79,5 +81,6 @@ export const IPC = {
   searchCategories: 'ebay:search-categories',
   getConditions: 'ebay:conditions',
   proposePrice: 'offers:propose-price',
-  rememberDuration: 'config:remember-duration'
+  rememberDuration: 'config:remember-duration',
+  rememberShipByDate: 'config:remember-ship-by-date'
 } as const

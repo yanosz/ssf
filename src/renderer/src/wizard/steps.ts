@@ -2,7 +2,8 @@ export const STEPS = [
   { key: 'pictures', label: 'Bilder' },
   { key: 'item', label: 'Artikel' },
   { key: 'condition', label: 'Zustand' },
-  { key: 'price', label: 'Preis & Versand' },
+  { key: 'price', label: 'Preis' },
+  { key: 'shipping', label: 'Versand' },
   { key: 'summary', label: 'Zusammenfassung' }
 ] as const
 

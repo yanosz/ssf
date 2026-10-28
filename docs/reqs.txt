@@ -463,15 +463,40 @@ Notes:
 
 Id: 26
 Type: use-case
-Name: Ship-by date and handling time [decided 2026-10-28]
+Name: Ship-by date and handling time [decided 2026-10-28, sharpened the same day]
 
-- In the Preis & Versand step a small month calendar asks "Wann kannst du zur Post?". I click
-  the day I will hand the parcel to DHL. The expected auction end (start today + duration) is
-  marked; days in the past are disabled.
-- The app turns that into eBay's handling time (DispatchTimeMax, business days after payment):
-  business days from the expected auction end to the chosen day, rounded up to a value ebay.de
-  allows (0-7, 10, 15, 20, 30; GeteBayDetails 2026-10-28). The step shows the resulting
-  "Bearbeitungszeit n Werktage"; a day before the auction end gives a warning.
-- Since the auction really starts when I click "Jetzt online stellen" (Id 9), the end date is
-  an estimate at this point; the Summary step recomputes the handling time at that moment.
+- The Versand page shows a small month calendar: "Wann kannst du zur Post?". I click the day I
+  will hand the parcel to DHL. Days in the past are disabled.
+- Sofort-Kaufen means the item can sell the moment the listing is live, so the page makes the
+  time frame explicit before I pick: the listing is scheduled 21 days ahead (Id 9) but I must
+  assume it is online as of today; earliest possible sale = today (Sofort-Kaufen), latest
+  possible sale = today + duration (auction end). Both days are marked in the calendar.
+- eBay's handling time (DispatchTimeMax, business days after payment) is computed from the
+  earliest possible sale, i.e. business days from today to the chosen day, rounded up to a
+  value ebay.de allows (0-7, 10, 15, 20, 30; GeteBayDetails 2026-10-28). The page shows
+  "Bearbeitungszeit n Werktage". More than 30 business days away is not possible on eBay and
+  gives a warning.
+- The Summary step recomputes the handling time when I actually put the listing online.
+- Default for a new offer is the ship-by date of the last offer, as long as it is today or
+  later [added 2026-10-28]; otherwise none.
 - No ship-by date means eBay's default of the listing (3 business days).
+
+Id: 27
+Type: non-functional
+Name: Spellchecking [decided 2026-10-28]
+
+All text fields (title, bullet points, description, condition text, feedback) are spellchecked
+against a self-hosted LanguageTool server (https://languagetool.org, API /v2/check, language
+de-DE). The server URL is configurable in Einstellungen; without a URL the fields fall back to
+the system spellchecker. Findings are shown inline in the field; nothing is changed
+automatically. Not yet implemented. Test server: https://192.168.42.202 (LanguageTool 6.8,
+self-signed certificate, verified with curl 2026-10-28).
+
+Id: 28
+Type: non-functional
+Name: Avoid scrolling [decided 2026-10-28]
+
+Wizard pages must fit the window without scrolling. When a step grows beyond that, split it into
+two pages with grouped content instead of making it scrollable (e.g. Preis and Versand are two
+pages; Artikel and Kategorie & Merkmale are candidates). Checked for every new page, together
+with Id 25.

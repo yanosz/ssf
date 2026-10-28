@@ -3,7 +3,12 @@ import { promises as fs } from 'fs'
 import { dirname, join } from 'path'
 import type { AppConfig } from '@shared/types'
 
-const DEFAULT_CONFIG: AppConfig = { pictureFolder: null, lastDurationDays: 7 }
+const DEFAULT_CONFIG: AppConfig = {
+  pictureFolder: null,
+  lastDurationDays: 7,
+  lastShipByDate: null,
+  languageToolUrl: null
+}
 
 function configFile(): string {
   return join(app.getPath('userData'), 'config.json')

@@ -4,6 +4,7 @@ import { ConditionStep } from './ConditionStep'
 import { ItemStep } from './ItemStep'
 import { PicturesStep } from './PicturesStep'
 import { PriceStep } from './PriceStep'
+import { ShippingStep } from './ShippingStep'
 import { STEPS } from './steps'
 
 interface Props {
@@ -52,6 +53,8 @@ export function Wizard({
           <ConditionStep offer={offer} onChange={onChange} />
         ) : step.key === 'price' ? (
           <PriceStep offer={offer} lastDurationDays={config.lastDurationDays} onChange={onChange} />
+        ) : step.key === 'shipping' ? (
+          <ShippingStep offer={offer} onChange={onChange} />
         ) : (
           <section>
             <h2>{step.label}</h2>

@@ -113,9 +113,14 @@ export async function registerIpc(): Promise<void> {
   )
 
   ipcMain.handle(IPC.listOffers, (): Promise<Offer[]> => store.listOffers())
-  ipcMain.handle(IPC.createOffer, async (): Promise<Offer> =>
-    store.createOffer((await loadConfig()).lastDurationDays)
-  )
+  ipcMain.handle(IPC.createOffer, async (): Promise<Offer> => {
+    const config = await loadConfig()
+    // Last used ship-by date is the default while it is still today or later (Id 26).
+    const today = new Date().toISOString().slice(0, 10)
+    const shipBy =
+      config.lastShipByDate && config.lastShipByDate >= today ? config.lastShipByDate : null
+    return store.createOffer(config.lastDurationDays, shipBy)
+  })
   ipcMain.handle(IPC.saveOffer, (_event, offer: Offer): Promise<Offer> => store.saveOffer(offer))
   ipcMain.handle(IPC.deleteOffer, (_event, id: string): Promise<void> => store.deleteOffer(id))
 
@@ -127,6 +132,12 @@ export async function registerIpc(): Promise<void> {
     const offer = await store.getOffer(id)
     openResearch(id, offer.title || offer.identification || 'Produkt')
   })
+  ipcMain.handle(IPC.rememberShipByDate, async (_event, iso: string): Promise<AppConfig> => {
+    const next = { ...(await loadConfig()), lastShipByDate: iso }
+    await saveConfig(next)
+    return next
+  })
+
   ipcMain.handle(IPC.rememberDuration, async (_event, days: DurationDays): Promise<AppConfig> => {
     const next = { ...(await loadConfig()), lastDurationDays: days }
     await saveConfig(next)

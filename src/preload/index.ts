@@ -45,7 +45,8 @@ const api: Api = {
   searchCategories: (query) => ipcRenderer.invoke(IPC.searchCategories, query),
   getConditions: (categoryId) => ipcRenderer.invoke(IPC.getConditions, categoryId),
   proposePrice: (offerId) => ipcRenderer.invoke(IPC.proposePrice, offerId),
-  rememberDuration: (days) => ipcRenderer.invoke(IPC.rememberDuration, days)
+  rememberDuration: (days) => ipcRenderer.invoke(IPC.rememberDuration, days),
+  rememberShipByDate: (iso) => ipcRenderer.invoke(IPC.rememberShipByDate, iso)
 }
 
 if (process.contextIsolated) {
