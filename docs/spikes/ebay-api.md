@@ -91,14 +91,13 @@ consent URL redirects to `signin.sandbox.ebay.com` carrying our redirect_uri (a 
 `invalid_request` instead). The login flow is scripted in `ebay-auth.sh` (url / code / refresh /
 whoami); snippets 3-5 still to run with the resulting user token.
 
-## eBay sign-in is blocked from the dev host (2026-10-28)
+## Sandbox sign-in page (2026-10-28)
 
-`signin.sandbox.ebay.com` and `signin.ebay.de` answer HTTP 403 "Something went wrong" to every
-request from the Linux dev machine (hosting network, bot protection), also in a real Firefox on the
-ThinLinc display. `www.sandbox.ebay.com`, `auth.sandbox.ebay.com` and all `api.sandbox.ebay.com`
-calls work. So the one-time user login must be done in a browser on another network (Jan's Mac or
-phone); the resulting redirect URL is pasted into the shell here and `ebay-auth.sh code` exchanges
-it. The packaged app runs on the Mac at home, where this is not an issue.
+curl gets HTTP 403 "Something went wrong" from both `signin.sandbox.ebay.com` and `signin.ebay.de`;
+that is bot protection against curl and says nothing about the network: in Firefox on the dev
+host `signin.ebay.de` loads normally. The sandbox sign-in page, however, showed eBay's
+"Something went wrong" error page (reference 0.57772117.1793187310.4301704) and later a blank
+page in the dev-host Firefox, which runs uBlock Origin. See below for the clean-profile test.
 
 ## RuName (redirect URL name)
 
