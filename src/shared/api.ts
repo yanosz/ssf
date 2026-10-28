@@ -6,7 +6,8 @@ import type {
   EbayAuthStatus,
   EbayCategory,
   Offer,
-  Picture
+  Picture,
+  SecretsStatus
 } from './types'
 
 /** API the preload script exposes to the renderer as window.api. */
@@ -63,6 +64,11 @@ export interface Api {
   saveLanguageToolUrl(url: string | null): Promise<AppConfig>
   /** Tries the server; resolves with its name and version, rejects with the reason. */
   testLanguageTool(url: string): Promise<string>
+  /** API keys for the packaged app (Id 15): status per key and saving new values. */
+  secretsStatus(): Promise<SecretsStatus>
+  saveSecrets(values: Partial<Record<keyof SecretsStatus, string>>): Promise<SecretsStatus>
+  /** Asks eBay for the current state of scheduled/live offers; returns the updated offers. */
+  refreshListingStatuses(): Promise<Offer[]>
 }
 
 export interface ResearchState {
@@ -112,5 +118,8 @@ export const IPC = {
   openExternal: 'shell:open-external',
   spellcheck: 'spellcheck:check',
   saveLanguageToolUrl: 'config:save-languagetool-url',
-  testLanguageTool: 'spellcheck:test'
+  testLanguageTool: 'spellcheck:test',
+  secretsStatus: 'secrets:status',
+  saveSecrets: 'secrets:save',
+  refreshListingStatuses: 'offers:refresh-statuses'
 } as const

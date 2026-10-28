@@ -14,8 +14,6 @@ const ChoiceSchema = z.object({
   reason: z.string().describe('Ein kurzer Satz, warum.')
 })
 
-let client: Anthropic | undefined
-
 /**
  * Lets the AI pick the best ebay.de category among eBay's own suggestions (Id 5). eBay's
  * text matching is weak for niche items; the AI knows what the item is.
@@ -24,7 +22,10 @@ export async function chooseCategory(
   item: { identification: string; title: string; categoryPath: string },
   candidates: EbayCategory[]
 ): Promise<{ category: EbayCategory | null; usage: TokenUsage }> {
-  client ??= new Anthropic()
+  if (!process.env.ANTHROPIC_API_KEY) {
+    throw new Error('Anthropic API-Schlüssel fehlt (Einstellungen > Schlüssel).')
+  }
+  const client = new Anthropic()
   const list = candidates.map((c) => `- id ${c.id}: ${c.path}`).join('\n')
   const response = await client.messages.parse({
     model: MODEL,

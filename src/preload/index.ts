@@ -58,7 +58,10 @@ const api: Api = {
   openExternal: (url) => ipcRenderer.invoke(IPC.openExternal, url),
   spellcheck: (text) => ipcRenderer.invoke(IPC.spellcheck, text),
   saveLanguageToolUrl: (url) => ipcRenderer.invoke(IPC.saveLanguageToolUrl, url),
-  testLanguageTool: (url) => ipcRenderer.invoke(IPC.testLanguageTool, url)
+  testLanguageTool: (url) => ipcRenderer.invoke(IPC.testLanguageTool, url),
+  secretsStatus: () => ipcRenderer.invoke(IPC.secretsStatus),
+  saveSecrets: (values) => ipcRenderer.invoke(IPC.saveSecrets, values),
+  refreshListingStatuses: () => ipcRenderer.invoke(IPC.refreshListingStatuses)
 }
 
 if (process.contextIsolated) {

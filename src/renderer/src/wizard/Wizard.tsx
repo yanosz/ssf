@@ -24,8 +24,17 @@ export function Wizard({
   onChange,
   onClose
 }: Props): React.JSX.Element {
-  const [stepIndex, setStepIndex] = useState(0)
+  const [stepIndex, setStepIndex] = useState(() =>
+    Math.max(
+      0,
+      STEPS.findIndex((s) => s.key === offer.lastStep)
+    )
+  )
   const step = STEPS[stepIndex]
+  const goTo = (index: number): void => {
+    setStepIndex(index)
+    onChange({ ...offer, lastStep: STEPS[index].key })
+  }
   const canContinue =
     step.key === 'pictures'
       ? offer.pictureIds.length > 0
@@ -44,7 +53,13 @@ export function Wizard({
       <ol className="steps">
         {STEPS.map((s, i) => (
           <li key={s.key} className={i === stepIndex ? 'active' : i < stepIndex ? 'done' : ''}>
-            {s.label}
+            {i < stepIndex ? (
+              <button className="step-link" onClick={() => goTo(i)}>
+                {s.label}
+              </button>
+            ) : (
+              s.label
+            )}
           </li>
         ))}
       </ol>
@@ -68,13 +83,13 @@ export function Wizard({
       <footer className="wizard-footer">
         <button onClick={onClose}>Schließen</button>
         <span className="spacer" />
-        <button disabled={stepIndex === 0} onClick={() => setStepIndex(stepIndex - 1)}>
+        <button disabled={stepIndex === 0} onClick={() => goTo(stepIndex - 1)}>
           Zurück
         </button>
         <button
           className="primary"
           disabled={!canContinue || stepIndex === STEPS.length - 1}
-          onClick={() => setStepIndex(stepIndex + 1)}
+          onClick={() => goTo(stepIndex + 1)}
         >
           Weiter
         </button>

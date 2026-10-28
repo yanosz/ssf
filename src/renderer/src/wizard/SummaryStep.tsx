@@ -159,7 +159,11 @@ export function SummaryStep({ offer, onChange }: Props): React.JSX.Element {
               <button
                 className="primary"
                 disabled={busy !== null}
-                onClick={() => run('Angebot wird online gestellt', () => api.publishNow(offer.id))}
+                onClick={() =>
+                  window.confirm(
+                    'Jetzt online stellen? Die Auktion läuft dann sofort und ist für alle sichtbar.'
+                  ) && run('Angebot wird online gestellt', () => api.publishNow(offer.id))
+                }
               >
                 Jetzt online stellen
               </button>
@@ -167,7 +171,9 @@ export function SummaryStep({ offer, onChange }: Props): React.JSX.Element {
                 className="danger"
                 disabled={busy !== null}
                 onClick={() =>
-                  run('Geplantes Angebot wird verworfen', () => api.discardListing(offer.id))
+                  window.confirm(
+                    'Geplantes Angebot bei eBay verwerfen? Das Angebot bleibt in der App.'
+                  ) && run('Geplantes Angebot wird verworfen', () => api.discardListing(offer.id))
                 }
               >
                 Verwerfen

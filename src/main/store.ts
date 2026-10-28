@@ -33,6 +33,7 @@ function emptyOffer(): Offer {
     dimensionsCm: null,
     weightKg: null,
     drafts: [],
+    lastStep: 'pictures',
     ebayCategory: null,
     ebayCategoryPickedByMe: false,
     conditionId: null,

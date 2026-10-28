@@ -652,3 +652,48 @@ button.danger {
 .row .grow {
   flex: 1;
 }
+
+.steps .step-link {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+.steps .step-link:hover {
+  text-decoration: underline;
+}
+
+.keys {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 16px;
+}
+
+.keys .row {
+  grid-column: 1 / -1;
+}
+
+.keys-details summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.keys-details summary::before {
+  content: '▸';
+  color: var(--ev-c-text-2);
+}
+
+.keys-details[open] summary::before {
+  content: '▾';
+}
+
+.keys-details summary h3 {
+  display: inline;
+  margin: 0;
+}

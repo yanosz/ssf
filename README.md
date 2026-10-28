@@ -4,7 +4,8 @@ Electron app to sell old personal stuff on eBay Germany with minimum effort (rep
 Requirements and decisions: `docs/reqs.txt`. Working conventions: `CLAUDE.md`.
 
 Setup: copy `.env.example` to `.env` and fill in the Anthropic and eBay keys (the app reads
-`.env` from the project folder in development). Then in Einstellungen: pick the picture folder,
+`.env` from the project folder in development; the packaged app takes the same keys under
+Einstellungen > Schlüssel and keeps them in the keychain). Then in Einstellungen: pick the picture folder,
 "Bei eBay anmelden…" (eBay's login in a window, once), enter PLZ and Ort, "eBay einrichten"
 (creates the payment and no-returns policies once), and optionally the URL of a LanguageTool
 server for spellchecking (click a wavy-underlined word for suggestions). In the app, pick

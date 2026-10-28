@@ -15,14 +15,11 @@ import type { TokenUsage } from '@shared/ai/cost'
 
 const MODEL = 'claude-opus-5-5'
 
-let client: Anthropic | undefined
-
 function getClient(): Anthropic {
   if (!process.env.ANTHROPIC_API_KEY) {
-    throw new Error('ANTHROPIC_API_KEY fehlt (.env)')
+    throw new Error('Anthropic API-Schlüssel fehlt (Einstellungen > Schlüssel).')
   }
-  client ??= new Anthropic()
-  return client
+  return new Anthropic()
 }
 
 function imageBlocks(imagesBase64: string[]): Anthropic.ImageBlockParam[] {

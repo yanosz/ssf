@@ -4,6 +4,7 @@ import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { loadConfig, saveConfig } from './config'
 import { loadDotEnv } from './env'
+import { applyStoredSecrets } from './secrets'
 import { registerIpc, shutdownIpc } from './ipc'
 
 async function createWindow(): Promise<void> {
@@ -61,6 +62,7 @@ app.whenReady().then(async () => {
   })
 
   loadDotEnv()
+  await applyStoredSecrets()
   // Fallback spellchecker (Id 27) when no LanguageTool server is configured.
   session.defaultSession.setSpellCheckerLanguages(['de-DE'])
   await registerIpc()

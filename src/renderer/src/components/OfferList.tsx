@@ -46,7 +46,13 @@ export function OfferList({ offers, onNew, onOpen, onDelete }: Props): React.JSX
                 </button>
               )}
               {(offer.status === 'draft' || offer.status === 'discarded') && (
-                <button className="danger" onClick={() => onDelete(offer)}>
+                <button
+                  className="danger"
+                  onClick={() =>
+                    window.confirm(`Angebot „${offer.title || 'Ohne Titel'}“ löschen?`) &&
+                    onDelete(offer)
+                  }
+                >
                   Löschen
                 </button>
               )}

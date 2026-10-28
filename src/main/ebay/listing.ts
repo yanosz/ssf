@@ -4,7 +4,7 @@ import { errorText } from '@shared/ebay/xml'
 import { scheduledStart } from '@shared/listingChecks'
 import type { Offer, Picture } from '@shared/types'
 import { loadConfig } from '../config'
-import { renderUpload } from '../pictures/variants'
+import { renderUpload, imageSize } from '../pictures/variants'
 import * as store from '../store'
 import { userAccessToken } from './auth'
 import { tradingCall, tradingEnv, uploadPicture } from './trading'
@@ -42,6 +42,12 @@ async function uploadPictures(
     const picture = pictures.get(id)
     if (!picture) throw new Error('Ein Bild ist nicht mehr im Ordner.')
     const jpeg = await renderUpload(picture, offer.pictureVariants[id] ?? null)
+    const { width, height } = imageSize(jpeg)
+    if (Math.max(width, height) < 500) {
+      throw new Error(
+        `Bild „${picture.fileName}“ ist zu klein für eBay (${width} × ${height} px, mindestens 500 px).`
+      )
+    }
     urls.push(await uploadPicture(jpeg, `${offer.id}-${id}`, token))
   }
   return urls
@@ -128,4 +134,50 @@ export async function discardListing(offerId: string): Promise<Offer> {
     status: 'discarded',
     ebay: { ...offer.ebay, scheduledFor: null }
   })
+}
+
+/**
+ * Asks eBay for every scheduled or live offer whether it ended, sold or still runs (Id 9),
+ * and saves the new status. Errors for single items are logged, not thrown.
+ */
+export async function refreshStatuses(): Promise<Offer[]> {
+  const offers = await store.listOffers()
+  const open = offers.filter(
+    (o) => (o.status === 'scheduled' || o.status === 'live') && o.ebay.itemId
+  )
+  if (open.length === 0) return offers
+  let token: string
+  try {
+    token = await userAccessToken()
+  } catch {
+    return offers
+  }
+  for (const offer of open) {
+    try {
+      const xml = `<?xml version="1.0" encoding="utf-8"?><GetItemRequest xmlns="urn:ebay:apis:eBLBaseComponents"><ItemID>${offer.ebay.itemId}</ItemID><OutputSelector>ListingStatus</OutputSelector><OutputSelector>QuantitySold</OutputSelector><OutputSelector>StartTime</OutputSelector></GetItemRequest>`
+      const item = await tradingCall('GetItem', xml, token)
+      if (item.ack === 'Failure') continue
+      const listingStatus = item.get('ListingStatus')
+      const sold = Number(item.get('QuantitySold') ?? '0') > 0
+      const started = item.get('StartTime')
+      let status = offer.status
+      if (listingStatus === 'Completed' || listingStatus === 'Ended')
+        status = sold ? 'sold' : 'ended'
+      else if (listingStatus === 'Active' && started && new Date(started) <= new Date())
+        status = 'live'
+      if (status !== offer.status) {
+        await store.saveOffer({
+          ...offer,
+          status,
+          ebay: {
+            ...offer.ebay,
+            liveSince: status === 'live' ? (offer.ebay.liveSince ?? started) : offer.ebay.liveSince
+          }
+        })
+      }
+    } catch (error) {
+      console.error('status refresh failed', offer.ebay.itemId, error)
+    }
+  }
+  return store.listOffers()
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { AppConfig, EbayAuthStatus } from '@shared/types'
+import type { AppConfig, EbayAuthStatus, SecretsStatus } from '@shared/types'
 import { api } from '../api'
 
 interface Props {
@@ -13,9 +13,12 @@ export function Settings({ config, onChange }: Props): React.JSX.Element {
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
   const [seller, setSeller] = useState(config.seller)
   const [ltUrl, setLtUrl] = useState(config.languageToolUrl ?? '')
+  const [secrets, setSecrets] = useState<SecretsStatus | null>(null)
+  const [keyInput, setKeyInput] = useState<Partial<Record<keyof SecretsStatus, string>>>({})
 
   useEffect(() => {
     api.ebayStatus().then(setStatus)
+    api.secretsStatus().then(setSecrets)
   }, [])
 
   const run = async (label: string, call: () => Promise<void | string>): Promise<void> => {
@@ -123,6 +126,71 @@ export function Settings({ config, onChange }: Props): React.JSX.Element {
           Testen
         </button>
       </div>
+      <details className="keys-details">
+        <summary>
+          <h3>Schlüssel</h3>
+          <span className="muted">
+            {secrets
+              ? ` (${Object.values(secrets).filter((v) => v !== 'missing').length} von ${Object.keys(secrets).length} gesetzt)`
+              : ''}
+          </span>
+        </summary>
+        <p className="muted">
+          Für die fertige App: hier eintragen, verschlüsselt im Schlüsselbund gespeichert. Werte aus
+          .env (Entwicklung) haben Vorrang und sind hier nur angezeigt.
+        </p>
+        {secrets && (
+          <div className="keys">
+            {(
+              [
+                ['ANTHROPIC_API_KEY', 'Anthropic API-Schlüssel'],
+                ['EBAY_ENV', 'eBay-Umgebung (sandbox oder production)'],
+                ['EBAY_PROD_CLIENT_ID', 'eBay Produktion: Client ID'],
+                ['EBAY_PROD_CLIENT_SECRET', 'eBay Produktion: Client Secret'],
+                ['EBAY_PROD_RUNAME', 'eBay Produktion: RuName'],
+                ['EBAY_SANDBOX_CLIENT_ID', 'eBay Sandbox: Client ID'],
+                ['EBAY_SANDBOX_CLIENT_SECRET', 'eBay Sandbox: Client Secret'],
+                ['EBAY_SANDBOX_RUNAME', 'eBay Sandbox: RuName']
+              ] as const
+            ).map(([key, label]) => (
+              <label key={key}>
+                {label}{' '}
+                <span className="muted">
+                  (
+                  {secrets[key] === 'env'
+                    ? 'aus .env'
+                    : secrets[key] === 'stored'
+                      ? 'gespeichert'
+                      : 'fehlt'}
+                  )
+                </span>
+                <input
+                  type={key.endsWith('SECRET') || key === 'ANTHROPIC_API_KEY' ? 'password' : 'text'}
+                  disabled={secrets[key] === 'env'}
+                  placeholder={secrets[key] === 'stored' ? '•••••• (leer lassen = behalten)' : ''}
+                  value={keyInput[key] ?? ''}
+                  onChange={(e) => setKeyInput({ ...keyInput, [key]: e.target.value })}
+                />
+              </label>
+            ))}
+            <div className="row">
+              <button
+                className="primary"
+                disabled={busy || Object.keys(keyInput).length === 0}
+                onClick={() =>
+                  run('Schlüssel speichern', async () => {
+                    setSecrets(await api.saveSecrets(keyInput))
+                    setKeyInput({})
+                    setStatus(await api.ebayStatus())
+                  })
+                }
+              >
+                Schlüssel speichern
+              </button>
+            </div>
+          </div>
+        )}
+      </details>
       {busy && <p className="notice busy">Bitte warten …</p>}
       {message && <p className={`notice ${message.ok ? 'ok' : 'error'}`}>{message.text}</p>}
     </section>

@@ -7,7 +7,7 @@ import { requestDraft } from './ai/draft'
 import { proposePriceWithAi } from './ai/price'
 import { authStatus, login, logout } from './ebay/auth'
 import { searchComps } from './ebay/browse'
-import { createScheduledListing, discardListing, publishNow } from './ebay/listing'
+import { createScheduledListing, discardListing, publishNow, refreshStatuses } from './ebay/listing'
 import { ensureSetup } from './ebay/setup'
 import { AI_COST_CAP_USD, costUsd, formatUsd } from '@shared/ai/cost'
 import { applyDraft, type PageContext } from '@shared/ai/draft'
@@ -28,6 +28,7 @@ import {
 import { scanFolder, watchFolder } from './pictures/scanner'
 import { conditionsForCategory, suggestCategories } from './ebay/taxonomy'
 import { getThumbnailDataUrl } from './pictures/thumbnails'
+import { saveSecrets, secretsStatus } from './secrets'
 import { spellcheck, testLanguageTool } from './spellcheck'
 import { variantThumbnailDataUrl } from './pictures/variants'
 import * as store from './store'
@@ -159,6 +160,11 @@ export async function registerIpc(): Promise<void> {
     return Promise.resolve()
   })
 
+  ipcMain.handle(IPC.secretsStatus, () => secretsStatus())
+  ipcMain.handle(IPC.saveSecrets, (_event, values: Parameters<typeof saveSecrets>[0]) =>
+    saveSecrets(values)
+  )
+  ipcMain.handle(IPC.refreshListingStatuses, () => refreshStatuses())
   ipcMain.handle(IPC.spellcheck, (_event, text: string) => spellcheck(text))
   ipcMain.handle(IPC.testLanguageTool, (_event, url: string) => testLanguageTool(url))
   ipcMain.handle(

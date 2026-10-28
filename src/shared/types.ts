@@ -81,6 +81,19 @@ export interface EbaySetup {
   returnPolicyId: string
 }
 
+/** Which API keys are set and where they come from (Id 15). */
+export type SecretsStatus = Record<
+  | 'ANTHROPIC_API_KEY'
+  | 'EBAY_ENV'
+  | 'EBAY_SANDBOX_CLIENT_ID'
+  | 'EBAY_SANDBOX_CLIENT_SECRET'
+  | 'EBAY_SANDBOX_RUNAME'
+  | 'EBAY_PROD_CLIENT_ID'
+  | 'EBAY_PROD_CLIENT_SECRET'
+  | 'EBAY_PROD_RUNAME',
+  'env' | 'stored' | 'missing'
+>
+
 export type OfferStatus = 'draft' | 'scheduled' | 'live' | 'sold' | 'ended' | 'discarded'
 
 /** One offer = one wizard run. Grows with each wizard step. */
@@ -104,6 +117,8 @@ export interface Offer {
   weightKg: number | null
   /** Every AI round so far (Id 19); the last one produced the current fields. */
   drafts: DraftRound[]
+  /** Wizard page I was on last time, so the wizard resumes there (Id 3). */
+  lastStep: string
   /** ebay.de category; set from eBay's suggestions after a round unless I picked one myself. */
   ebayCategory: EbayCategory | null
   ebayCategoryPickedByMe: boolean

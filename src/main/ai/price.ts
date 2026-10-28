@@ -34,8 +34,6 @@ const ProposalSchema = z.object({
     )
 })
 
-let client: Anthropic | undefined
-
 /** Price proposal (Id 7): minimal tolerable start price, not the market maximum. */
 export async function proposePriceWithAi(
   offer: Offer,
@@ -43,7 +41,10 @@ export async function proposePriceWithAi(
   comps: Comp[],
   shippingCostEur: number | null
 ): Promise<{ proposal: PriceProposal; usage: TokenUsage }> {
-  client ??= new Anthropic()
+  if (!process.env.ANTHROPIC_API_KEY) {
+    throw new Error('Anthropic API-Schlüssel fehlt (Einstellungen > Schlüssel).')
+  }
+  const client = new Anthropic()
   const compList =
     comps.length > 0
       ? comps

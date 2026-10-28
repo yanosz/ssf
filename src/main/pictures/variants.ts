@@ -88,3 +88,8 @@ export async function renderUpload(
         : image.resize({ height: VARIANT_MAX_SIDE })
   return scaled.toJPEG(JPEG_QUALITY)
 }
+
+/** Pixel size of a JPEG buffer. */
+export function imageSize(jpeg: Buffer): { width: number; height: number } {
+  return nativeImage.createFromBuffer(jpeg).getSize()
+}

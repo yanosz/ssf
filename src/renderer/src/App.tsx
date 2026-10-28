@@ -13,11 +13,13 @@ function App(): React.JSX.Element {
   const [view, setView] = useState<View>({ kind: 'list' })
 
   const reloadOffers = useCallback(() => api.listOffers().then(setOffers), [])
+  // Scheduled/live offers: ask eBay whether they sold or ended (Id 9), quietly in the background.
+  const refreshStatuses = useCallback(() => api.refreshListingStatuses().then(setOffers), [])
 
   useEffect(() => {
     api.getConfig().then(setConfig)
-    reloadOffers()
-  }, [reloadOffers])
+    reloadOffers().then(refreshStatuses)
+  }, [reloadOffers, refreshStatuses])
 
   const updateOffer = useCallback((offer: Offer) => {
     setOffers((list) => list.map((o) => (o.id === offer.id ? offer : o)))

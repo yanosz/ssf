@@ -39,10 +39,13 @@ Id: 3
 Type: non-functional
 Name: UX [decided]
 
-Wizard-like flow with one step per screen: Pictures -> Item & Description -> Condition ->
-Price & Shipping -> Summary -> "Open on eBay". Back/forward navigation, state is kept so a wizard
-can be left and resumed. The final step opens the eBay draft in the system browser; the app itself
-never embeds eBay pages. Minimal UI, no theming work beyond defaults.
+Wizard-like flow with one page per screen [pages as of 2026-10-28]: Bilder -> Artikel ->
+Kategorie & Merkmale -> Zustand -> Preis -> Versand -> Zusammenfassung ("Bei eBay anlegen",
+then "Jetzt online stellen" / "Verwerfen"). Back/forward navigation, visited pages are
+clickable in the step bar, state is saved on every change and the wizard resumes on the page I
+left. The listing is reviewed in the system browser; the app itself never embeds eBay pages
+except the login window (Id 10). Minimal UI, no theming work beyond defaults. Irreversible
+actions (Löschen, Verwerfen, Jetzt online stellen) ask for confirmation first (Id 25).
 
 Id: 4
 Type: use-case
@@ -200,7 +203,9 @@ Implementation:
   check lists what is missing in plain German (src/shared/listingChecks.ts, tested); when
   nothing is missing, "Bei eBay anlegen" creates the scheduled listing. No fee preview: eBay's
   fee call does not support auctions, and Jan sees the fees on ebay.de anyway [KISS].
-- Offer status in the app: draft -> scheduled -> live / sold / ended / discarded.
+- Offer status in the app: draft -> scheduled -> live / sold / ended / discarded. When the
+  offer list opens, the app asks eBay about scheduled and live listings and updates sold/ended
+  by itself [built 2026-10-28].
 - Still to confirm by Jan on www.sandbox.ebay.de: the listing appears under "Geplant" and is
   editable there; whether ebay.de charges private sellers for a scheduled start.
 - Fallback if scheduling is unusable: browser automation that fills the ebay.de listing form
@@ -253,7 +258,8 @@ Name: Listing defaults [decided]
 
 - Private seller: "Privatverkauf, keine Rücknahme, keine Garantie oder Gewährleistung"
   in every description; returns excluded in listing settings.
-- Pictures uploaded in eBay's required format (JPEG, max 12 per listing, min 500 px).
+- Pictures uploaded in eBay's required format (JPEG, max 12 per listing, min 500 px; a smaller
+  picture stops the upload with a message naming the file).
 - Payment: eBay managed payments, no extra configuration.
 
 Id: 12
@@ -315,7 +321,10 @@ Name: Security and secrets [decided 2026-10-27]
   so a limit is not needed yet. Revisit when the account moves to paid usage.
 - eBay: OAuth 2.0 user login once in the browser, refresh token (18 months) stored locally.
 - Keys never in the repo. `.env` (git-ignored, documented in `.env.example`) for development,
-  macOS keychain for the packaged app. No telemetry, no cloud besides Anthropic and eBay APIs.
+  macOS keychain for the packaged app: Einstellungen > Schlüssel takes the Anthropic key, the
+  eBay environment and the eBay keysets and stores them with Electron's safeStorage; values
+  from the environment win and are shown as "aus .env" [built 2026-10-28]. No telemetry, no
+  cloud besides Anthropic and eBay APIs.
 
 Id: 16
 Type: constraint
@@ -328,9 +337,9 @@ Id: 17
 Type: open
 Name: Open points
 
-- [decided 2026-10-28] Auction only, no Sofort-Kaufen (Id 7).
+- [decided 2026-10-28] Auction with Sofort-Kaufen via the Trading API (Id 7, Id 9).
 - [done 2026-10-28] DHL goes inline into the listing, no shipping policy needed (Id 8).
-- [open] Picture upload API (Media API vs. Trading API UploadSiteHostedPictures).
+- [done 2026-10-28] Picture upload: Trading API UploadSiteHostedPictures (Id 11).
 - [done 2026-10-28] eBay developer account, sandbox keys, RuName, test-user login, listing spike
   end to end (scheduled auction 110591468083 in the sandbox).
 - [open] Exact camera upload folder on the Mac (see Id 21 candidates) and whether HEIC arrives
