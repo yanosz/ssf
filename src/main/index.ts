@@ -1,4 +1,4 @@
-import { app, shell, BrowserWindow } from 'electron'
+import { app, session, shell, BrowserWindow } from 'electron'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
@@ -52,6 +52,8 @@ app.whenReady().then(async () => {
   })
 
   loadDotEnv()
+  // Fallback spellchecker (Id 27) when no LanguageTool server is configured.
+  session.defaultSession.setSpellCheckerLanguages(['de-DE'])
   await registerIpc()
   createWindow()
 

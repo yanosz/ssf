@@ -391,7 +391,12 @@ button.danger {
 .item-step label.row {
   display: flex;
   align-items: center;
-  gap: 0;
+  gap: 8px;
+}
+
+.item-step label.row input[type='radio'],
+.item-step label.row input[type='checkbox'] {
+  margin: 0;
 }
 
 .item-step select {
@@ -560,4 +565,90 @@ button.danger {
 .problems {
   margin: 0;
   padding-left: 28px;
+}
+
+/* Spellchecked field: highlight layer behind a transparent textarea, identical metrics. */
+.spell-field {
+  position: relative;
+  margin-top: 4px;
+}
+
+.spell-field .spell-backdrop,
+.spell-field textarea {
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.4;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.spell-field .spell-backdrop {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  color: transparent;
+  background: var(--color-background-mute);
+  border-color: var(--ev-c-gray-3);
+  pointer-events: none;
+}
+
+.spell-field .spell-backdrop mark {
+  color: transparent;
+  background: rgba(255, 159, 123, 0.18);
+  text-decoration: underline wavy #ff9f7b;
+  text-decoration-skip-ink: none;
+  border-radius: 2px;
+}
+
+.item-step .spell-field textarea {
+  position: relative;
+  display: block;
+  margin: 0;
+  background: transparent;
+  color: var(--ev-c-text-1);
+  resize: vertical;
+  user-select: text;
+}
+
+.spell-field.single textarea,
+.spell-field.single .spell-backdrop {
+  white-space: pre;
+  overflow-x: auto;
+  resize: none;
+}
+
+.spell-bubble {
+  position: absolute;
+  z-index: 2;
+  min-width: 220px;
+  max-width: 420px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--ev-c-black-soft);
+  border: 1px solid var(--ev-c-gray-2);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.spell-bubble .row {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.spell-bubble button {
+  padding: 3px 10px;
+  font-size: 13px;
+}
+
+.row .grow {
+  flex: 1;
 }

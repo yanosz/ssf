@@ -28,6 +28,7 @@ import {
 import { scanFolder, watchFolder } from './pictures/scanner'
 import { conditionsForCategory, suggestCategories } from './ebay/taxonomy'
 import { getThumbnailDataUrl } from './pictures/thumbnails'
+import { spellcheck, testLanguageTool } from './spellcheck'
 import { variantThumbnailDataUrl } from './pictures/variants'
 import * as store from './store'
 
@@ -157,6 +158,17 @@ export async function registerIpc(): Promise<void> {
     if (/^https?:\/\//.test(url)) return shell.openExternal(url)
     return Promise.resolve()
   })
+
+  ipcMain.handle(IPC.spellcheck, (_event, text: string) => spellcheck(text))
+  ipcMain.handle(IPC.testLanguageTool, (_event, url: string) => testLanguageTool(url))
+  ipcMain.handle(
+    IPC.saveLanguageToolUrl,
+    async (_event, url: string | null): Promise<AppConfig> => {
+      const next = { ...(await loadConfig()), languageToolUrl: url?.trim() || null }
+      await saveConfig(next)
+      return next
+    }
+  )
 
   ipcMain.handle(IPC.rememberShipByDate, async (_event, iso: string): Promise<AppConfig> => {
     const next = { ...(await loadConfig()), lastShipByDate: iso }

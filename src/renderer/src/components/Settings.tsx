@@ -12,17 +12,18 @@ export function Settings({ config, onChange }: Props): React.JSX.Element {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
   const [seller, setSeller] = useState(config.seller)
+  const [ltUrl, setLtUrl] = useState(config.languageToolUrl ?? '')
 
   useEffect(() => {
     api.ebayStatus().then(setStatus)
   }, [])
 
-  const run = async (label: string, call: () => Promise<void>): Promise<void> => {
+  const run = async (label: string, call: () => Promise<void | string>): Promise<void> => {
     setBusy(true)
     setMessage(null)
     try {
-      await call()
-      setMessage({ ok: true, text: `${label}: erledigt.` })
+      const result = await call()
+      setMessage({ ok: true, text: `${label}: ${result ?? 'erledigt'}.` })
     } catch (e) {
       setMessage({ ok: false, text: `${label}: ${e instanceof Error ? e.message : String(e)}` })
     } finally {
@@ -97,6 +98,30 @@ export function Settings({ config, onChange }: Props): React.JSX.Element {
             onBlur={() => api.saveSeller(seller).then(onChange)}
           />
         </label>
+      </div>
+      <h3>Rechtschreibprüfung</h3>
+      <div className="row">
+        <label className="grow">
+          LanguageTool-Server (leer = Systemprüfung)
+          <input
+            placeholder="https://lt.example.de"
+            value={ltUrl}
+            onChange={(e) => setLtUrl(e.target.value)}
+            onBlur={() => api.saveLanguageToolUrl(ltUrl).then(onChange)}
+          />
+        </label>
+        <button
+          disabled={busy || !ltUrl.trim()}
+          onClick={() =>
+            run('Server testen', async () => {
+              const info = await api.testLanguageTool(ltUrl.trim())
+              onChange(await api.saveLanguageToolUrl(ltUrl))
+              return `${info} antwortet`
+            })
+          }
+        >
+          Testen
+        </button>
       </div>
       {busy && <p className="notice busy">Bitte warten …</p>}
       {message && <p className={`notice ${message.ok ? 'ok' : 'error'}`}>{message.text}</p>}

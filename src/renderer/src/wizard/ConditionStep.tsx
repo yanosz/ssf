@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { defaultCondition } from '@shared/ebay/categories'
 import type { ConditionOption, Offer } from '@shared/types'
 import { api } from '../api'
+import { SpellField } from '../components/SpellField'
 
 interface Props {
   offer: Offer
@@ -61,11 +62,11 @@ export function ConditionStep({ offer, onChange }: Props): React.JSX.Element {
       <label>
         Beschreibung des Zustands{' '}
         <span className="muted">(Mängel, fehlende Teile, Alter, Nutzung; steht so im Angebot)</span>
-        <textarea
+        <SpellField
           rows={4}
           placeholder="z.B. Zwei Jahre genutzt, kleiner Fleck am linken Ärmel, Reißverschluss einwandfrei"
           value={offer.conditionText}
-          onChange={(e) => onChange({ ...offer, conditionText: e.target.value })}
+          onChange={(t) => onChange({ ...offer, conditionText: t })}
         />
       </label>
     </section>

@@ -5,6 +5,7 @@ import type { ResearchState } from '@shared/api'
 import type { Offer } from '@shared/types'
 import { api } from '../api'
 import { CategoryPicker } from '../components/CategoryPicker'
+import { SpellField } from '../components/SpellField'
 
 interface Props {
   offer: Offer
@@ -105,27 +106,24 @@ export function ItemStep({ offer, onChange }: Props): React.JSX.Element {
         <span className="muted">
           ({offer.title.length}/{TITLE_MAX})
         </span>
-        <input
+        <SpellField
+          singleLine
           value={offer.title}
           maxLength={TITLE_MAX}
-          onChange={(e) => field('title', e.target.value)}
+          onChange={(t) => field('title', t)}
         />
       </label>
       <label>
         Stichpunkte <span className="muted">(eine Zeile pro Punkt)</span>
-        <textarea
+        <SpellField
           rows={5}
           value={offer.bullets.join('\n')}
-          onChange={(e) => onChange({ ...offer, bullets: e.target.value.split('\n') })}
+          onChange={(t) => onChange({ ...offer, bullets: t.split('\n') })}
         />
       </label>
       <label>
         Beschreibung
-        <textarea
-          rows={3}
-          value={offer.description}
-          onChange={(e) => field('description', e.target.value)}
-        />
+        <SpellField rows={3} value={offer.description} onChange={(t) => field('description', t)} />
       </label>
       <CategoryPicker offer={offer} onChange={onChange} />
       <label>
@@ -147,11 +145,11 @@ export function ItemStep({ offer, onChange }: Props): React.JSX.Element {
 
       <label>
         Stimmt was nicht? Korrektur an die KI
-        <textarea
+        <SpellField
           rows={2}
           placeholder="z.B. Das ist kein Neoprenanzug, sondern ein UV-Schwimmanzug"
           value={feedback}
-          onChange={(e) => setFeedback(e.target.value)}
+          onChange={setFeedback}
         />
       </label>
       <div className="row">

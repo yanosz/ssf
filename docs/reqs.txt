@@ -497,10 +497,18 @@ Name: Spellchecking [decided 2026-10-28]
 
 All text fields (title, bullet points, description, condition text, feedback) are spellchecked
 against a self-hosted LanguageTool server (https://languagetool.org, API /v2/check, language
-de-DE). The server URL is configurable in Einstellungen; without a URL the fields fall back to
-the system spellchecker. Findings are shown inline in the field; nothing is changed
-automatically. Not yet implemented. Test server: https://192.168.42.202 (LanguageTool 6.8,
-self-signed certificate, verified with curl 2026-10-28).
+de-DE). The server URL is configurable in Einstellungen ("Testen" shows the server's version);
+without a URL the fields fall back to Electron's built-in spellchecker (set to de-DE). Nothing is
+changed automatically.
+UX [built 2026-10-28, like the LanguageTool browser extension]: findings are underlined (wavy)
+inside the field; a click on the word opens a bubble with the message, the suggestions as
+buttons and "Ignorieren". Checked 800 ms after the last keystroke. Implementation: highlight
+layer behind a transparent textarea (src/renderer/src/components/SpellField.tsx), parsing and
+replacement in src/shared/spellcheck.ts (tested). The official extension was considered and
+rejected: Electron supports Chrome extensions only partially, no popup/options pages, no way
+to point it at the own server or ship it with the app.
+Test server: https://lt.oslo.jluehr.de (192.168.42.202, LanguageTool 6.8, Let's Encrypt
+certificate; TLS verified normally, never weakened).
 
 Id: 28
 Type: non-functional

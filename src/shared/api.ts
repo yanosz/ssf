@@ -1,3 +1,4 @@
+import type { SpellMatch } from './spellcheck'
 import type {
   AppConfig,
   ConditionOption,
@@ -57,6 +58,11 @@ export interface Api {
   publishNow(offerId: string): Promise<Offer>
   discardListing(offerId: string): Promise<Offer>
   openExternal(url: string): Promise<void>
+  /** Spellcheck (Id 27): findings for a text via the configured LanguageTool server. */
+  spellcheck(text: string): Promise<SpellMatch[]>
+  saveLanguageToolUrl(url: string | null): Promise<AppConfig>
+  /** Tries the server; resolves with its name and version, rejects with the reason. */
+  testLanguageTool(url: string): Promise<string>
 }
 
 export interface ResearchState {
@@ -103,5 +109,8 @@ export const IPC = {
   createListing: 'offers:create-listing',
   publishNow: 'offers:publish-now',
   discardListing: 'offers:discard-listing',
-  openExternal: 'shell:open-external'
+  openExternal: 'shell:open-external',
+  spellcheck: 'spellcheck:check',
+  saveLanguageToolUrl: 'config:save-languagetool-url',
+  testLanguageTool: 'spellcheck:test'
 } as const

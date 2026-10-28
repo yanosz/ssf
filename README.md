@@ -6,7 +6,8 @@ Requirements and decisions: `docs/reqs.txt`. Working conventions: `CLAUDE.md`.
 Setup: copy `.env.example` to `.env` and fill in the Anthropic and eBay keys (the app reads
 `.env` from the project folder in development). Then in Einstellungen: pick the picture folder,
 "Bei eBay anmelden…" (eBay's login in a window, once), enter PLZ and Ort, "eBay einrichten"
-(creates the payment and no-returns policies once). In the app, pick
+(creates the payment and no-returns policies once), and optionally the URL of a LanguageTool
+server for spellchecking (click a wavy-underlined word for suggestions). In the app, pick
 the folder your iPhone pictures are uploaded to (Einstellungen). Subfolders are included, so the
 iCloud Photos `originals` folder or a camera-upload folder works; new pictures appear while the
 app runs. eBay login for the sandbox: `sh docs/spikes/ebay-auth.sh` (see the script header).
