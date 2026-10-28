@@ -76,6 +76,9 @@ Name: Item identification and offer drafting [decided]
   shown in the wizard before the listing is created, since eBay rejects the publish otherwise.
 - AI proposes a meaningful picture order (hero picture first) from the selection.
 - Everything AI produces is a proposal shown in the wizard and editable before continuing.
+- The AI also returns a confidence level and open questions (what it could not tell from the
+  pictures); the Artikel step shows them so I know what to correct or add [decided 2026-10-28].
+- The Artikel step starts the identification by itself on first entry; no extra click.
 - Listing text style [decided 2026-10-27]:
   - Auctions (title, description, item specifics) are in German.
   - Description is very brief and factual, no flourish, no marketing language.
@@ -219,6 +222,12 @@ Name: AI usage [decided]
 - Prompts live in the repo as versioned files; responses are parsed defensively.
 - Pictures are downscaled before sending to the API (cost, speed).
 - Cost per offer should stay in the low cents range; cache identification results per offer.
+- Implementation [decided 2026-10-28]: official Anthropic TypeScript SDK with structured
+  output (zod schema, `messages.parse`), model claude-opus-5-5 with default adaptive thinking.
+  Pictures are sent as JPEG with the longest side 1024 px. Measured on the first real item
+  (5 pictures): about 4300 input and 1300 output tokens per round, roughly 4 cents. Prompt and
+  schema live in src/shared/ai/draft.ts; the API call in src/main/ai/draft.ts. Every round is
+  stored in the offer (Id 19); feedback rounds replay the earlier rounds as conversation turns.
 
 Id: 14
 Type: non-functional
@@ -290,8 +299,8 @@ Id: 20
 Type: constraint
 Name: Project name [decided 2026-10-28]
 
-The product is called SSF, full name "sell. stuff. fast.". Window title, app header and packaged
-product name say "SSF". The repository, npm package name and app id keep the technical id
+The product is called SSF, full name "sell. stuff. fast.". Window title and app header say
+"SSF - sell. stuff. fast." [changed 2026-10-28]; the packaged product name is "SSF". The repository, npm package name and app id keep the technical id
 `ebay-sell`; renaming those is not worth the churn.
 
 Id: 21
@@ -321,3 +330,16 @@ The Shortcut below stays documented as an alternative if the camera roll turns o
   nothing leaves the Mac unless selected for an offer.
 - To verify on the iPhone: file naming of "Save File" (whether it overwrites "IMG.jpg" or
   numbers files), and whether HEIC or JPEG arrives (resolves the Id 17 point).
+
+Id: 22
+Type: non-functional
+Name: Software quality priorities [decided 2026-10-28]
+
+In the terms of ISO 25010, in this order:
+1. Usability: the app must make selling an item effortless (few clicks, sensible defaults,
+   nothing to remember, errors explained in plain German).
+2. Functional correctness: listings must be complete and right (eBay validation passes,
+   prices, shipping tiers and texts are what I confirmed).
+3. Maintainability, to a lesser extent: small modules, unit tests for core logic, readable code.
+Reusability is explicitly not a goal: no generic frameworks, no abstractions for hypothetical
+other users or marketplaces (see KISS/YAGNI in CLAUDE.md).

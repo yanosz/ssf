@@ -14,29 +14,46 @@ function offerFile(id: string): string {
   return join(offersDir(), `${id}.json`)
 }
 
-export async function listOffers(): Promise<Offer[]> {
-  const dir = offersDir()
-  await fs.mkdir(dir, { recursive: true })
-  const files = (await fs.readdir(dir)).filter((f) => f.endsWith('.json'))
-  const offers = await Promise.all(
-    files.map(async (f) => JSON.parse(await fs.readFile(join(dir, f), 'utf8')) as Offer)
-  )
-  return offers.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-}
-
-export async function createOffer(): Promise<Offer> {
+/** Defaults for every field; files written by older versions get missing fields from here. */
+function emptyOffer(): Offer {
   const now = new Date().toISOString()
-  const offer: Offer = {
+  return {
     id: randomUUID(),
     status: 'draft',
     createdAt: now,
     updatedAt: now,
     pictureIds: [],
+    identification: '',
     title: '',
+    bullets: [],
     description: '',
+    categoryPath: '',
+    aspects: [],
+    dimensionsCm: null,
+    weightKg: null,
+    drafts: [],
     conditionText: ''
   }
-  return saveOffer(offer)
+}
+
+async function readOffer(file: string): Promise<Offer> {
+  return { ...emptyOffer(), ...(JSON.parse(await fs.readFile(file, 'utf8')) as Partial<Offer>) }
+}
+
+export async function listOffers(): Promise<Offer[]> {
+  const dir = offersDir()
+  await fs.mkdir(dir, { recursive: true })
+  const files = (await fs.readdir(dir)).filter((f) => f.endsWith('.json'))
+  const offers = await Promise.all(files.map((f) => readOffer(join(dir, f))))
+  return offers.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+}
+
+export async function getOffer(id: string): Promise<Offer> {
+  return readOffer(offerFile(id))
+}
+
+export async function createOffer(): Promise<Offer> {
+  return saveOffer(emptyOffer())
 }
 
 export async function saveOffer(offer: Offer): Promise<Offer> {

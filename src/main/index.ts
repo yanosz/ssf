@@ -2,6 +2,7 @@ import { app, shell, BrowserWindow } from 'electron'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
+import { loadDotEnv } from './env'
 import { registerIpc, shutdownIpc } from './ipc'
 
 function createWindow(): void {
@@ -50,6 +51,7 @@ app.whenReady().then(async () => {
     optimizer.watchWindowShortcuts(window)
   })
 
+  loadDotEnv()
   await registerIpc()
   createWindow()
 

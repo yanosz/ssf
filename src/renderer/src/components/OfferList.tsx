@@ -9,9 +9,11 @@ interface Props {
 
 const STATUS_LABEL: Record<Offer['status'], string> = {
   draft: 'Entwurf',
-  published: 'Bei eBay',
+  scheduled: 'Geplant bei eBay',
+  live: 'Online',
   sold: 'Verkauft',
-  ended: 'Beendet'
+  ended: 'Beendet',
+  discarded: 'Verworfen'
 }
 
 export function OfferList({ offers, onNew, onOpen, onDelete }: Props): React.JSX.Element {

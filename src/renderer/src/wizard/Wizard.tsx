@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { Offer } from '@shared/types'
+import { ItemStep } from './ItemStep'
 import { PicturesStep } from './PicturesStep'
 import { STEPS } from './steps'
 
@@ -13,7 +14,12 @@ interface Props {
 export function Wizard({ offer, otherOffers, onChange, onClose }: Props): React.JSX.Element {
   const [stepIndex, setStepIndex] = useState(0)
   const step = STEPS[stepIndex]
-  const canContinue = step.key !== 'pictures' || offer.pictureIds.length > 0
+  const canContinue =
+    step.key === 'pictures'
+      ? offer.pictureIds.length > 0
+      : step.key === 'item'
+        ? offer.title.trim().length > 0
+        : true
 
   return (
     <div className="wizard">
@@ -27,6 +33,8 @@ export function Wizard({ offer, otherOffers, onChange, onClose }: Props): React.
       <div className="wizard-body">
         {step.key === 'pictures' ? (
           <PicturesStep offer={offer} otherOffers={otherOffers} onChange={onChange} />
+        ) : step.key === 'item' ? (
+          <ItemStep offer={offer} onChange={onChange} />
         ) : (
           <section>
             <h2>{step.label}</h2>

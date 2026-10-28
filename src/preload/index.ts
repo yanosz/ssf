@@ -19,7 +19,8 @@ const api: Api = {
   listOffers: () => ipcRenderer.invoke(IPC.listOffers),
   createOffer: () => ipcRenderer.invoke(IPC.createOffer),
   saveOffer: (offer: Offer) => ipcRenderer.invoke(IPC.saveOffer, offer),
-  deleteOffer: (offerId) => ipcRenderer.invoke(IPC.deleteOffer, offerId)
+  deleteOffer: (offerId) => ipcRenderer.invoke(IPC.deleteOffer, offerId),
+  draftOffer: (offerId, feedback) => ipcRenderer.invoke(IPC.draftOffer, offerId, feedback)
 }
 
 if (process.contextIsolated) {

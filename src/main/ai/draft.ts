@@ -1,0 +1,71 @@
+import Anthropic from '@anthropic-ai/sdk'
+import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod'
+import {
+  DRAFT_SYSTEM_PROMPT,
+  ItemDraftSchema,
+  draftUserPrompt,
+  feedbackPrompt,
+  normalizeDraft,
+  type DraftRound,
+  type ItemDraft
+} from '@shared/ai/draft'
+
+const MODEL = 'claude-opus-5-5'
+
+let client: Anthropic | undefined
+
+function getClient(): Anthropic {
+  if (!process.env.ANTHROPIC_API_KEY) {
+    throw new Error('ANTHROPIC_API_KEY fehlt (.env)')
+  }
+  client ??= new Anthropic()
+  return client
+}
+
+function imageBlocks(imagesBase64: string[]): Anthropic.ImageBlockParam[] {
+  return imagesBase64.map((data) => ({
+    type: 'image',
+    source: { type: 'base64', media_type: 'image/jpeg', data }
+  }))
+}
+
+/**
+ * One identification round. Previous rounds are replayed as conversation turns so feedback
+ * builds on the earlier draft (Id 19) instead of starting over.
+ */
+export async function requestDraft(
+  imagesBase64: string[],
+  previousRounds: DraftRound[],
+  feedback: string | null
+): Promise<ItemDraft> {
+  const messages: Anthropic.MessageParam[] = [
+    {
+      role: 'user',
+      content: [
+        ...imageBlocks(imagesBase64),
+        { type: 'text', text: draftUserPrompt(imagesBase64.length) }
+      ]
+    }
+  ]
+  for (const round of previousRounds) {
+    messages.push({ role: 'assistant', content: JSON.stringify(round.draft) })
+    if (round.feedback) messages.push({ role: 'user', content: feedbackPrompt(round.feedback) })
+  }
+  if (feedback) messages.push({ role: 'user', content: feedbackPrompt(feedback) })
+
+  const response = await getClient().messages.parse({
+    model: MODEL,
+    max_tokens: 4000,
+    system: DRAFT_SYSTEM_PROMPT,
+    messages,
+    output_config: { format: zodOutputFormat(ItemDraftSchema) }
+  })
+  if (response.stop_reason === 'refusal') {
+    throw new Error('Die KI hat die Anfrage abgelehnt.')
+  }
+  if (!response.parsed_output) {
+    throw new Error(`Keine verwertbare Antwort (stop_reason ${response.stop_reason}).`)
+  }
+  console.log('ai draft usage', response.usage.input_tokens, response.usage.output_tokens)
+  return normalizeDraft(response.parsed_output, imagesBase64.length)
+}

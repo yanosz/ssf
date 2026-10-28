@@ -13,6 +13,8 @@ export interface Api {
   createOffer(): Promise<Offer>
   saveOffer(offer: Offer): Promise<Offer>
   deleteOffer(offerId: string): Promise<void>
+  /** Runs one AI identification round and returns the updated, saved offer (Id 5, Id 19). */
+  draftOffer(offerId: string, feedback: string | null): Promise<Offer>
 }
 
 export const IPC = {
@@ -24,5 +26,6 @@ export const IPC = {
   listOffers: 'offers:list',
   createOffer: 'offers:create',
   saveOffer: 'offers:save',
-  deleteOffer: 'offers:delete'
+  deleteOffer: 'offers:delete',
+  draftOffer: 'offers:draft'
 } as const

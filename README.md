@@ -3,7 +3,8 @@
 Electron app to sell old personal stuff on eBay Germany with minimum effort (repo id `ebay-sell`).
 Requirements and decisions: `docs/reqs.txt`. Working conventions: `CLAUDE.md`.
 
-Setup: copy `.env.example` to `.env` and fill in the Anthropic and eBay keys. In the app, pick
+Setup: copy `.env.example` to `.env` and fill in the Anthropic and eBay keys (the app reads
+`.env` from the project folder in development). In the app, pick
 the folder your iPhone pictures are uploaded to (Einstellungen). Subfolders are included, so the
 iCloud Photos `originals` folder or a camera-upload folder works; new pictures appear while the
 app runs. eBay login for the sandbox: `sh docs/spikes/ebay-auth.sh` (see the script header).
@@ -15,3 +16,10 @@ pnpm test       # unit tests (Vitest)
 pnpm check      # lint + typecheck + test
 pnpm build:mac  # package for macOS
 ```
+
+Wizard steps: Bilder (select pictures, click order = picture order) -> Artikel (the AI
+identifies the item and drafts title, bullet points, description, category and item specifics;
+correct it with free-text feedback) -> Zustand -> Preis & Versand -> Zusammenfassung.
+
+`test-pictures/` holds real photos of a tricky item for trying the identification step: point
+the picture folder at it in Einstellungen.

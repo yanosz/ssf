@@ -2,6 +2,9 @@ import { BrowserWindow, dialog, ipcMain } from 'electron'
 import { IPC } from '@shared/api'
 import type { AppConfig, Offer, Picture } from '@shared/types'
 import { loadConfig, saveConfig } from './config'
+import { requestDraft } from './ai/draft'
+import { applyDraft } from '@shared/ai/draft'
+import { downscaleForAi } from './pictures/downscale'
 import { scanFolder, watchFolder } from './pictures/scanner'
 import { getThumbnailDataUrl } from './pictures/thumbnails'
 import * as store from './store'
@@ -76,6 +79,21 @@ export async function registerIpc(): Promise<void> {
   ipcMain.handle(IPC.createOffer, (): Promise<Offer> => store.createOffer())
   ipcMain.handle(IPC.saveOffer, (_event, offer: Offer): Promise<Offer> => store.saveOffer(offer))
   ipcMain.handle(IPC.deleteOffer, (_event, id: string): Promise<void> => store.deleteOffer(id))
+
+  ipcMain.handle(
+    IPC.draftOffer,
+    async (_event, id: string, feedback: string | null): Promise<Offer> => {
+      const offer = await store.getOffer(id)
+      const selected = offer.pictureIds.map((pid) => pictures.get(pid))
+      if (selected.length === 0 || selected.some((p) => !p)) {
+        throw new Error('Bilder fehlen oder sind nicht mehr im Ordner.')
+      }
+      const images = await Promise.all(selected.map((p) => downscaleForAi(p!)))
+      const draft = await requestDraft(images, offer.drafts, feedback)
+      const round = { createdAt: new Date().toISOString(), feedback, draft }
+      return store.saveOffer(applyDraft(offer, round))
+    }
+  )
 }
 
 export function shutdownIpc(): void {
