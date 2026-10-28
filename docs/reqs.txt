@@ -321,9 +321,10 @@ Name: Security and secrets [decided 2026-10-27]
   so a limit is not needed yet. Revisit when the account moves to paid usage.
 - eBay: OAuth 2.0 user login once in the browser, refresh token (18 months) stored locally.
 - Keys never in the repo. `.env` (git-ignored, documented in `.env.example`) for development,
-  macOS keychain for the packaged app: Einstellungen > Schlüssel takes the Anthropic key, the
-  eBay environment and the eBay keysets and stores them with Electron's safeStorage; values
-  from the environment win and are shown as "aus .env" [built 2026-10-28]. No telemetry, no
+  macOS keychain for the packaged app: Einstellungen > Schlüssel takes the Anthropic key and
+  the eBay production keyset (Client ID, Client Secret, RuName) and stores them with Electron's
+  safeStorage; values from the environment win and are shown as "aus .env". The sandbox and
+  EBAY_ENV are development-only and live in .env, never in the UI [built 2026-10-28]. No telemetry, no
   cloud besides Anthropic and eBay APIs.
 
 Id: 16

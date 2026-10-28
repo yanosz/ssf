@@ -48,7 +48,12 @@ export function Settings({ config, onChange }: Props): React.JSX.Element {
 
       <h3>eBay</h3>
       <p>
-        Umgebung: <strong>{envLabel}</strong> (EBAY_ENV in .env). Anmeldung:{' '}
+        {status?.env === 'sandbox' && (
+          <>
+            Umgebung: <strong>{envLabel}</strong> (EBAY_ENV in .env, nur Entwicklung).{' '}
+          </>
+        )}
+        Anmeldung:{' '}
         <strong>
           {status === null ? '…' : status.loggedIn ? 'angemeldet' : 'nicht angemeldet'}
         </strong>
@@ -131,7 +136,7 @@ export function Settings({ config, onChange }: Props): React.JSX.Element {
           <h3>Schlüssel</h3>
           <span className="muted">
             {secrets
-              ? ` (${Object.values(secrets).filter((v) => v !== 'missing').length} von ${Object.keys(secrets).length} gesetzt)`
+              ? ` (${(['ANTHROPIC_API_KEY', 'EBAY_PROD_CLIENT_ID', 'EBAY_PROD_CLIENT_SECRET', 'EBAY_PROD_RUNAME'] as const).filter((k) => secrets[k] !== 'missing').length} von 4 gesetzt)`
               : ''}
           </span>
         </summary>
@@ -144,13 +149,9 @@ export function Settings({ config, onChange }: Props): React.JSX.Element {
             {(
               [
                 ['ANTHROPIC_API_KEY', 'Anthropic API-Schlüssel'],
-                ['EBAY_ENV', 'eBay-Umgebung (sandbox oder production)'],
-                ['EBAY_PROD_CLIENT_ID', 'eBay Produktion: Client ID'],
-                ['EBAY_PROD_CLIENT_SECRET', 'eBay Produktion: Client Secret'],
-                ['EBAY_PROD_RUNAME', 'eBay Produktion: RuName'],
-                ['EBAY_SANDBOX_CLIENT_ID', 'eBay Sandbox: Client ID'],
-                ['EBAY_SANDBOX_CLIENT_SECRET', 'eBay Sandbox: Client Secret'],
-                ['EBAY_SANDBOX_RUNAME', 'eBay Sandbox: RuName']
+                ['EBAY_PROD_CLIENT_ID', 'eBay Client ID'],
+                ['EBAY_PROD_CLIENT_SECRET', 'eBay Client Secret'],
+                ['EBAY_PROD_RUNAME', 'eBay RuName']
               ] as const
             ).map(([key, label]) => (
               <label key={key}>
