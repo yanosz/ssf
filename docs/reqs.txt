@@ -128,32 +128,34 @@ Name: Shipping [decided]
 
 Id: 9
 Type: use-case
-Name: Create eBay listing and review [decided 2026-10-27, changed twice]
+Name: Create eBay listing and review [decided 2026-10-28, changed three times]
 
 Requirement: I review the article on ebay.de before it is online. The app must not put a
 listing live by itself; it creates drafts only.
 
 Constraint: eBay offers no draft API to individuals (docs/spikes/ebay-api.md). Both Inventory
-API publishOffer and Trading API AddItem make a listing live.
+API publishOffer and Trading API AddItem make a listing live. A scheduled listing is the closest
+thing to a draft: fully validated by eBay, visible and editable for me in Seller Hub under
+"Geplant", invisible to buyers until the start. Limits (sandbox, 2026-10-28): no start date in
+the past, at most 21 days ahead. A listing that never starts by itself does not exist.
 
-Implementation: scheduled listing as the draft equivalent.
-- The app creates the complete listing via the Inventory API with listingStartDate in the future
-  (default: 24 h ahead, configurable). eBay validates it fully at that point and reports errors.
-- Scheduled listings appear in Seller Hub on ebay.de under "Geplant" (scheduled). There I review,
-  edit, start immediately, or delete it. Nothing is online until the start time.
-- The app opens the scheduled listing on ebay.de in the system browser right after creating it.
+Implementation:
+- The app always creates the listing via the Inventory API with listingStartDate = now + 21 days
+  (the maximum eBay allows). eBay validates it fully at that point and reports errors.
+- Right after creating it, the app opens the scheduled listing on ebay.de in the system browser.
+  I review it there and edit it there if needed.
+- Putting it online is an explicit action: "Jetzt online stellen" in the app (withdraw the
+  scheduled offer and publish it again without a start date, so it is live immediately), or the
+  equivalent action in Seller Hub if ebay.de offers one. "Verwerfen" in the app withdraws it.
+- The app's offer list shows every scheduled listing with its start date, so nothing goes live
+  unnoticed. If I do nothing for 21 days, eBay starts the auction.
 - The app's Summary step still shows everything before creation. No fee preview: eBay's
-  get_listing_fees does not support auctions, and Jan sees the fees on ebay.de anyway
-  [decided 2026-10-28, KISS].
-- Offer status in the app: draft -> scheduled -> (later) live / sold / ended.
-- Sandbox spike 2026-10-28 (docs/spikes/ebay-api.md): a scheduled auction (start +24 h) was
-  created and published; it is not visible to buyers before the start. A start date in the past
-  is rejected, the maximum lead time is 21 days; a listing that never starts by itself does not
-  exist. Still to confirm by Jan:
-  that it appears under "Geplant" in Seller Hub and is editable there, and whether ebay.de
-  charges private sellers for a scheduled start. Fallback if scheduling is unusable: browser
-  automation that fills the ebay.de listing form (which autosaves a real draft), or publish from
-  the app after review there.
+  get_listing_fees does not support auctions, and Jan sees the fees on ebay.de anyway [KISS].
+- Offer status in the app: draft -> scheduled -> live / sold / ended / discarded.
+- Still to confirm by Jan on www.sandbox.ebay.de: the listing appears under "Geplant" and is
+  editable there; whether ebay.de charges private sellers for a scheduled start.
+- Fallback if scheduling is unusable: browser automation that fills the ebay.de listing form
+  (which autosaves a real draft), or publish from the app after review there.
 
 Id: 10
 Type: non-functional
