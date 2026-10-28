@@ -74,11 +74,14 @@ Name: Item identification and offer drafting [decided]
   ebay.de category id (Taxonomy API get_category_suggestions), fetches that category's required
   aspects (get_item_aspects_for_category) and has the AI fill them; missing required aspects are
   shown in the wizard before the listing is created, since eBay rejects the publish otherwise.
-- Category mapping detail [decided 2026-10-28]: after every AI round the app asks eBay for
-  suggestions with the draft title (then the AI path's last segment as fallback) and takes the
-  first hit, unless I picked a category myself. The Artikel step shows the eBay category as a
-  dropdown of suggestions plus a search field for other terms, because eBay's suggestions are
-  weak for niche items (the speed skating suit lands in "Herrenmode > Anzüge"). Changing the
+- Category mapping detail [decided 2026-10-28, changed the same day]: the AI returns 2-4
+  category search terms with every draft. After a round the app asks eBay for suggestions with
+  the title, those terms and the AI path's last segment, merges them (max 20 candidates) and
+  lets the AI pick the best one in a small second call (about 1 cent, counted in the cap),
+  unless I picked a category myself. eBay's own first hit alone is weak for niche items: the
+  speed skating suit lands in "Herrenmode > Anzüge", the AI picks "Sport > Weitere
+  Wintersportarten > Sonstige" with a sound reason. The Artikel step shows the eBay category
+  as a dropdown of the same candidates plus a search field for other terms. Changing the
   category resets the condition value.
 - AI proposes a meaningful picture order (hero picture first) from the selection.
 - Everything AI produces is a proposal shown in the wizard and editable before continuing.
@@ -400,3 +403,35 @@ Name: eBay picture variants [decided 2026-10-28]
 - Verified 2026-10-28 on the test item: boxes fit the suit on the hanging and the floor shots,
   label close-ups stay uncropped, the second floor shot is flagged as duplicate of the first.
   Geometry in src/shared/pictureVariant.ts (tested), rendering in src/main/pictures/variants.ts.
+
+Id: 25
+Type: non-functional
+Name: Usability heuristics [decided 2026-10-28]
+
+The app must comply with Jakob Nielsen's ten usability heuristics (Nielsen, J., "10 Usability
+Heuristics for User Interface Design", Nielsen Norman Group, 24 April 1994, last reviewed
+30 January 2024, https://www.nngroup.com/articles/ten-usability-heuristics/):
+ 1. Visibility of system status: keep users informed through timely, appropriate feedback.
+ 2. Match between system and the real world: speak the user's language, natural and logical
+    order.
+ 3. User control and freedom: a clearly marked way out of unwanted actions (undo, cancel).
+ 4. Consistency and standards: same words and actions mean the same thing; follow platform
+    and industry conventions.
+ 5. Error prevention: eliminate error-prone conditions or ask for confirmation before
+    committing.
+ 6. Recognition rather than recall: make elements, actions and options visible; no
+    memorising across screens.
+ 7. Flexibility and efficiency of use: shortcuts for the experienced without confusing
+    novices.
+ 8. Aesthetic and minimalist design: no irrelevant or rarely needed information competing with
+    the essential.
+ 9. Help users recognise, diagnose and recover from errors: plain-language error messages
+    that name the problem and suggest a solution.
+10. Help and documentation: task-focused, in context, with concrete steps, when needed at all.
+
+Notes:
+- This requirement is checked on the run, while creating features: every new screen, button
+  or message is reviewed against the ten heuristics before it counts as done (example that
+  failed: the first "Übernehmen" button reverting without feedback, Id 5).
+- Nielsen's heuristics are required but not sufficient. End-user testing by Jan on real items
+  is still required before a feature is considered finished.

@@ -2,6 +2,7 @@ import { BrowserWindow, dialog, ipcMain } from 'electron'
 import { IPC } from '@shared/api'
 import type { AppConfig, EbayCategory, Offer, Picture } from '@shared/types'
 import { loadConfig, saveConfig } from './config'
+import { chooseCategory } from './ai/category'
 import { requestDraft } from './ai/draft'
 import { AI_COST_CAP_USD, costUsd, formatUsd } from '@shared/ai/cost'
 import { applyDraft, type PageContext } from '@shared/ai/draft'
@@ -172,21 +173,42 @@ async function runDraftRound(
     draft
   }
   let applied = applyDraft(offer, round)
+  let cost = costUsd(usage)
   if (!applied.ebayCategoryPickedByMe) {
-    applied = { ...applied, ebayCategory: await proposeCategory(applied) }
+    const proposal = await proposeCategory(applied)
+    applied = { ...applied, ebayCategory: proposal.category }
+    cost += proposal.costUsd
   }
-  return store.saveOffer({ ...applied, aiCostUsd: offer.aiCostUsd + costUsd(usage) })
+  return store.saveOffer({ ...applied, aiCostUsd: offer.aiCostUsd + cost })
 }
 
-/** Best eBay category for the draft: suggestions for the title, then for the AI's path leaf. */
-async function proposeCategory(offer: Offer): Promise<EbayCategory | null> {
+/**
+ * Best eBay category for the draft (Id 5): eBay's suggestions for the title, the AI's search
+ * terms and the AI's path leaf are merged, then the AI picks among them. eBay's own ranking
+ * alone is weak for niche items.
+ */
+async function proposeCategory(
+  offer: Offer
+): Promise<{ category: EbayCategory | null; costUsd: number }> {
   try {
-    const byTitle = await suggestCategories(offer.title)
-    const byLeaf = byTitle.length > 0 ? [] : await suggestCategories(leafName(offer.categoryPath))
-    return mergeCategories(byTitle, byLeaf)[0] ?? null
+    const queries = [
+      ...new Set(
+        [
+          offer.title,
+          ...(offer.drafts.at(-1)?.draft.categorySearchTerms ?? []),
+          leafName(offer.categoryPath)
+        ].filter(Boolean)
+      )
+    ]
+    const lists = await Promise.all(queries.map((q) => suggestCategories(q).catch(() => [])))
+    const candidates = mergeCategories(...lists).slice(0, 20)
+    if (candidates.length === 0) return { category: offer.ebayCategory, costUsd: 0 }
+    if (candidates.length === 1) return { category: candidates[0], costUsd: 0 }
+    const { category, usage } = await chooseCategory(offer, candidates)
+    return { category: category ?? candidates[0], costUsd: costUsd(usage) }
   } catch (error) {
-    console.error('category suggestion failed', error)
-    return offer.ebayCategory
+    console.error('category proposal failed', error)
+    return { category: offer.ebayCategory, costUsd: 0 }
   }
 }
 

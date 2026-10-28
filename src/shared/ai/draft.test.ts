@@ -15,6 +15,7 @@ const draft: ItemDraft = {
   bullets: [' Marke: Skylar ', '', 'Größe: XL'],
   description: ' Schwarz-blau. ',
   categoryPath: 'Sport > Wassersport',
+  categorySearchTerms: [' Schwimmanzug ', '', 'UV-Anzug Herren'],
   aspects: [
     { name: 'Marke', value: 'Skylar' },
     { name: 'Modell', value: ' ' }
@@ -44,6 +45,9 @@ describe('normalizeDraft', () => {
   it('trims and caps the title at the eBay limit', () => {
     expect(normalized.title).toHaveLength(TITLE_MAX)
     expect(normalized.identification).toBe('Skylar Schwimmanzug XL')
+  })
+  it('trims the category search terms', () => {
+    expect(normalized.categorySearchTerms).toEqual(['Schwimmanzug', 'UV-Anzug Herren'])
   })
   it('drops empty bullets and aspects', () => {
     expect(normalized.bullets).toEqual(['Marke: Skylar', 'Größe: XL'])

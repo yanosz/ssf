@@ -20,9 +20,15 @@ export function CategoryPicker({ offer, onChange }: Props): React.JSX.Element {
     setError(null)
     try {
       const lists = await Promise.all(
-        [...new Set([text, leafName(offer.categoryPath)].filter(Boolean))].map((q) =>
-          api.searchCategories(q)
-        )
+        [
+          ...new Set(
+            [
+              text,
+              ...(offer.drafts.at(-1)?.draft.categorySearchTerms ?? []),
+              leafName(offer.categoryPath)
+            ].filter(Boolean)
+          )
+        ].map((q) => api.searchCategories(q).catch(() => []))
       )
       setOptions(mergeCategories(offer.ebayCategory ? [offer.ebayCategory] : [], ...lists))
     } catch (e) {

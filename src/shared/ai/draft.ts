@@ -23,6 +23,11 @@ export const ItemDraftSchema = z.object({
   categoryPath: z
     .string()
     .describe('Passende ebay.de-Kategorie als Pfad, z.B. "Sport > Wassersport > Neoprenanzüge".'),
+  categorySearchTerms: z
+    .array(z.string())
+    .describe(
+      '2-4 kurze Suchbegriffe (je 1-3 Wörter, Deutsch), mit denen man die eBay-Kategorie für diesen Artikel findet, z.B. ["Eisschnelllaufanzug", "Skinsuit Herren", "Wintersport Bekleidung"].'
+    ),
   aspects: z
     .array(z.object({ name: z.string(), value: z.string() }))
     .describe('eBay-Artikelmerkmale, z.B. Marke, Modell, Größe, Farbe, Material.'),
@@ -114,6 +119,10 @@ export function normalizeDraft(draft: ItemDraft, pictureCount: number): ItemDraf
     bullets: draft.bullets.map((b) => b.trim()).filter(Boolean),
     description: draft.description.trim(),
     aspects: draft.aspects.filter((a) => a.name.trim() && a.value.trim()),
+    categorySearchTerms: draft.categorySearchTerms
+      .map((t) => t.trim())
+      .filter(Boolean)
+      .slice(0, 4),
     pictureOrder: order,
     pictures
   }
