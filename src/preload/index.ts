@@ -9,6 +9,8 @@ const api: Api = {
   choosePictureFolder: () => ipcRenderer.invoke(IPC.choosePictureFolder),
   listPictures: () => ipcRenderer.invoke(IPC.listPictures),
   getThumbnail: (pictureId) => ipcRenderer.invoke(IPC.getThumbnail, pictureId),
+  getVariantThumbnail: (offerId, pictureId) =>
+    ipcRenderer.invoke(IPC.getVariantThumbnail, offerId, pictureId),
   onPicturesChanged: (listener) => {
     const handler = (_event: IpcRendererEvent, pictures: Picture[]): void => listener(pictures)
     ipcRenderer.on(IPC.picturesChanged, handler)

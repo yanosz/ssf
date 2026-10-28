@@ -368,16 +368,20 @@ app stops making sense for selling cheap old stuff.
 
 Id: 24
 Type: use-case
-Name: AI-optimised picture variants [proposed 2026-10-28]
+Name: eBay picture variants [decided 2026-10-28]
 
-For each picture of an offer the app prepares an eBay variant, proposed by the AI in the same
-identification round as the draft (no extra call, a few extra output tokens):
-- Crop to the article: the AI returns a bounding box per picture (normalised coordinates); the
-  app crops with a small margin (about 5 %) and never below eBay's 500 px minimum.
-- Near-duplicates: the AI marks pictures that show the same thing and names the better one; the
-  app pre-deselects the others (they stay selectable).
-- Ratio: eBay displays square thumbnails, so the variant is padded or cropped to roughly 1:1
-  around the article, longest side 1600 px, JPEG.
-The Bilder step shows the variant with an "Original" toggle per picture; uploads use the
-variant. Originals are never touched (Id 4). To verify on the test item: how accurate the AI's
-boxes are on the 1024 px inputs it sees.
+- Every selected picture in the Bilder step has an "Optimieren" button. I decide per picture;
+  nothing is optimised automatically. Pictures I optimised are listed as a second series
+  "Für eBay optimiert" below the originals, in picture order. No toggles, both series visible.
+- The variant is a square cut around the article (eBay shows square thumbnails), with about
+  5 % margin, longest side 1600 px, never below eBay's 500 px minimum where the original
+  allows, JPEG 85. Originals are never touched (Id 4).
+- The AI returns in the same identification round (no extra call) per picture a box around the
+  article as fractions of width/height and, for near-identical pictures, which one is the
+  better one. The box drives the cut; before a round, the largest centred square is used.
+  The duplicate finding is only a hint, shown as a badge "wie Bild n"; worse duplicates are not
+  optimised unless I click them.
+- Uploads to eBay (Id 11) use the variant where I clicked "Optimieren", the original otherwise.
+- Verified 2026-10-28 on the test item: boxes fit the suit on the hanging and the floor shots,
+  label close-ups stay uncropped, the second floor shot is flagged as duplicate of the first.
+  Geometry in src/shared/pictureVariant.ts (tested), rendering in src/main/pictures/variants.ts.

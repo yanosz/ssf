@@ -1,4 +1,5 @@
 import type { DraftRound } from './ai/draft'
+import type { CropBox } from './pictureVariant'
 
 /** A picture file in the watched folder. Keyed by a hash of its absolute path. */
 export interface Picture {
@@ -8,6 +9,16 @@ export interface Picture {
   /** File modification time, ISO 8601. Best available proxy for "taken at". */
   modifiedAt: string
   sizeBytes: number
+}
+
+/** Per selected picture: my choice to optimise it for eBay, plus the AI's hints (Id 24). */
+export interface PictureVariant {
+  /** I clicked "Optimieren" on this picture; the eBay variant is used instead of the original. */
+  enabled: boolean
+  /** Article bounds proposed by the AI; null until a round ran or if the article fills the picture. */
+  crop: CropBox | null
+  /** Id of the better picture showing the same thing, as a hint; null otherwise. */
+  duplicateOf: string | null
 }
 
 export type OfferStatus = 'draft' | 'scheduled' | 'live' | 'sold' | 'ended' | 'discarded'
@@ -20,6 +31,8 @@ export interface Offer {
   updatedAt: string
   /** Selected pictures in display order (hero picture first). */
   pictureIds: string[]
+  /** Which pictures get an eBay variant, with the AI's crop and duplicate hints (Id 24). */
+  pictureVariants: Record<string, PictureVariant>
   /** Editable item fields; filled from the AI draft, then edited by me. */
   identification: string
   title: string

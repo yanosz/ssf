@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import type { Offer } from '../types'
+import { isUsableCrop } from '../pictureVariant'
+import type { Offer, PictureVariant } from '../types'
 
 export const TITLE_MAX = 80
 
@@ -33,6 +34,26 @@ export const ItemDraftSchema = z.object({
   pictureOrder: z
     .array(z.number().int())
     .describe('Indizes der Bilder (0-basiert) in sinnvoller Reihenfolge, Titelbild zuerst.'),
+  pictures: z
+    .array(
+      z.object({
+        index: z.number().int().describe('Bildindex, 0-basiert.'),
+        crop: z
+          .object({ x: z.number(), y: z.number(), width: z.number(), height: z.number() })
+          .nullable()
+          .describe(
+            'Rechteck um den Artikel als Anteile der Bildbreite/-höhe (0 bis 1), etwas Rand inklusive. null, wenn der Artikel das Bild ohnehin füllt.'
+          ),
+        duplicateOf: z
+          .number()
+          .int()
+          .nullable()
+          .describe(
+            'Index des besseren Bildes, wenn dieses Bild praktisch dasselbe zeigt (gleicher Ausschnitt, gleiche Perspektive). Sonst null.'
+          )
+      })
+    )
+    .describe('Ein Eintrag pro Bild: Zuschnitt auf den Artikel und Doppelte.'),
   confidence: z.enum(['low', 'medium', 'high']).describe('Wie sicher ist die Identifikation.'),
   questions: z
     .array(z.string())
@@ -70,6 +91,22 @@ export function normalizeDraft(draft: ItemDraft, pictureCount: number): ItemDraf
     (i) => i >= 0 && i < pictureCount && !seen.has(i) && seen.add(i)
   )
   for (let i = 0; i < pictureCount; i++) if (!seen.has(i)) order.push(i)
+  const byIndex = new Map(draft.pictures.map((p) => [p.index, p]))
+  const pictures = order.map((index) => {
+    const p = byIndex.get(index)
+    const duplicateOf = p?.duplicateOf ?? null
+    return {
+      index,
+      crop: isUsableCrop(p?.crop ?? null) ? p!.crop : null,
+      duplicateOf:
+        duplicateOf !== null &&
+        duplicateOf !== index &&
+        duplicateOf >= 0 &&
+        duplicateOf < pictureCount
+          ? duplicateOf
+          : null
+    }
+  })
   return {
     ...draft,
     identification: draft.identification.trim(),
@@ -77,16 +114,29 @@ export function normalizeDraft(draft: ItemDraft, pictureCount: number): ItemDraf
     bullets: draft.bullets.map((b) => b.trim()).filter(Boolean),
     description: draft.description.trim(),
     aspects: draft.aspects.filter((a) => a.name.trim() && a.value.trim()),
-    pictureOrder: order
+    pictureOrder: order,
+    pictures
   }
 }
 
 /** Copies the draft into the editable offer fields and reorders the pictures as proposed. */
 export function applyDraft(offer: Offer, round: DraftRound): Offer {
   const { draft } = round
+  // AI hints update crop and duplicate; my own "Optimieren" choice (enabled) is kept.
+  const pictureVariants: Record<string, PictureVariant> = { ...offer.pictureVariants }
+  for (const p of draft.pictures) {
+    const id = offer.pictureIds[p.index]
+    if (!id) continue
+    pictureVariants[id] = {
+      enabled: pictureVariants[id]?.enabled ?? false,
+      crop: p.crop,
+      duplicateOf: p.duplicateOf !== null ? (offer.pictureIds[p.duplicateOf] ?? null) : null
+    }
+  }
   return {
     ...offer,
     pictureIds: draft.pictureOrder.map((i) => offer.pictureIds[i]),
+    pictureVariants,
     identification: draft.identification,
     title: draft.title,
     bullets: draft.bullets,
@@ -99,13 +149,31 @@ export function applyDraft(offer: Offer, round: DraftRound): Offer {
   }
 }
 
+/** Toggles "Optimieren" for a picture; keeps the AI hints if there are any. */
+export function toggleOptimize(offer: Offer, pictureId: string): Offer {
+  const current = offer.pictureVariants[pictureId]
+  return {
+    ...offer,
+    pictureVariants: {
+      ...offer.pictureVariants,
+      [pictureId]: {
+        enabled: !(current?.enabled ?? false),
+        crop: current?.crop ?? null,
+        duplicateOf: current?.duplicateOf ?? null
+      }
+    }
+  }
+}
+
 export const DRAFT_SYSTEM_PROMPT = `Du hilfst einer Privatperson, gebrauchte Dinge auf ebay.de zu verkaufen. Ziel ist, die Sachen schnell loszuwerden, nicht den Höchstpreis.
 
 Du bekommst Fotos eines Artikels. Identifiziere den Artikel so genau wie möglich: Art, Marke, Modell, Variante, Größe. Lies Etiketten, Typenschilder und Aufdrucke genau. Nutze dein Wissen über Herstellerdaten (Maße, Gewicht, Material), wenn du den Artikel erkennst.
 
 Antworte auf Deutsch. Titel: knapp, Suchbegriffe zuerst (Marke, Modell, Art, Größe), keine Füllwörter, keine Werbung. Stichpunkte: nur Fakten. Beschreibung: 1-3 sachliche Sätze; die Zeilen zu Lieferumfang und Privatverkauf fügt die App selbst hinzu, lass sie weg. Erfinde nichts: Was nicht erkennbar ist, lässt du weg oder stellst eine Rückfrage. Bei Unsicherheit über Marke oder Modell sag das in "questions".
 
-Die Bilder sind 0-basiert nummeriert in der Reihenfolge, in der du sie bekommst. Schlage in pictureOrder eine Reihenfolge vor: zuerst das Bild, das den ganzen Artikel am besten zeigt.`
+Die Bilder sind 0-basiert nummeriert in der Reihenfolge, in der du sie bekommst. Schlage in pictureOrder eine Reihenfolge vor: zuerst das Bild, das den ganzen Artikel am besten zeigt.
+
+Für jedes Bild gib in pictures an: crop = das Rechteck um den Artikel (Anteile der Bildbreite und -höhe, 0 bis 1) mit etwas Rand, damit Umgebung wie Boden, Schrank oder Hände wegfällt; null, wenn der Artikel das Bild ohnehin füllt. Detailaufnahmen (Etikett, Typenschild) nicht enger zuschneiden als das Detail selbst. duplicateOf = Index des besseren Bildes, wenn zwei Bilder praktisch dasselbe zeigen (gleiche Perspektive, gleicher Ausschnitt); das bessere Bild ist das schärfere, besser beleuchtete. Verschiedene Perspektiven sind keine Doppelten.`
 
 export function draftUserPrompt(pictureCount: number): string {
   return `Hier sind ${pictureCount} Fotos eines Artikels (Bild 0 bis ${pictureCount - 1}). Identifiziere den Artikel und erstelle den Entwurf.`

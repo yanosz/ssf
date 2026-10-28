@@ -17,7 +17,8 @@ pnpm check      # lint + typecheck + test
 pnpm build:mac  # package for macOS
 ```
 
-Wizard steps: Bilder (select pictures, click order = picture order) -> Artikel (the AI
+Wizard steps: Bilder (select pictures, click order = picture order; "Optimieren" per picture
+makes a square eBay variant cut around the article) -> Artikel (the AI
 identifies the item and drafts title, bullet points, description, category and item specifics;
 correct it with free-text feedback, or look the item up in the research window and hand the
 product page to the AI) -> Zustand -> Preis & Versand -> Zusammenfassung.

@@ -18,6 +18,7 @@ import {
 } from './research'
 import { scanFolder, watchFolder } from './pictures/scanner'
 import { getThumbnailDataUrl } from './pictures/thumbnails'
+import { variantThumbnailDataUrl } from './pictures/variants'
 import * as store from './store'
 
 let pictures = new Map<string, Picture>()
@@ -85,6 +86,24 @@ export async function registerIpc(): Promise<void> {
       return null
     }
   })
+
+  ipcMain.handle(
+    IPC.getVariantThumbnail,
+    async (_event, offerId: string, pictureId: string): Promise<string | null> => {
+      const picture = pictures.get(pictureId)
+      if (!picture) return null
+      try {
+        const offer = await store.getOffer(offerId)
+        return await variantThumbnailDataUrl(
+          picture,
+          offer.pictureVariants[pictureId]?.crop ?? null
+        )
+      } catch (error) {
+        console.error('variant failed', picture.path, error)
+        return null
+      }
+    }
+  )
 
   ipcMain.handle(IPC.listOffers, (): Promise<Offer[]> => store.listOffers())
   ipcMain.handle(IPC.createOffer, (): Promise<Offer> => store.createOffer())

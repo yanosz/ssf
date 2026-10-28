@@ -23,6 +23,7 @@ function emptyOffer(): Offer {
     createdAt: now,
     updatedAt: now,
     pictureIds: [],
+    pictureVariants: {},
     identification: '',
     title: '',
     bullets: [],

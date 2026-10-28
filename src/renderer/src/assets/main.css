@@ -258,3 +258,24 @@ button.danger {
 .error {
   color: #ff7b72;
 }
+
+.badge-duplicate {
+  right: 6px;
+  left: auto;
+  background: #8a6d1d;
+}
+
+.picture-cell .optimize {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  font-size: 12px;
+  padding: 3px 8px;
+  background: rgba(0, 0, 0, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+}
+
+.picture-cell .optimize.on {
+  background: #2f6feb;
+  border-color: transparent;
+}
