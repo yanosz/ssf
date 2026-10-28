@@ -47,13 +47,22 @@ body {
 }
 
 .status {
-  position: absolute;
-  right: 8px;
-  top: 44px;
-  font-size: 12px;
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
   color: var(--ev-c-text-2);
+}
+
+.status:empty {
+  display: none;
 }
 
 .status.error {
   color: #ff7b72;
+}
+
+.status.ok {
+  color: #7ee787;
 }

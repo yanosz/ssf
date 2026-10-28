@@ -4,6 +4,7 @@ import { TITLE_MAX } from '@shared/ai/draft'
 import type { ResearchState } from '@shared/api'
 import type { Offer } from '@shared/types'
 import { api } from '../api'
+import { CategoryPicker } from '../components/CategoryPicker'
 
 interface Props {
   offer: Offer
@@ -65,7 +66,17 @@ export function ItemStep({ offer, onChange }: Props): React.JSX.Element {
       <h2>Artikel</h2>
       {busy && <p className="muted">Die KI schaut sich die Bilder an …</p>}
       {research?.busy && (
-        <p className="muted">Die KI liest die Seite aus dem Recherche-Fenster …</p>
+        <p className="notice busy">
+          Die KI liest die Seite aus dem Recherche-Fenster und überarbeitet den Entwurf …
+        </p>
+      )}
+      {research && !research.busy && research.error && (
+        <p className="notice error">Übernehmen fehlgeschlagen: {research.error}</p>
+      )}
+      {research && !research.busy && research.message && (
+        <p className="notice ok">
+          Seite übernommen, der Entwurf unten ist aktualisiert. Bitte prüfen.
+        </p>
       )}
       {error && (
         <p className="error">
@@ -116,10 +127,7 @@ export function ItemStep({ offer, onChange }: Props): React.JSX.Element {
           onChange={(e) => field('description', e.target.value)}
         />
       </label>
-      <label>
-        Kategorie
-        <input value={offer.categoryPath} onChange={(e) => field('categoryPath', e.target.value)} />
-      </label>
+      <CategoryPicker offer={offer} onChange={onChange} />
       <label>
         Artikelmerkmale <span className="muted">(Name: Wert, eine Zeile pro Merkmal)</span>
         <textarea

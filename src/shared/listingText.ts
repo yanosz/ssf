@@ -1,0 +1,37 @@
+import type { Offer } from './types'
+
+export const PRIVATE_SALE_LINE =
+  'Privatverkauf, keine Rücknahme, keine Garantie oder Gewährleistung.'
+export const SCOPE_LINE = 'Lieferumfang wie abgebildet.'
+
+function escapeHtml(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+}
+
+function paragraphs(text: string): string {
+  return text
+    .split(/\n\s*\n/)
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .map((p) => `<p>${escapeHtml(p).replace(/\n/g, '<br>')}</p>`)
+    .join('\n')
+}
+
+/**
+ * The listing description eBay gets (Ids 5, 6, 11): bullet points, the short description,
+ * my condition text verbatim (defects are never hidden), then the two fixed lines.
+ */
+export function composeDescription(
+  offer: Pick<Offer, 'bullets' | 'description' | 'conditionText'>
+): string {
+  const parts: string[] = []
+  const bullets = offer.bullets.map((b) => b.trim()).filter(Boolean)
+  if (bullets.length > 0) {
+    parts.push(`<ul>\n${bullets.map((b) => `<li>${escapeHtml(b)}</li>`).join('\n')}\n</ul>`)
+  }
+  if (offer.description.trim()) parts.push(paragraphs(offer.description))
+  if (offer.conditionText.trim()) parts.push(paragraphs(`Zustand: ${offer.conditionText.trim()}`))
+  parts.push(`<p>${SCOPE_LINE}</p>`)
+  parts.push(`<p>${PRIVATE_SALE_LINE}</p>`)
+  return parts.join('\n')
+}

@@ -1,14 +1,16 @@
 import { BrowserWindow, dialog, ipcMain } from 'electron'
 import { IPC } from '@shared/api'
-import type { AppConfig, Offer, Picture } from '@shared/types'
+import type { AppConfig, EbayCategory, Offer, Picture } from '@shared/types'
 import { loadConfig, saveConfig } from './config'
 import { requestDraft } from './ai/draft'
 import { AI_COST_CAP_USD, costUsd, formatUsd } from '@shared/ai/cost'
 import { applyDraft, type PageContext } from '@shared/ai/draft'
+import { leafName, mergeCategories } from '@shared/ebay/categories'
 import { downscaleForAi } from './pictures/downscale'
 import {
   closeResearch,
   currentPageContext,
+  focusMainWindow,
   goBack,
   goForward,
   navigate,
@@ -17,6 +19,7 @@ import {
   setResearchBusy
 } from './research'
 import { scanFolder, watchFolder } from './pictures/scanner'
+import { conditionsForCategory, suggestCategories } from './ebay/taxonomy'
 import { getThumbnailDataUrl } from './pictures/thumbnails'
 import { variantThumbnailDataUrl } from './pictures/variants'
 import * as store from './store'
@@ -118,6 +121,10 @@ export async function registerIpc(): Promise<void> {
     const offer = await store.getOffer(id)
     openResearch(id, offer.title || offer.identification || 'Produkt')
   })
+  ipcMain.handle(IPC.searchCategories, (_event, query: string) => suggestCategories(query))
+  ipcMain.handle(IPC.getConditions, (_event, categoryId: string) =>
+    conditionsForCategory(categoryId)
+  )
   ipcMain.handle(IPC.researchNavigate, (_event, input: string) => navigate(input))
   ipcMain.handle(IPC.researchBack, () => goBack())
   ipcMain.handle(IPC.researchForward, () => goForward())
@@ -127,15 +134,16 @@ export async function registerIpc(): Promise<void> {
     const id = researchOfferId()
     if (!id) return
     setResearchBusy(true)
+    focusMainWindow()
     try {
       const page = await currentPageContext()
       const offer = await runDraftRound(id, { page })
       for (const win of BrowserWindow.getAllWindows()) {
         win.webContents.send(IPC.offerUpdated, offer)
       }
-      setResearchBusy(false)
+      setResearchBusy(false, { message: 'Übernommen ✓ – Entwurf im Hauptfenster prüfen' })
     } catch (e) {
-      setResearchBusy(false, e instanceof Error ? e.message : String(e))
+      setResearchBusy(false, { error: e instanceof Error ? e.message : String(e) })
     }
   })
 }
@@ -163,8 +171,23 @@ async function runDraftRound(
     pageUrl: input && 'page' in input ? input.page.url : null,
     draft
   }
-  const applied = applyDraft(offer, round)
+  let applied = applyDraft(offer, round)
+  if (!applied.ebayCategoryPickedByMe) {
+    applied = { ...applied, ebayCategory: await proposeCategory(applied) }
+  }
   return store.saveOffer({ ...applied, aiCostUsd: offer.aiCostUsd + costUsd(usage) })
+}
+
+/** Best eBay category for the draft: suggestions for the title, then for the AI's path leaf. */
+async function proposeCategory(offer: Offer): Promise<EbayCategory | null> {
+  try {
+    const byTitle = await suggestCategories(offer.title)
+    const byLeaf = byTitle.length > 0 ? [] : await suggestCategories(leafName(offer.categoryPath))
+    return mergeCategories(byTitle, byLeaf)[0] ?? null
+  } catch (error) {
+    console.error('category suggestion failed', error)
+    return offer.ebayCategory
+  }
 }
 
 export function shutdownIpc(): void {

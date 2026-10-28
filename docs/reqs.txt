@@ -74,6 +74,12 @@ Name: Item identification and offer drafting [decided]
   ebay.de category id (Taxonomy API get_category_suggestions), fetches that category's required
   aspects (get_item_aspects_for_category) and has the AI fill them; missing required aspects are
   shown in the wizard before the listing is created, since eBay rejects the publish otherwise.
+- Category mapping detail [decided 2026-10-28]: after every AI round the app asks eBay for
+  suggestions with the draft title (then the AI path's last segment as fallback) and takes the
+  first hit, unless I picked a category myself. The Artikel step shows the eBay category as a
+  dropdown of suggestions plus a search field for other terms, because eBay's suggestions are
+  weak for niche items (the speed skating suit lands in "Herrenmode > Anzüge"). Changing the
+  category resets the condition value.
 - AI proposes a meaningful picture order (hero picture first) from the selection.
 - Everything AI produces is a proposal shown in the wizard and editable before continuing.
 - The AI also returns a confidence level and open questions (what it could not tell from the
@@ -93,9 +99,14 @@ Name: Condition input [decided]
 
 - I enter condition as free text (known defects, missing parts, age, usage) and pick an eBay
   condition value. The allowed values depend on the category (Metadata API
-  get_item_condition_policies; e.g. tools: Neu, Neu: Sonstige, Gebraucht, defekt), so the app
-  offers exactly the category's list, default "Gebraucht" [changed 2026-10-28].
-- AI merges my condition text into the description without hiding defects.
+  get_item_condition_policies, works with the application token; e.g. tools: Neu, Neu:
+  Sonstige, Gebraucht, defekt), so the Zustand step offers exactly the category's list,
+  default "Gebraucht" [changed 2026-10-28]. Without an eBay category the step asks for one.
+- My condition text goes into the listing verbatim as a "Zustand:" paragraph and as eBay's
+  conditionDescription; no AI rewriting, so defects can never get softened
+  [decided 2026-10-28, replaces "AI merges my condition text"]. The description eBay gets is
+  composed deterministically: bullet points, short description, Zustand, "Lieferumfang wie
+  abgebildet", private-sale line (src/shared/listingText.ts, tested).
 
 Id: 7
 Type: use-case
@@ -232,7 +243,11 @@ Name: AI usage [decided]
   nachschlagen" in the Artikel step opens a browser window (persistent session) with a Google
   search for the item. It has its own toolbar: back/forward, address bar (URL or search term)
   and "Übernehmen". I click through to the right product page; "Übernehmen" hands the page's
-  visible text (max 12000 chars) to the AI for a new round and the Artikel step updates. Deterministic,
+  visible text (max 12000 chars) to the AI for a new round and the Artikel step updates.
+  Feedback on "Übernehmen" [decided 2026-10-28, Nielsen: visibility of system status]: the
+  main window comes to the front at once, the Artikel step shows a sticky notice while the AI
+  works and then an explicit success or failure notice above the updated draft; the toolbar
+  shows the same status next to the button. A button that silently reverts is not acceptable. Deterministic,
   cheap, and I decide which source counts. The window is not eBay, so Id 3 is untouched.
 - Web search [rejected 2026-10-28, see research window; tested]: the Claude API's server-side web_search tool works in
   the same single request as the structured output (no agent loop needed). Three curl runs on

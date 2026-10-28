@@ -16,6 +16,7 @@ let view: WebContentsView | undefined
 let offerId: string | undefined
 let busy = false
 let error: string | null = null
+let message: string | null = null
 
 function alive(): boolean {
   return Boolean(win && !win.isDestroyed() && view)
@@ -30,7 +31,8 @@ export function researchState(): ResearchState | null {
     canGoBack: wc.navigationHistory.canGoBack(),
     canGoForward: wc.navigationHistory.canGoForward(),
     busy,
-    error
+    error,
+    message
   }
 }
 
@@ -52,6 +54,7 @@ function searchUrl(query: string): string {
 export function openResearch(id: string, query: string): void {
   offerId = id
   error = null
+  message = null
   if (alive() && view) {
     view.webContents.loadURL(searchUrl(query))
     win?.focus()
@@ -117,10 +120,21 @@ export function researchOfferId(): string | undefined {
   return offerId
 }
 
-export function setResearchBusy(value: boolean, message: string | null = null): void {
+export function setResearchBusy(
+  value: boolean,
+  result: { error?: string; message?: string } = {}
+): void {
   busy = value
-  error = message
+  error = result.error ?? null
+  message = result.message ?? null
   broadcast()
+}
+
+/** Brings the app's main window to the front, e.g. after Übernehmen. */
+export function focusMainWindow(): void {
+  BrowserWindow.getAllWindows()
+    .find((w) => w !== win)
+    ?.focus()
 }
 
 /** Visible text of the page in the research window, for the AI. */

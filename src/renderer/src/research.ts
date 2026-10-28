@@ -27,6 +27,12 @@ api.onResearchChanged((state: ResearchState | null) => {
   forward.disabled = !state.canGoForward
   take.disabled = state.busy
   take.textContent = state.busy ? 'KI liest …' : 'Übernehmen'
-  status.textContent = state.error ?? ''
+  status.textContent = state.busy
+    ? 'KI liest die Seite …'
+    : state.error
+      ? `Fehler: ${state.error}`
+      : (state.message ?? '')
+  status.title = status.textContent
   status.classList.toggle('error', Boolean(state.error))
+  status.classList.toggle('ok', Boolean(state.message) && !state.error)
 })

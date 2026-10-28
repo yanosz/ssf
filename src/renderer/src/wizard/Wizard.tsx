@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { Offer } from '@shared/types'
+import { ConditionStep } from './ConditionStep'
 import { ItemStep } from './ItemStep'
 import { PicturesStep } from './PicturesStep'
 import { STEPS } from './steps'
@@ -18,8 +19,10 @@ export function Wizard({ offer, otherOffers, onChange, onClose }: Props): React.
     step.key === 'pictures'
       ? offer.pictureIds.length > 0
       : step.key === 'item'
-        ? offer.title.trim().length > 0
-        : true
+        ? offer.title.trim().length > 0 && offer.ebayCategory !== null
+        : step.key === 'condition'
+          ? offer.conditionId !== null
+          : true
 
   return (
     <div className="wizard">
@@ -35,6 +38,8 @@ export function Wizard({ offer, otherOffers, onChange, onClose }: Props): React.
           <PicturesStep offer={offer} otherOffers={otherOffers} onChange={onChange} />
         ) : step.key === 'item' ? (
           <ItemStep offer={offer} onChange={onChange} />
+        ) : step.key === 'condition' ? (
+          <ConditionStep offer={offer} onChange={onChange} />
         ) : (
           <section>
             <h2>{step.label}</h2>

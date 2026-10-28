@@ -21,6 +21,19 @@ export interface PictureVariant {
   duplicateOf: string | null
 }
 
+/** An ebay.de leaf category. */
+export interface EbayCategory {
+  id: string
+  /** Full path, e.g. "Heimwerker > Werkzeuge > Elektrowerkzeuge > Akkuschrauber". */
+  path: string
+}
+
+/** An item condition eBay allows in a category, e.g. 3000 "Gebraucht". */
+export interface ConditionOption {
+  id: string
+  name: string
+}
+
 export type OfferStatus = 'draft' | 'scheduled' | 'live' | 'sold' | 'ended' | 'discarded'
 
 /** One offer = one wizard run. Grows with each wizard step. */
@@ -44,6 +57,11 @@ export interface Offer {
   weightKg: number | null
   /** Every AI round so far (Id 19); the last one produced the current fields. */
   drafts: DraftRound[]
+  /** ebay.de category; set from eBay's suggestions after a round unless I picked one myself. */
+  ebayCategory: EbayCategory | null
+  ebayCategoryPickedByMe: boolean
+  /** eBay condition id (e.g. "3000"); the allowed values depend on the category (Id 6). */
+  conditionId: string | null
   /** Accumulated AI spend for this offer in USD, capped by AI_COST_CAP_USD (Id 23). */
   aiCostUsd: number
   conditionText: string

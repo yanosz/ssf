@@ -1,4 +1,4 @@
-import type { AppConfig, Offer, Picture } from './types'
+import type { AppConfig, ConditionOption, EbayCategory, Offer, Picture } from './types'
 
 /** API the preload script exposes to the renderer as window.api. */
 export interface Api {
@@ -28,6 +28,10 @@ export interface Api {
   researchBack(): Promise<void>
   researchForward(): Promise<void>
   researchTake(): Promise<void>
+  /** eBay category suggestions for a product description, best first (Id 5). */
+  searchCategories(query: string): Promise<EbayCategory[]>
+  /** Condition values eBay allows in a category (Id 6). */
+  getConditions(categoryId: string): Promise<ConditionOption[]>
 }
 
 export interface ResearchState {
@@ -38,6 +42,8 @@ export interface ResearchState {
   /** An AI round with this page is running. */
   busy: boolean
   error: string | null
+  /** Result of the last Übernehmen, e.g. "Übernommen"; null until then. */
+  message: string | null
 }
 
 export const IPC = {
@@ -58,5 +64,7 @@ export const IPC = {
   researchBack: 'research:back',
   researchForward: 'research:forward',
   researchTake: 'research:take',
-  offerUpdated: 'offers:updated'
+  offerUpdated: 'offers:updated',
+  searchCategories: 'ebay:search-categories',
+  getConditions: 'ebay:conditions'
 } as const
