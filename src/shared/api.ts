@@ -17,15 +17,25 @@ export interface Api {
   draftOffer(offerId: string, feedback: string | null): Promise<Offer>
   /** Opens the research browser window with a web search for the offer's item. */
   openResearch(offerId: string): Promise<void>
-  /** Page currently shown in the research window; null when it is closed. */
-  onResearchChanged(listener: (page: ResearchPage | null) => void): () => void
-  /** Runs an AI round with the research window's current page as extra context. */
-  draftFromPage(offerId: string): Promise<Offer>
+  /** State of the research window; null when it is closed. */
+  onResearchChanged(listener: (state: ResearchState | null) => void): () => void
+  /** Fired when the main process changed an offer (e.g. a round started from the toolbar). */
+  onOfferUpdated(listener: (offer: Offer) => void): () => void
+  /** Research toolbar: address bar input, history, and handing the page to the AI. */
+  researchNavigate(input: string): Promise<void>
+  researchBack(): Promise<void>
+  researchForward(): Promise<void>
+  researchTake(): Promise<void>
 }
 
-export interface ResearchPage {
+export interface ResearchState {
   url: string
   title: string
+  canGoBack: boolean
+  canGoForward: boolean
+  /** An AI round with this page is running. */
+  busy: boolean
+  error: string | null
 }
 
 export const IPC = {
@@ -41,5 +51,9 @@ export const IPC = {
   draftOffer: 'offers:draft',
   openResearch: 'research:open',
   researchChanged: 'research:changed',
-  draftFromPage: 'offers:draft-from-page'
+  researchNavigate: 'research:navigate',
+  researchBack: 'research:back',
+  researchForward: 'research:forward',
+  researchTake: 'research:take',
+  offerUpdated: 'offers:updated'
 } as const

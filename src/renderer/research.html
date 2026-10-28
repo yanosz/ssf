@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Recherche</title>
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'"
+    />
+    <link rel="stylesheet" href="/src/assets/research.css" />
+  </head>
+  <body>
+    <div class="toolbar">
+      <button id="back" title="Zurück" disabled>←</button>
+      <button id="forward" title="Vor" disabled>→</button>
+      <input id="url" type="text" spellcheck="false" placeholder="Adresse oder Suchbegriff" />
+      <button id="take" class="primary" title="Diese Seite an die KI geben">Übernehmen</button>
+    </div>
+    <div id="status" class="status"></div>
+    <script type="module" src="/src/research.ts"></script>
+  </body>
+</html>

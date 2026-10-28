@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { IpcRendererEvent } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
-import { IPC, type Api, type ResearchPage } from '@shared/api'
+import { IPC, type Api, type ResearchState } from '@shared/api'
 import type { Offer, Picture } from '@shared/types'
 
 const api: Api = {
@@ -23,13 +23,23 @@ const api: Api = {
   draftOffer: (offerId, feedback) => ipcRenderer.invoke(IPC.draftOffer, offerId, feedback),
   openResearch: (offerId) => ipcRenderer.invoke(IPC.openResearch, offerId),
   onResearchChanged: (listener) => {
-    const handler = (_event: IpcRendererEvent, page: ResearchPage | null): void => listener(page)
+    const handler = (_event: IpcRendererEvent, state: ResearchState | null): void => listener(state)
     ipcRenderer.on(IPC.researchChanged, handler)
     return () => {
       ipcRenderer.removeListener(IPC.researchChanged, handler)
     }
   },
-  draftFromPage: (offerId) => ipcRenderer.invoke(IPC.draftFromPage, offerId)
+  onOfferUpdated: (listener) => {
+    const handler = (_event: IpcRendererEvent, offer: Offer): void => listener(offer)
+    ipcRenderer.on(IPC.offerUpdated, handler)
+    return () => {
+      ipcRenderer.removeListener(IPC.offerUpdated, handler)
+    }
+  },
+  researchNavigate: (input) => ipcRenderer.invoke(IPC.researchNavigate, input),
+  researchBack: () => ipcRenderer.invoke(IPC.researchBack),
+  researchForward: () => ipcRenderer.invoke(IPC.researchForward),
+  researchTake: () => ipcRenderer.invoke(IPC.researchTake)
 }
 
 if (process.contextIsolated) {

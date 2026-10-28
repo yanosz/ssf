@@ -1,65 +1,146 @@
-import { BrowserWindow } from 'electron'
-import { IPC, type ResearchPage } from '@shared/api'
+import { BrowserWindow, WebContentsView } from 'electron'
+import { join } from 'path'
+import { is } from '@electron-toolkit/utils'
+import { IPC, type ResearchState } from '@shared/api'
 import { PAGE_TEXT_MAX_CHARS, type PageContext } from '@shared/ai/draft'
 
 /**
- * The research window: a plain browser window (persistent session, so cookie consents stick)
- * where I look for the product page myself. The Artikel step can then hand the current page
- * to the AI. One window at a time.
+ * The research window: a toolbar (own renderer page research.html) above a web view with a
+ * persistent session, where I look for the product page myself. "Übernehmen" in the toolbar
+ * hands the current page to the AI (handled in ipc.ts). One window at a time.
  */
-let research: BrowserWindow | undefined
+const TOOLBAR_HEIGHT = 44
 
-function current(): ResearchPage | null {
-  if (!research || research.isDestroyed()) return null
-  return { url: research.webContents.getURL(), title: research.webContents.getTitle() }
+let win: BrowserWindow | undefined
+let view: WebContentsView | undefined
+let offerId: string | undefined
+let busy = false
+let error: string | null = null
+
+function alive(): boolean {
+  return Boolean(win && !win.isDestroyed() && view)
+}
+
+export function researchState(): ResearchState | null {
+  if (!alive() || !view) return null
+  const wc = view.webContents
+  return {
+    url: wc.getURL(),
+    title: wc.getTitle(),
+    canGoBack: wc.navigationHistory.canGoBack(),
+    canGoForward: wc.navigationHistory.canGoForward(),
+    busy,
+    error
+  }
 }
 
 function broadcast(): void {
-  const page = current()
-  for (const win of BrowserWindow.getAllWindows()) {
-    if (win !== research) win.webContents.send(IPC.researchChanged, page)
-  }
+  const state = researchState()
+  for (const w of BrowserWindow.getAllWindows()) w.webContents.send(IPC.researchChanged, state)
 }
 
-export function openResearch(query: string): void {
-  const url = `https://www.google.de/search?hl=de&q=${encodeURIComponent(query)}`
-  if (research && !research.isDestroyed()) {
-    research.loadURL(url)
-    research.focus()
+function layout(): void {
+  if (!win || !view) return
+  const [width, height] = win.getContentSize()
+  view.setBounds({ x: 0, y: TOOLBAR_HEIGHT, width, height: Math.max(0, height - TOOLBAR_HEIGHT) })
+}
+
+function searchUrl(query: string): string {
+  return `https://www.google.de/search?hl=de&q=${encodeURIComponent(query)}`
+}
+
+export function openResearch(id: string, query: string): void {
+  offerId = id
+  error = null
+  if (alive() && view) {
+    view.webContents.loadURL(searchUrl(query))
+    win?.focus()
     return
   }
-  research = new BrowserWindow({
-    width: 1000,
-    height: 800,
+  win = new BrowserWindow({
+    width: 1100,
+    height: 850,
     title: 'Recherche',
     autoHideMenuBar: true,
-    webPreferences: { partition: 'persist:research', sandbox: true }
+    webPreferences: { preload: join(__dirname, '../preload/index.js'), sandbox: false }
   })
-  research.webContents.setWindowOpenHandler(({ url: target }) => {
-    research?.loadURL(target)
+  view = new WebContentsView({ webPreferences: { partition: 'persist:research' } })
+  win.contentView.addChildView(view)
+  layout()
+  win.on('resize', layout)
+  const wc = view.webContents
+  wc.setWindowOpenHandler(({ url }) => {
+    wc.loadURL(url)
     return { action: 'deny' }
   })
-  research.webContents.on('did-navigate', broadcast)
-  research.webContents.on('did-navigate-in-page', broadcast)
-  research.webContents.on('page-title-updated', broadcast)
-  research.on('closed', () => {
-    research = undefined
+  wc.on('did-navigate', broadcast)
+  wc.on('did-navigate-in-page', broadcast)
+  wc.on('page-title-updated', broadcast)
+  wc.on('did-finish-load', broadcast)
+  wc.on('did-fail-load', (_e, code, desc, url) => {
+    if (code !== -3) console.error('research load failed', code, desc, url)
+  })
+  win.on('closed', () => {
+    win = undefined
+    view = undefined
+    busy = false
     broadcast()
   })
-  research.loadURL(url)
+  if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
+    win.loadURL(`${process.env['ELECTRON_RENDERER_URL']}/research.html`)
+  } else {
+    win.loadFile(join(__dirname, '../renderer/research.html'))
+  }
+  win.webContents.on('did-finish-load', broadcast)
+  wc.loadURL(searchUrl(query)).catch(() => undefined)
+}
+
+/** Address bar input: a URL, a bare domain, or a search query. */
+export function navigate(input: string): void {
+  if (!view || !input) return
+  let target: string
+  if (/^https?:\/\//i.test(input)) target = input
+  else if (!/\s/.test(input) && /\.[a-z]{2,}/i.test(input)) target = `https://${input}`
+  else target = searchUrl(input)
+  view.webContents.loadURL(target)
+}
+
+export function goBack(): void {
+  view?.webContents.navigationHistory.goBack()
+}
+
+export function goForward(): void {
+  view?.webContents.navigationHistory.goForward()
+}
+
+export function researchOfferId(): string | undefined {
+  return offerId
+}
+
+export function setResearchBusy(value: boolean, message: string | null = null): void {
+  busy = value
+  error = message
+  broadcast()
 }
 
 /** Visible text of the page in the research window, for the AI. */
 export async function currentPageContext(): Promise<PageContext> {
-  const page = current()
-  if (!page || !research) throw new Error('Das Recherche-Fenster ist nicht offen.')
-  const text = (await research.webContents.executeJavaScript(
+  const state = researchState()
+  if (!state || !view) throw new Error('Das Recherche-Fenster ist nicht offen.')
+  const text = (await view.webContents.executeJavaScript(
     'document.body ? document.body.innerText : ""',
     true
   )) as string
-  return { ...page, text: text.replace(/\s+\n/g, '\n').slice(0, PAGE_TEXT_MAX_CHARS) }
+  return {
+    url: state.url,
+    title: state.title,
+    text: text
+      .replace(/[ \t]+\n/g, '\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .slice(0, PAGE_TEXT_MAX_CHARS)
+  }
 }
 
 export function closeResearch(): void {
-  research?.close()
+  win?.close()
 }

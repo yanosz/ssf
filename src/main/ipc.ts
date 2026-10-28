@@ -6,7 +6,16 @@ import { requestDraft } from './ai/draft'
 import { AI_COST_CAP_USD, costUsd, formatUsd } from '@shared/ai/cost'
 import { applyDraft, type PageContext } from '@shared/ai/draft'
 import { downscaleForAi } from './pictures/downscale'
-import { closeResearch, currentPageContext, openResearch } from './research'
+import {
+  closeResearch,
+  currentPageContext,
+  goBack,
+  goForward,
+  navigate,
+  openResearch,
+  researchOfferId,
+  setResearchBusy
+} from './research'
 import { scanFolder, watchFolder } from './pictures/scanner'
 import { getThumbnailDataUrl } from './pictures/thumbnails'
 import * as store from './store'
@@ -88,11 +97,27 @@ export async function registerIpc(): Promise<void> {
 
   ipcMain.handle(IPC.openResearch, async (_event, id: string): Promise<void> => {
     const offer = await store.getOffer(id)
-    openResearch(offer.title || offer.identification || 'Produkt')
+    openResearch(id, offer.title || offer.identification || 'Produkt')
   })
+  ipcMain.handle(IPC.researchNavigate, (_event, input: string) => navigate(input))
+  ipcMain.handle(IPC.researchBack, () => goBack())
+  ipcMain.handle(IPC.researchForward, () => goForward())
 
-  ipcMain.handle(IPC.draftFromPage, async (_event, id: string): Promise<Offer> => {
-    return runDraftRound(id, { page: await currentPageContext() })
+  // "Übernehmen" in the research toolbar: AI round with the page, result pushed to the app.
+  ipcMain.handle(IPC.researchTake, async (): Promise<void> => {
+    const id = researchOfferId()
+    if (!id) return
+    setResearchBusy(true)
+    try {
+      const page = await currentPageContext()
+      const offer = await runDraftRound(id, { page })
+      for (const win of BrowserWindow.getAllWindows()) {
+        win.webContents.send(IPC.offerUpdated, offer)
+      }
+      setResearchBusy(false)
+    } catch (e) {
+      setResearchBusy(false, e instanceof Error ? e.message : String(e))
+    }
   })
 }
 

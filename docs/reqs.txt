@@ -229,9 +229,10 @@ Name: AI usage [decided]
   schema live in src/shared/ai/draft.ts; the API call in src/main/ai/draft.ts. Every round is
   stored in the offer (Id 19); feedback rounds replay the earlier rounds as conversation turns.
 - Research window [decided 2026-10-28]: instead of an automatic web search, "Online
-  nachschlagen" in the Artikel step opens a plain browser window (persistent session) with a
-  Google search for the item. I click through to the right product page; "Seite übernehmen"
-  hands the page's visible text (max 12000 chars) to the AI for a new round. Deterministic,
+  nachschlagen" in the Artikel step opens a browser window (persistent session) with a Google
+  search for the item. It has its own toolbar: back/forward, address bar (URL or search term)
+  and "Übernehmen". I click through to the right product page; "Übernehmen" hands the page's
+  visible text (max 12000 chars) to the AI for a new round and the Artikel step updates. Deterministic,
   cheap, and I decide which source counts. The window is not eBay, so Id 3 is untouched.
 - Web search [rejected 2026-10-28, see research window; tested]: the Claude API's server-side web_search tool works in
   the same single request as the structured output (no agent loop needed). Three curl runs on
@@ -364,3 +365,19 @@ AI spend per offer is capped at 5 USD. The app sums the token usage of every rou
 prices (src/shared/ai/cost.ts), stores it in the offer, shows it in the Artikel step and refuses
 further AI rounds once the cap is reached. Promo credits would allow more, but beyond 5 USD the
 app stops making sense for selling cheap old stuff.
+
+Id: 24
+Type: use-case
+Name: AI-optimised picture variants [proposed 2026-10-28]
+
+For each picture of an offer the app prepares an eBay variant, proposed by the AI in the same
+identification round as the draft (no extra call, a few extra output tokens):
+- Crop to the article: the AI returns a bounding box per picture (normalised coordinates); the
+  app crops with a small margin (about 5 %) and never below eBay's 500 px minimum.
+- Near-duplicates: the AI marks pictures that show the same thing and names the better one; the
+  app pre-deselects the others (they stay selectable).
+- Ratio: eBay displays square thumbnails, so the variant is padded or cropped to roughly 1:1
+  around the article, longest side 1600 px, JPEG.
+The Bilder step shows the variant with an "Original" toggle per picture; uploads use the
+variant. Originals are never touched (Id 4). To verify on the test item: how accurate the AI's
+boxes are on the 1024 px inputs it sees.
