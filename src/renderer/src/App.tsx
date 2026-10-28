@@ -34,7 +34,7 @@ function App(): React.JSX.Element {
   return (
     <main>
       <header className="row">
-        <h1 title="sell. stuff. fast.">SSF</h1>
+        <h1>SSF - sell. stuff. fast.</h1>
         <span className="spacer" />
         {view.kind !== 'list' && (
           <button className="link" onClick={() => setView({ kind: 'list' })}>
