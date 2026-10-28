@@ -85,7 +85,33 @@ curl -s -X POST "https://api.sandbox.ebay.com/sell/inventory/v1/offer/$OFFER_ID/
   -H "Authorization: Bearer $USER_TOKEN"
 ```
 
-Not executed yet: needs an eBay developer account with sandbox keys (see open points in reqs.txt).
+Status 2026-10-28: snippet 1 (client credentials) executed against the sandbox with the keys from
+`.env`: HTTP 200, application token with `expires_in: 7200`. Snippets 2-5 need a RuName first.
+
+## RuName (redirect URL name)
+
+eBay's `redirect_uri` is not a URL but a name eBay generates for the keyset. How to get it:
+
+1. developer.ebay.com -> My Account -> Application Keys -> link "User Tokens" next to the
+   _sandbox_ Client ID (production has its own RuName).
+2. Box "Get a Token from eBay via Your Application" -> "Add eBay Redirect URL".
+3. Fields: Display Title (free text, shown on the consent page), Privacy Policy URL (optional),
+   "Your auth accepted URL", "Your auth declined URL", checkbox "OAuth Enabled" (must be on).
+   Leave both URLs empty: eBay then uses its own accept/decline pages. The portal rejects
+   `http://` and `localhost` (Save stays greyed out) and requires HTTPS otherwise.
+4. Save. The generated RuName (e.g. `Jan_Luehr-JanLuehr-ebayse-abcdef`) is shown in that box;
+   copy it to `EBAY_SANDBOX_RUNAME` in `.env`.
+
+If the "User Tokens" link or the form is missing, the account usually still needs
+"Confirm your legal address" under My Account. For sandbox tests a sandbox _test user_ is also
+needed (developer.ebay.com -> Sandbox -> Register a test user); that user logs in on the consent
+page.
+
+Consequence for the app: no loopback server. The app opens the consent URL (snippet 2) in an
+Electron login window and reads `code` from the redirect to eBay's default accept page
+(`...?code=v^1.1...&expires_in=299`). The code is valid for 5 minutes and is exchanged with
+snippet 2's POST. Manual alternative for the spike: open the consent URL in a browser, copy the
+`code` parameter from the address bar after login.
 
 ## Open points
 
