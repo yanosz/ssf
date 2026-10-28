@@ -44,6 +44,7 @@ function emptyOffer(): Offer {
     durationDays: 7,
     shippingCheapTierId: null,
     shippingInsuredTierId: null,
+    ebay: { itemId: null, url: null, scheduledFor: null, liveSince: null, pictureUrls: [] },
     aiCostUsd: 0,
     conditionText: ''
   }

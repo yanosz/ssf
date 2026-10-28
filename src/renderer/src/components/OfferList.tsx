@@ -40,7 +40,12 @@ export function OfferList({ offers, onNew, onOpen, onDelete }: Props): React.JSX
                 {new Date(offer.updatedAt).toLocaleString('de-DE')}
               </span>
               <span className="spacer" />
-              {offer.status === 'draft' && (
+              {offer.ebay.url && (
+                <button className="link" onClick={() => window.api.openExternal(offer.ebay.url!)}>
+                  Auf eBay ansehen
+                </button>
+              )}
+              {(offer.status === 'draft' || offer.status === 'discarded') && (
                 <button className="danger" onClick={() => onDelete(offer)}>
                   Löschen
                 </button>

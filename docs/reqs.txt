@@ -220,7 +220,11 @@ Name: eBay integration [decided 2026-10-27]
   a dedicated Electron login window, leaves the RuName's accept/decline URLs on eBay's default
   pages, and reads the `code` query parameter from the redirect (will-redirect / did-navigate).
   This login window is the one exception to "the app never embeds eBay pages" (Id 3); listings
-  are still reviewed in the system browser. Fallback: paste the redirected URL into the app.
+  are still reviewed in the system browser. Built 2026-10-28 (src/main/ebay/auth.ts):
+  "Bei eBay anmelden…" in Einstellungen; the refresh token is stored with Electron's
+  safeStorage (keychain-backed on macOS); in development the tokens from .env.tokens are the
+  fallback. Listing calls use the Trading API (XML, src/main/ebay/trading.ts); account setup,
+  taxonomy, metadata and comps use the REST APIs.
 - Sandbox keys and RuName are in `.env` (2026-10-28). Verified: client-credentials token
   (HTTP 200) and the consent URL with the RuName redirects to the sandbox sign-in page (a wrong
   RuName returns invalid_request). The user login itself is done with
@@ -232,10 +236,11 @@ Name: eBay integration [decided 2026-10-27]
   location = my address), Taxonomy API (category id, required aspects), Metadata API (allowed
   conditions), Browse API (price comps, active listings only), picture upload API to be chosen
   in a spike.
-- One-time setup runs from the app (settings screen, "eBay einrichten"): opt-in, location from
-  my address, payment policy, return policy (no returns), two fulfillment policies (pickup only;
-  pickup + shipping). The app stores the ids. Policies can also be edited by hand on ebay.de
-  [decided 2026-10-28].
+- One-time setup runs from the app (Einstellungen, "eBay einrichten"): opt-in to business
+  policies, payment policy "SSF Zahlung", return policy "SSF keine Rücknahme" (found again by
+  name, so it is idempotent); ids stored in the config. Shipping goes inline per listing (Id 8),
+  so no shipping policy and no inventory location: the listing carries my PLZ and Ort from
+  Einstellungen [decided 2026-10-28, built the same day].
 - Verified in the sandbox on 2026-10-28: full flow from login to a published scheduled auction
   (docs/spikes/ebay-api.md).
 - The Sell Listing API (item drafts) is a limited-release partner API and not available; do not

@@ -2,6 +2,7 @@ import type {
   AppConfig,
   ConditionOption,
   DurationDays,
+  EbayAuthStatus,
   EbayCategory,
   Offer,
   Picture
@@ -45,6 +46,17 @@ export interface Api {
   rememberDuration(days: DurationDays): Promise<AppConfig>
   /** Remembers the ship-by date for the next offer. */
   rememberShipByDate(iso: string): Promise<AppConfig>
+  /** eBay account (Id 10): login window, logout, status, one-time setup, my location. */
+  ebayStatus(): Promise<EbayAuthStatus>
+  ebayLogin(): Promise<EbayAuthStatus>
+  ebayLogout(): Promise<EbayAuthStatus>
+  ebaySetup(): Promise<AppConfig>
+  saveSeller(seller: AppConfig['seller']): Promise<AppConfig>
+  /** Listing (Id 9): create scheduled, put online now, discard. Each returns the saved offer. */
+  createListing(offerId: string): Promise<Offer>
+  publishNow(offerId: string): Promise<Offer>
+  discardListing(offerId: string): Promise<Offer>
+  openExternal(url: string): Promise<void>
 }
 
 export interface ResearchState {
@@ -82,5 +94,14 @@ export const IPC = {
   getConditions: 'ebay:conditions',
   proposePrice: 'offers:propose-price',
   rememberDuration: 'config:remember-duration',
-  rememberShipByDate: 'config:remember-ship-by-date'
+  rememberShipByDate: 'config:remember-ship-by-date',
+  ebayStatus: 'ebay:status',
+  ebayLogin: 'ebay:login',
+  ebayLogout: 'ebay:logout',
+  ebaySetup: 'ebay:setup',
+  saveSeller: 'config:save-seller',
+  createListing: 'offers:create-listing',
+  publishNow: 'offers:publish-now',
+  discardListing: 'offers:discard-listing',
+  openExternal: 'shell:open-external'
 } as const

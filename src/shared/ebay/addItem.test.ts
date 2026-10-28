@@ -1,0 +1,87 @@
+import { describe, expect, it } from 'vitest'
+import type { Offer } from '../types'
+import { buildAddItemXml, buildEndItemXml, listingInputFromOffer } from './addItem'
+
+const offer = {
+  title: 'Skylar Anzug <XL>',
+  bullets: ['Marke: Skylar'],
+  description: 'Gut erhalten.',
+  conditionText: 'Kleiner Fleck',
+  ebayCategory: { id: '22416', path: 'Sport > Sonstige' },
+  conditionId: '3000',
+  startPriceEur: 20,
+  buyNowPriceEur: 50,
+  durationDays: 7,
+  shipByDate: '2026-11-09',
+  aspects: [
+    { name: 'Marke', value: 'Skylar' },
+    { name: ' ', value: 'x' }
+  ],
+  dimensionsCm: { length: 25, width: 18, height: 2 },
+  weightKg: 0.4,
+  shippingCheapTierId: null,
+  shippingInsuredTierId: null
+} as unknown as Offer
+
+const setup = { postalCode: '10115', city: 'Berlin', paymentPolicyId: '1', returnPolicyId: '2' }
+
+describe('listingInputFromOffer', () => {
+  const input = listingInputFromOffer(
+    offer,
+    ['https://img/1.jpg'],
+    setup,
+    new Date(2026, 10, 6),
+    '2026-11-27T10:00:00.000Z'
+  )
+  it('maps shipping to Warensendung, Paket and pickup, cheap first', () => {
+    expect(input.shippingServices).toEqual([
+      { service: 'DE_DPBuecherWarensendung', costEur: 2.7 },
+      { service: 'DE_DHLPaket', costEur: 6.19 },
+      { service: 'DE_Pickup', costEur: 0 }
+    ])
+  })
+  it('derives handling time from the ship-by date and drops empty aspects', () => {
+    expect(input.handlingDays).toBe(1)
+    expect(input.aspects).toEqual([{ name: 'Marke', value: 'Skylar' }])
+  })
+  it('refuses incomplete offers', () => {
+    expect(() =>
+      listingInputFromOffer({ ...offer, conditionId: null }, [], setup, new Date(), null)
+    ).toThrow(/unvollständig/)
+  })
+})
+
+describe('buildAddItemXml', () => {
+  const input = listingInputFromOffer(
+    offer,
+    ['https://img/1.jpg'],
+    setup,
+    new Date(2026, 10, 6),
+    null
+  )
+  const xml = buildAddItemXml('VerifyAddItem', input)
+  it('is a VerifyAddItem request with escaped title and inline shipping', () => {
+    expect(xml.startsWith('<?xml version="1.0" encoding="utf-8"?><VerifyAddItemRequest')).toBe(true)
+    expect(xml).toContain('<Title>Skylar Anzug &lt;XL&gt;</Title>')
+    expect(xml).toContain('<BuyItNowPrice>50.00</BuyItNowPrice>')
+    expect(xml).toContain('<ListingDuration>Days_7</ListingDuration>')
+    expect(xml).not.toContain('<ScheduleTime>')
+    expect(xml).toContain('<ConditionDescription>Kleiner Fleck</ConditionDescription>')
+    expect(xml).toContain(
+      '<ShippingServicePriority>3</ShippingServicePriority><ShippingService>DE_Pickup</ShippingService><ShippingServiceCost>0.00</ShippingServiceCost>'
+    )
+    expect(xml).toContain('<Description>&lt;ul&gt;')
+  })
+  it('includes ScheduleTime when scheduled', () => {
+    const scheduled = buildAddItemXml('AddItem', {
+      ...input,
+      scheduleTime: '2026-11-27T10:00:00.000Z'
+    })
+    expect(scheduled).toContain('<ScheduleTime>2026-11-27T10:00:00.000Z</ScheduleTime>')
+  })
+  it('builds EndItem', () => {
+    expect(buildEndItemXml('123')).toContain(
+      '<ItemID>123</ItemID><EndingReason>NotAvailable</EndingReason>'
+    )
+  })
+})

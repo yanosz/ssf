@@ -1,11 +1,14 @@
-import { BrowserWindow, dialog, ipcMain } from 'electron'
+import { BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { IPC } from '@shared/api'
 import type { AppConfig, DurationDays, EbayCategory, Offer, Picture } from '@shared/types'
 import { loadConfig, saveConfig } from './config'
 import { chooseCategory } from './ai/category'
 import { requestDraft } from './ai/draft'
 import { proposePriceWithAi } from './ai/price'
+import { authStatus, login, logout } from './ebay/auth'
 import { searchComps } from './ebay/browse'
+import { createScheduledListing, discardListing, publishNow } from './ebay/listing'
+import { ensureSetup } from './ebay/setup'
 import { AI_COST_CAP_USD, costUsd, formatUsd } from '@shared/ai/cost'
 import { applyDraft, type PageContext } from '@shared/ai/draft'
 import { leafName, mergeCategories } from '@shared/ebay/categories'
@@ -132,6 +135,29 @@ export async function registerIpc(): Promise<void> {
     const offer = await store.getOffer(id)
     openResearch(id, offer.title || offer.identification || 'Produkt')
   })
+  ipcMain.handle(IPC.ebayStatus, () => authStatus())
+  ipcMain.handle(IPC.ebayLogin, () => login())
+  ipcMain.handle(IPC.ebayLogout, async () => {
+    await logout()
+    return authStatus()
+  })
+  ipcMain.handle(IPC.ebaySetup, () => ensureSetup())
+  ipcMain.handle(
+    IPC.saveSeller,
+    async (_event, seller: AppConfig['seller']): Promise<AppConfig> => {
+      const next = { ...(await loadConfig()), seller }
+      await saveConfig(next)
+      return next
+    }
+  )
+  ipcMain.handle(IPC.createListing, (_event, id: string) => createScheduledListing(id, pictures))
+  ipcMain.handle(IPC.publishNow, (_event, id: string) => publishNow(id))
+  ipcMain.handle(IPC.discardListing, (_event, id: string) => discardListing(id))
+  ipcMain.handle(IPC.openExternal, (_event, url: string) => {
+    if (/^https?:\/\//.test(url)) return shell.openExternal(url)
+    return Promise.resolve()
+  })
+
   ipcMain.handle(IPC.rememberShipByDate, async (_event, iso: string): Promise<AppConfig> => {
     const next = { ...(await loadConfig()), lastShipByDate: iso }
     await saveConfig(next)

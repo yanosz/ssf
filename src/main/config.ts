@@ -7,7 +7,9 @@ const DEFAULT_CONFIG: AppConfig = {
   pictureFolder: null,
   lastDurationDays: 7,
   lastShipByDate: null,
-  languageToolUrl: null
+  languageToolUrl: null,
+  seller: { postalCode: '', city: '' },
+  ebaySetup: null
 }
 
 function configFile(): string {

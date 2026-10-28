@@ -1,0 +1,155 @@
+import { BrowserWindow, app, safeStorage } from 'electron'
+import { promises as fs } from 'fs'
+import { join } from 'path'
+import type { EbayAuthStatus } from '@shared/types'
+import { tradingEnv } from './trading'
+
+/**
+ * eBay user login (Id 10): OAuth authorization code flow in an Electron login window; the code
+ * is read from the redirect to eBay's default accept page. The refresh token (18 months) is
+ * stored encrypted with Electron's safeStorage (macOS keychain backed). In development the
+ * tokens from .env.tokens (docs/spikes/ebay-auth.sh) are used as a fallback.
+ */
+const HOSTS = {
+  sandbox: { api: 'https://api.sandbox.ebay.com', auth: 'https://auth.sandbox.ebay.com' },
+  production: { api: 'https://api.ebay.com', auth: 'https://auth.ebay.com' }
+}
+const SCOPES = [
+  'https://api.ebay.com/oauth/api_scope',
+  'https://api.ebay.com/oauth/api_scope/sell.inventory',
+  'https://api.ebay.com/oauth/api_scope/sell.account'
+].join(' ')
+
+interface StoredTokens {
+  env: 'sandbox' | 'production'
+  refreshToken: string
+  refreshExpiresAt: string
+}
+
+let accessToken: { value: string; expiresAt: number } | undefined
+
+function credentials(): { id: string; secret: string; ruName: string } {
+  const prefix = tradingEnv() === 'production' ? 'EBAY_PROD' : 'EBAY_SANDBOX'
+  const id = process.env[`${prefix}_CLIENT_ID`]
+  const secret = process.env[`${prefix}_CLIENT_SECRET`]
+  const ruName = process.env[`${prefix}_RUNAME`]
+  if (!id || !secret || !ruName)
+    throw new Error(`${prefix}_CLIENT_ID, _CLIENT_SECRET, _RUNAME fehlen (.env)`)
+  return { id, secret, ruName }
+}
+
+function tokenFile(): string {
+  return join(app.getPath('userData'), `ebay-tokens-${tradingEnv()}.bin`)
+}
+
+async function readStored(): Promise<StoredTokens | null> {
+  try {
+    const encrypted = await fs.readFile(tokenFile())
+    const json = safeStorage.isEncryptionAvailable()
+      ? safeStorage.decryptString(encrypted)
+      : encrypted.toString('utf8')
+    return JSON.parse(json) as StoredTokens
+  } catch {
+    const envToken = tradingEnv() === 'sandbox' ? process.env.EBAY_SANDBOX_REFRESH_TOKEN : undefined
+    return envToken ? { env: 'sandbox', refreshToken: envToken, refreshExpiresAt: '' } : null
+  }
+}
+
+async function writeStored(tokens: StoredTokens): Promise<void> {
+  const json = JSON.stringify(tokens)
+  const data = safeStorage.isEncryptionAvailable()
+    ? safeStorage.encryptString(json)
+    : Buffer.from(json, 'utf8')
+  await fs.mkdir(app.getPath('userData'), { recursive: true })
+  await fs.writeFile(tokenFile(), data)
+}
+
+async function tokenRequest(body: Record<string, string>): Promise<{
+  access_token: string
+  expires_in: number
+  refresh_token?: string
+  refresh_token_expires_in?: number
+}> {
+  const { id, secret } = credentials()
+  const response = await fetch(`${HOSTS[tradingEnv()].api}/identity/v1/oauth2/token`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Basic ${Buffer.from(`${id}:${secret}`).toString('base64')}`,
+      'Content-Type': 'application/x-www-form-urlencoded'
+    },
+    body: new URLSearchParams(body)
+  })
+  if (!response.ok) throw new Error(`eBay Login: HTTP ${response.status}`)
+  return (await response.json()) as never
+}
+
+/** A valid user access token, refreshed when needed. Throws when not logged in. */
+export async function userAccessToken(): Promise<string> {
+  if (accessToken && accessToken.expiresAt > Date.now() + 60_000) return accessToken.value
+  const stored = await readStored()
+  if (!stored) throw new Error('Nicht bei eBay angemeldet (Einstellungen).')
+  const data = await tokenRequest({
+    grant_type: 'refresh_token',
+    refresh_token: stored.refreshToken,
+    scope: SCOPES
+  })
+  accessToken = { value: data.access_token, expiresAt: Date.now() + data.expires_in * 1000 }
+  return accessToken.value
+}
+
+export async function authStatus(): Promise<EbayAuthStatus> {
+  const stored = await readStored()
+  return {
+    env: tradingEnv(),
+    loggedIn: stored !== null,
+    refreshExpiresAt: stored?.refreshExpiresAt ?? null
+  }
+}
+
+export async function logout(): Promise<void> {
+  accessToken = undefined
+  await fs.rm(tokenFile(), { force: true })
+}
+
+/**
+ * Opens eBay's consent page in a login window. When eBay redirects to its accept page with
+ * `code=...`, the code is exchanged and the window closes. Resolves with the new status.
+ */
+export async function login(): Promise<EbayAuthStatus> {
+  const { id, ruName } = credentials()
+  const url =
+    `${HOSTS[tradingEnv()].auth}/oauth2/authorize?client_id=${encodeURIComponent(id)}` +
+    `&response_type=code&redirect_uri=${encodeURIComponent(ruName)}&scope=${encodeURIComponent(SCOPES)}`
+  const win = new BrowserWindow({
+    width: 800,
+    height: 760,
+    title: 'Bei eBay anmelden',
+    autoHideMenuBar: true,
+    webPreferences: { partition: 'persist:ebay-login', sandbox: true }
+  })
+  const code = await new Promise<string | null>((resolve) => {
+    const check = (_event: unknown, target: string): void => {
+      const found = /[?&]code=([^&]+)/.exec(target)
+      if (found) {
+        resolve(decodeURIComponent(found[1]))
+        win.close()
+      }
+    }
+    win.webContents.on('will-redirect', check)
+    win.webContents.on('did-navigate', check)
+    win.on('closed', () => resolve(null))
+    win.loadURL(url)
+  })
+  if (!code) throw new Error('Anmeldung abgebrochen.')
+  const data = await tokenRequest({ grant_type: 'authorization_code', code, redirect_uri: ruName })
+  if (!data.refresh_token) throw new Error('eBay hat kein Refresh-Token geliefert.')
+  await writeStored({
+    env: tradingEnv(),
+    refreshToken: data.refresh_token,
+    refreshExpiresAt: new Date(
+      Date.now() + (data.refresh_token_expires_in ?? 0) * 1000
+    ).toISOString()
+  })
+  accessToken = { value: data.access_token, expiresAt: Date.now() + data.expires_in * 1000 }
+  return authStatus()
+}

@@ -57,7 +57,7 @@ export function Wizard({
         ) : step.key === 'shipping' ? (
           <ShippingStep offer={offer} onChange={onChange} />
         ) : (
-          <SummaryStep offer={offer} />
+          <SummaryStep offer={offer} onChange={onChange} />
         )}
       </div>
       <footer className="wizard-footer">

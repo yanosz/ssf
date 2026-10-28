@@ -4,7 +4,7 @@ import { promises as fs } from 'fs'
 import { join } from 'path'
 import { isHeic } from '@shared/pictures'
 import { VARIANT_MAX_SIDE, variantRect, type CropBox } from '@shared/pictureVariant'
-import type { Picture } from '@shared/types'
+import type { Picture, PictureVariant } from '@shared/types'
 import { convertHeicToJpeg } from '../platform/heic'
 
 const JPEG_QUALITY = 85
@@ -67,4 +67,24 @@ export async function variantThumbnailDataUrl(
   const full = nativeImage.createFromBuffer(await renderVariant(picture, crop))
   const small = full.getSize().width > THUMB_WIDTH ? full.resize({ width: THUMB_WIDTH }) : full
   return `data:image/jpeg;base64,${small.toJPEG(80).toString('base64')}`
+}
+
+/**
+ * What goes to eBay for a picture: the variant when "Optimieren" is on, otherwise the original
+ * as JPEG with the longest side capped at VARIANT_MAX_SIDE (Id 11, Id 24).
+ */
+export async function renderUpload(
+  picture: Picture,
+  variant: PictureVariant | null
+): Promise<Buffer> {
+  if (variant?.enabled) return renderVariant(picture, variant.crop)
+  const image = await loadFull(picture)
+  const { width, height } = image.getSize()
+  const scaled =
+    Math.max(width, height) <= VARIANT_MAX_SIDE
+      ? image
+      : width >= height
+        ? image.resize({ width: VARIANT_MAX_SIDE })
+        : image.resize({ height: VARIANT_MAX_SIDE })
+  return scaled.toJPEG(JPEG_QUALITY)
 }

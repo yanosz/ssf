@@ -11,6 +11,7 @@ import { VariantThumbnail } from '../components/VariantThumbnail'
 
 interface Props {
   offer: Offer
+  onChange: (offer: Offer) => void
 }
 
 function eur(value: number): string {
@@ -22,8 +23,22 @@ function fmt(date: Date): string {
 }
 
 /** Zusammenfassung (Id 9): everything that goes to eBay, on one page, plus what is missing. */
-export function SummaryStep({ offer }: Props): React.JSX.Element {
+export function SummaryStep({ offer, onChange }: Props): React.JSX.Element {
   const [conditions, setConditions] = useState<ConditionOption[]>([])
+  const [busy, setBusy] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  const run = async (label: string, call: () => Promise<Offer>): Promise<void> => {
+    setBusy(label)
+    setError(null)
+    try {
+      onChange(await call())
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(null)
+    }
+  }
   const categoryId = offer.ebayCategory?.id
   useEffect(() => {
     if (!categoryId) return
@@ -111,12 +126,56 @@ export function SummaryStep({ offer }: Props): React.JSX.Element {
       ) : (
         <p className="notice ok">Alles da. Das Angebot kann bei eBay angelegt werden.</p>
       )}
-      <div className="row">
-        <button className="primary" disabled title="Die eBay-Anbindung kommt als nächster Schritt">
-          Bei eBay anlegen
-        </button>
-        <span className="muted">eBay-Anbindung folgt als nächster Schritt.</span>
-      </div>
+      {busy && <p className="notice busy">{busy} …</p>}
+      {error && <p className="notice error">{error}</p>}
+      {offer.status === 'draft' || offer.status === 'discarded' ? (
+        <div className="row">
+          <button
+            className="primary"
+            disabled={problems.length > 0 || busy !== null}
+            onClick={() =>
+              run('Bilder werden hochgeladen und das Angebot bei eBay angelegt', () =>
+                api.createListing(offer.id)
+              )
+            }
+          >
+            Bei eBay anlegen (Start {fmt(scheduledStart(now))})
+          </button>
+          {offer.status === 'discarded' && (
+            <span className="muted">Vorher verworfen; neu anlegen möglich.</span>
+          )}
+        </div>
+      ) : (
+        <div className="row">
+          <span>
+            {offer.status === 'scheduled' ? 'Bei eBay geplant' : 'Bei eBay online'}
+            {offer.ebay.itemId && <span className="muted"> (Artikel {offer.ebay.itemId})</span>}
+          </span>
+          {offer.ebay.url && (
+            <button onClick={() => api.openExternal(offer.ebay.url!)}>Auf eBay ansehen</button>
+          )}
+          {offer.status === 'scheduled' && (
+            <>
+              <button
+                className="primary"
+                disabled={busy !== null}
+                onClick={() => run('Angebot wird online gestellt', () => api.publishNow(offer.id))}
+              >
+                Jetzt online stellen
+              </button>
+              <button
+                className="danger"
+                disabled={busy !== null}
+                onClick={() =>
+                  run('Geplantes Angebot wird verworfen', () => api.discardListing(offer.id))
+                }
+              >
+                Verwerfen
+              </button>
+            </>
+          )}
+        </div>
+      )}
     </section>
   )
 }

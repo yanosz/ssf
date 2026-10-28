@@ -7,9 +7,14 @@ import { join } from 'path'
  * Variables already set in the environment win. Values are never logged.
  */
 export function loadDotEnv(): void {
+  // .env.tokens holds the eBay user tokens written by docs/spikes/ebay-auth.sh (dev only).
+  for (const name of ['.env', '.env.tokens']) loadFile(join(app.getAppPath(), name))
+}
+
+function loadFile(file: string): void {
   let text: string
   try {
-    text = readFileSync(join(app.getAppPath(), '.env'), 'utf8')
+    text = readFileSync(file, 'utf8')
   } catch {
     return
   }

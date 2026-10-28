@@ -46,7 +46,16 @@ const api: Api = {
   getConditions: (categoryId) => ipcRenderer.invoke(IPC.getConditions, categoryId),
   proposePrice: (offerId) => ipcRenderer.invoke(IPC.proposePrice, offerId),
   rememberDuration: (days) => ipcRenderer.invoke(IPC.rememberDuration, days),
-  rememberShipByDate: (iso) => ipcRenderer.invoke(IPC.rememberShipByDate, iso)
+  rememberShipByDate: (iso) => ipcRenderer.invoke(IPC.rememberShipByDate, iso),
+  ebayStatus: () => ipcRenderer.invoke(IPC.ebayStatus),
+  ebayLogin: () => ipcRenderer.invoke(IPC.ebayLogin),
+  ebayLogout: () => ipcRenderer.invoke(IPC.ebayLogout),
+  ebaySetup: () => ipcRenderer.invoke(IPC.ebaySetup),
+  saveSeller: (seller) => ipcRenderer.invoke(IPC.saveSeller, seller),
+  createListing: (offerId) => ipcRenderer.invoke(IPC.createListing, offerId),
+  publishNow: (offerId) => ipcRenderer.invoke(IPC.publishNow, offerId),
+  discardListing: (offerId) => ipcRenderer.invoke(IPC.discardListing, offerId),
+  openExternal: (url) => ipcRenderer.invoke(IPC.openExternal, url)
 }
 
 if (process.contextIsolated) {

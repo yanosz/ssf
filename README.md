@@ -4,7 +4,9 @@ Electron app to sell old personal stuff on eBay Germany with minimum effort (rep
 Requirements and decisions: `docs/reqs.txt`. Working conventions: `CLAUDE.md`.
 
 Setup: copy `.env.example` to `.env` and fill in the Anthropic and eBay keys (the app reads
-`.env` from the project folder in development). In the app, pick
+`.env` from the project folder in development). Then in Einstellungen: pick the picture folder,
+"Bei eBay anmelden…" (eBay's login in a window, once), enter PLZ and Ort, "eBay einrichten"
+(creates the payment and no-returns policies once). In the app, pick
 the folder your iPhone pictures are uploaded to (Einstellungen). Subfolders are included, so the
 iCloud Photos `originals` folder or a camera-upload folder works; new pictures appear while the
 app runs. eBay login for the sandbox: `sh docs/spikes/ebay-auth.sh` (see the script header).
@@ -21,7 +23,9 @@ Wizard steps: Bilder (select pictures, click order = picture order; "Optimieren"
 makes a square eBay variant cut around the article) -> Artikel (the AI
 identifies the item and drafts title, bullet points, description, category and item specifics;
 correct it with free-text feedback, or look the item up in the research window and hand the
-product page to the AI) -> Zustand -> Preis & Versand -> Zusammenfassung.
+product page to the AI) -> Zustand -> Preis -> Versand -> Zusammenfassung ("Bei eBay anlegen"
+creates the listing scheduled 21 days ahead; review it on eBay, then "Jetzt online stellen" or
+"Verwerfen").
 
 `test-pictures/` holds real photos of a tricky item for trying the identification step: point
 the picture folder at it in Einstellungen. It is a Skylar speed skating suit (Eisschnelllauf),

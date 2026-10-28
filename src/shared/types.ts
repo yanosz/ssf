@@ -57,6 +57,30 @@ export interface PriceProposal {
 export const DURATIONS = [1, 3, 5, 7, 10] as const
 export type DurationDays = (typeof DURATIONS)[number]
 
+/** eBay side of an offer (Id 9). */
+export interface EbayListing {
+  itemId: string | null
+  url: string | null
+  /** ISO timestamp of the scheduled start while status is "scheduled". */
+  scheduledFor: string | null
+  liveSince: string | null
+  /** eBay-hosted picture URLs from the upload, reused for "Jetzt online stellen". */
+  pictureUrls: string[]
+}
+
+export interface EbayAuthStatus {
+  env: 'sandbox' | 'production'
+  loggedIn: boolean
+  refreshExpiresAt: string | null
+}
+
+/** Result of the one-time account setup (Id 10), stored in the config. */
+export interface EbaySetup {
+  env: 'sandbox' | 'production'
+  paymentPolicyId: string
+  returnPolicyId: string
+}
+
 export type OfferStatus = 'draft' | 'scheduled' | 'live' | 'sold' | 'ended' | 'discarded'
 
 /** One offer = one wizard run. Grows with each wizard step. */
@@ -100,6 +124,7 @@ export interface Offer {
    */
   shippingCheapTierId: string | null
   shippingInsuredTierId: string | null
+  ebay: EbayListing
   /** Accumulated AI spend for this offer in USD, capped by AI_COST_CAP_USD (Id 23). */
   aiCostUsd: number
   conditionText: string
@@ -114,4 +139,7 @@ export interface AppConfig {
   lastShipByDate: string | null
   /** Self-hosted LanguageTool server for spellchecking (Id 27); null = system spellchecker. */
   languageToolUrl: string | null
+  /** My location for the listing (Item.Location / PostalCode). */
+  seller: { postalCode: string; city: string }
+  ebaySetup: EbaySetup | null
 }
