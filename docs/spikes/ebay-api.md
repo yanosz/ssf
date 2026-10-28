@@ -91,6 +91,15 @@ consent URL redirects to `signin.sandbox.ebay.com` carrying our redirect_uri (a 
 `invalid_request` instead). The login flow is scripted in `ebay-auth.sh` (url / code / refresh /
 whoami); snippets 3-5 still to run with the resulting user token.
 
+## eBay sign-in is blocked from the dev host (2026-10-28)
+
+`signin.sandbox.ebay.com` and `signin.ebay.de` answer HTTP 403 "Something went wrong" to every
+request from the Linux dev machine (hosting network, bot protection), also in a real Firefox on the
+ThinLinc display. `www.sandbox.ebay.com`, `auth.sandbox.ebay.com` and all `api.sandbox.ebay.com`
+calls work. So the one-time user login must be done in a browser on another network (Jan's Mac or
+phone); the resulting redirect URL is pasted into the shell here and `ebay-auth.sh code` exchanges
+it. The packaged app runs on the Mac at home, where this is not an issue.
+
 ## RuName (redirect URL name)
 
 eBay's `redirect_uri` is not a URL but a name eBay generates for the keyset. How to get it:
