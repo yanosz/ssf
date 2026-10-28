@@ -70,6 +70,10 @@ Name: Item identification and offer drafting [decided]
   lookup where the API offers it.
 - AI drafts in German: title (eBay limit 80 chars), description (plain text/simple HTML, honest,
   short, mentions condition and that it is a private sale), eBay category suggestion, item specifics.
+- Category and item specifics [decided 2026-10-28]: the app maps the AI's category proposal to an
+  ebay.de category id (Taxonomy API get_category_suggestions), fetches that category's required
+  aspects (get_item_aspects_for_category) and has the AI fill them; missing required aspects are
+  shown in the wizard before the listing is created, since eBay rejects the publish otherwise.
 - AI proposes a meaningful picture order (hero picture first) from the selection.
 - Everything AI produces is a proposal shown in the wizard and editable before continuing.
 - Listing text style [decided 2026-10-27]:
@@ -85,7 +89,9 @@ Type: use-case
 Name: Condition input [decided]
 
 - I enter condition as free text (known defects, missing parts, age, usage) and pick an eBay
-  condition value (Neu, Neu: sonstige, Sehr gut, Gut, Akzeptabel, Defekt).
+  condition value. The allowed values depend on the category (Metadata API
+  get_item_condition_policies; e.g. tools: Neu, Neu: Sonstige, Gebraucht, defekt), so the app
+  offers exactly the category's list, default "Gebraucht" [changed 2026-10-28].
 - AI merges my condition text into the description without hiding defects.
 
 Id: 7
@@ -116,6 +122,9 @@ Name: Shipping [decided]
   (Päckchen S/M, Paket 2/5/10/20/31,5 kg; dimension limits per tier). DHL price table is
   configuration in the app (JSON), easy to update when DHL changes prices.
 - Items that exceed DHL limits or are impractical to ship default to pickup only.
+- [open 2026-10-28] The sandbox rejects every DHL service in a fulfillment policy (Hermes works).
+  Re-check in production; if DHL stays unavailable via API, the shipping policy is created by
+  hand on ebay.de and the app only references it.
 
 Id: 9
 Type: use-case
@@ -133,12 +142,16 @@ Implementation: scheduled listing as the draft equivalent.
 - Scheduled listings appear in Seller Hub on ebay.de under "Geplant" (scheduled). There I review,
   edit, start immediately, or delete it. Nothing is online until the start time.
 - The app opens the scheduled listing on ebay.de in the system browser right after creating it.
-- The app's Summary step still shows everything before creation, including the fee preview.
+- The app's Summary step still shows everything before creation. No fee preview: eBay's
+  get_listing_fees does not support auctions, and Jan sees the fees on ebay.de anyway
+  [decided 2026-10-28, KISS].
 - Offer status in the app: draft -> scheduled -> (later) live / sold / ended.
-- To verify in the sandbox spike: minimum lead time for listingStartDate, whether ebay.de charges
-  a fee for a scheduled start for private sellers, and that scheduled listings are editable in
-  Seller Hub. Fallback if scheduling is unusable: browser automation that fills the ebay.de
-  listing form (which autosaves a real draft), or publish from the app after review there.
+- Sandbox spike 2026-10-28 (docs/spikes/ebay-api.md): a scheduled auction (start +24 h) was
+  created and published; it is not visible to buyers before the start. Still to confirm by Jan:
+  that it appears under "Geplant" in Seller Hub and is editable there, and whether ebay.de
+  charges private sellers for a scheduled start. Fallback if scheduling is unusable: browser
+  automation that fills the ebay.de listing form (which autosaves a real draft), or publish from
+  the app after review there.
 
 Id: 10
 Type: non-functional
@@ -161,9 +174,17 @@ Name: eBay integration [decided 2026-10-27]
   `docs/spikes/ebay-auth.sh` (sandbox test user in the browser, code exchange, tokens in
   `.env.tokens`, git-ignored).
 - Marketplace EBAY_DE, currency EUR, Content-Language de-DE.
-- APIs: Inventory API (inventory item, offer, get_listing_fees, publish), Account API (one-time
-  setup of fulfillment/payment/return business policies and one inventory location = my address),
-  Browse API (price comps, active listings only), picture upload API to be chosen in a spike.
+- APIs: Inventory API (inventory item, offer, publish), Account API (one-time opt-in to
+  SELLING_POLICY_MANAGEMENT, fulfillment/payment/return business policies, one inventory
+  location = my address), Taxonomy API (category id, required aspects), Metadata API (allowed
+  conditions), Browse API (price comps, active listings only), picture upload API to be chosen
+  in a spike.
+- One-time setup runs from the app (settings screen, "eBay einrichten"): opt-in, location from
+  my address, payment policy, return policy (no returns), two fulfillment policies (pickup only;
+  pickup + shipping). The app stores the ids. Policies can also be edited by hand on ebay.de
+  [decided 2026-10-28].
+- Verified in the sandbox on 2026-10-28: full flow from login to a published scheduled auction
+  (docs/spikes/ebay-api.md).
 - The Sell Listing API (item drafts) is a limited-release partner API and not available; do not
   plan with it.
 - Use eBay sandbox until the full flow works once end to end.
@@ -227,11 +248,11 @@ Type: open
 Name: Open points
 
 - [open] Sofort-Kaufen on auctions is not a field in Inventory API offers. Decide: auction only,
-  or Trading API for that feature (docs/spikes/ebay-api.md).
+  or Trading API for that feature (docs/spikes/ebay-api.md). KISS suggests auction only.
+- [open] DHL service in a fulfillment policy rejected by the sandbox (Id 8).
 - [open] Picture upload API (Media API vs. Trading API UploadSiteHostedPictures).
-- [done 2026-10-28] eBay developer account, sandbox keys, sandbox RuName. [open] Log in once
-  with a sandbox test user (`docs/spikes/ebay-auth.sh`), then run the listing part of the curl
-  spike end to end.
+- [done 2026-10-28] eBay developer account, sandbox keys, RuName, test-user login, listing spike
+  end to end (scheduled auction 110591468083 in the sandbox).
 - [open] Exact camera upload folder on the Mac (see Id 21 candidates) and whether HEIC arrives
   or JPEG.
 - [open] Whether Sofort-Kaufen should be on by default.

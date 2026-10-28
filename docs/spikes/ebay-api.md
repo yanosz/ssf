@@ -55,78 +55,94 @@ Trading API `UploadSiteHostedPictures` or Media API, to be checked in the next s
 - Refresh token lifetime 18 months; store in OS keychain.
 - Sandbox: `https://api.sandbox.ebay.com`, `https://auth.sandbox.ebay.com`.
 
+## Listing flow executed end to end in the sandbox (2026-10-28)
+
+Done with the test user's token (see `ebay-auth.sh`). Result: a scheduled 7-day auction,
+listing id 110591468083, start 2026-10-29T11:47Z, not visible to the Browse API before the start.
+
+Findings that change the plan:
+
+- **Business policies**: a fresh account is "not eligible for Business Policy" (error 20403).
+  `POST /sell/account/v1/program/opt_in {"programType":"SELLING_POLICY_MANAGEMENT"}` fixes it
+  instantly. Payment policy (empty, managed payments) and return policy (`returnsAccepted:false`)
+  are trivial.
+- **DHL in a fulfillment policy is rejected** in the sandbox ("Please select a valid shipping
+  service") for every `DE_DHL*` code, although `GeteBayDetails` lists them as valid for selling.
+  `DE_HermesPaket` and a pickup-only policy (`localPickup:true`, no shipping options) work.
+  DHL services have `DimensionsRequired=true`; possibly the policy API cannot carry that. To be
+  re-checked in production; fallback is to create/edit the policy once by hand on ebay.de and let
+  the app just reference policy ids.
+- **Fee preview** (`get_listing_fees`) rejects auctions: "nur FixedPriceItem und
+  StoresFixedPrice". Dropped (KISS; Jan sees the fees on ebay.de before the auction starts).
+- **Auction offers** must not contain `availableQuantity` (error 25762).
+- **Conditions are category specific**: `get_item_condition_policies` for 184655 allows only
+  1000 Neu, 1500 Neu: Sonstige, 3000 Gebraucht, 7000 defekt. In the Inventory API 3000 is
+  `USED_EXCELLENT`; `USED_GOOD` (5000) was rejected. The app must read the allowed conditions per
+  category and offer only those.
+- **Required aspects**: publish fails with "Das Artikelmerkmal Batterie inklusive fehlt".
+  `get_item_aspects_for_category` lists required ones (here: Marke, Batterie inklusive, Spannung)
+  with allowed values. The AI must fill required aspects; the app validates before publishing.
+- **publish needs a body**: `POST .../publish` without `-d ''` gets HTTP 411 from the edge.
+- **Category suggestions**: `get_category_suggestions?q=Akkuschrauber` (tree 77 = ebay.de)
+  returns good leaf categories; usable to map the AI's category proposal to an id.
+- **Browse API comps** work with the app token (4 sandbox results for "Akkuschrauber").
+- `sellerRegistrationCompleted:false` on the test user did not block publishing.
+- Published offer: `status PUBLISHED`, `listing.listingStatus ACTIVE` even though the start is in
+  the future; Trading API `GetItem` shows `StartTime` tomorrow. Visibility in Seller Hub
+  "Geplant" and editability there: to be confirmed by Jan on www.sandbox.ebay.de.
+
+Sandbox objects created: location `home`, policies 6263833000 (payment), 6263834000 (return),
+6263835000 (Hermes), 6263836000 (pickup only), inventory item `SSF-SPIKE-001`, offer 11981886010.
+
 ## curl snippets (sandbox)
 
+Tokens: `sh docs/spikes/ebay-auth.sh` (url / code / refresh / whoami); `A="Authorization: Bearer $EBAY_SANDBOX_ACCESS_TOKEN"`.
+
 ```sh
-# 1. application token (client credentials), for Browse API
+# application token (client credentials), for Browse and Taxonomy APIs
 curl -s -X POST https://api.sandbox.ebay.com/identity/v1/oauth2/token \
-  -u "$EBAY_CLIENT_ID:$EBAY_CLIENT_SECRET" \
+  -u "$EBAY_SANDBOX_CLIENT_ID:$EBAY_SANDBOX_CLIENT_SECRET" \
   -d 'grant_type=client_credentials&scope=https://api.ebay.com/oauth/api_scope'
 
-# 2. user consent URL (open in browser), then exchange the code
-echo "https://auth.sandbox.ebay.com/oauth2/authorize?client_id=$EBAY_CLIENT_ID&response_type=code&redirect_uri=$EBAY_RUNAME&scope=https://api.ebay.com/oauth/api_scope/sell.inventory%20https://api.ebay.com/oauth/api_scope/sell.account"
-curl -s -X POST https://api.sandbox.ebay.com/identity/v1/oauth2/token \
-  -u "$EBAY_CLIENT_ID:$EBAY_CLIENT_SECRET" \
-  -d "grant_type=authorization_code&code=$CODE&redirect_uri=$EBAY_RUNAME"
-
-# 3. comps on ebay.de
-curl -s "https://api.sandbox.ebay.com/buy/browse/v1/item_summary/search?q=Bosch%20Akkuschrauber&filter=conditionIds:%7B3000%7D&sort=price&limit=10" \
+# comps on ebay.de (active listings only)
+curl -s "https://api.sandbox.ebay.com/buy/browse/v1/item_summary/search?q=Akkuschrauber&sort=price&limit=10" \
   -H "Authorization: Bearer $APP_TOKEN" -H "X-EBAY-C-MARKETPLACE-ID: EBAY_DE"
 
-# 4. create offer (unpublished)
-curl -s -X POST https://api.sandbox.ebay.com/sell/inventory/v1/offer \
-  -H "Authorization: Bearer $USER_TOKEN" -H "Content-Type: application/json" \
-  -H "Content-Language: de-DE" -d @offer.json
+# category id, allowed conditions, required aspects
+curl -s "https://api.sandbox.ebay.com/commerce/taxonomy/v1/category_tree/77/get_category_suggestions?q=Akkuschrauber" -H "Authorization: Bearer $APP_TOKEN"
+curl -s "https://api.sandbox.ebay.com/sell/metadata/v1/marketplace/EBAY_DE/get_item_condition_policies?filter=categoryIds:%7B184655%7D" -H "$A"
+curl -s "https://api.sandbox.ebay.com/commerce/taxonomy/v1/category_tree/77/get_item_aspects_for_category?category_id=184655" -H "Authorization: Bearer $APP_TOKEN"
 
-# 5. fees, then publish
-curl -s -X POST https://api.sandbox.ebay.com/sell/inventory/v1/offer/get_listing_fees \
-  -H "Authorization: Bearer $USER_TOKEN" -H "Content-Type: application/json" -d "{\"offers\":[{\"offerId\":\"$OFFER_ID\"}]}"
-curl -s -X POST "https://api.sandbox.ebay.com/sell/inventory/v1/offer/$OFFER_ID/publish" \
-  -H "Authorization: Bearer $USER_TOKEN"
+# one-time account setup
+curl -s -X POST https://api.sandbox.ebay.com/sell/account/v1/program/opt_in -H "$A" -H "Content-Type: application/json" -d '{"programType":"SELLING_POLICY_MANAGEMENT"}'
+curl -s -X POST https://api.sandbox.ebay.com/sell/inventory/v1/location/home -H "$A" -H "Content-Type: application/json" \
+  -d '{"location":{"address":{"addressLine1":"Musterstraße 1","city":"Berlin","postalCode":"10115","country":"DE"}},"locationTypes":["WAREHOUSE"],"name":"Zuhause","merchantLocationStatus":"ENABLED"}'
+curl -s -X POST https://api.sandbox.ebay.com/sell/account/v1/payment_policy -H "$A" -H "Content-Type: application/json" \
+  -d '{"name":"SSF Zahlung","marketplaceId":"EBAY_DE","categoryTypes":[{"name":"ALL_EXCLUDING_MOTORS_VEHICLES"}]}'
+curl -s -X POST https://api.sandbox.ebay.com/sell/account/v1/return_policy -H "$A" -H "Content-Type: application/json" \
+  -d '{"name":"SSF keine Rücknahme","marketplaceId":"EBAY_DE","categoryTypes":[{"name":"ALL_EXCLUDING_MOTORS_VEHICLES"}],"returnsAccepted":false}'
+curl -s -X POST https://api.sandbox.ebay.com/sell/account/v1/fulfillment_policy -H "$A" -H "Content-Type: application/json" \
+  -d '{"name":"SSF Abholung","marketplaceId":"EBAY_DE","categoryTypes":[{"name":"ALL_EXCLUDING_MOTORS_VEHICLES"}],"handlingTime":{"value":3,"unit":"DAY"},"localPickup":true,"shippingOptions":[]}'
+
+# inventory item (PUT replaces the whole item), then scheduled auction offer, then publish
+curl -s -X PUT https://api.sandbox.ebay.com/sell/inventory/v1/inventory_item/SSF-SPIKE-001 -H "$A" -H "Content-Type: application/json" -H "Content-Language: de-DE" \
+  -d '{"availability":{"shipToLocationAvailability":{"quantity":1}},"condition":"USED_EXCELLENT","conditionDescription":"Akku hält noch ca. 30 Minuten.","product":{"title":"Bosch IXO Akkuschrauber mit Ladegerät, gebraucht","description":"<p>...</p>","aspects":{"Marke":["Bosch"],"Batterie inklusive":["Ja"],"Spannung":["3,6 V"]},"imageUrls":["https://picsum.photos/seed/ssf/800/600.jpg"]},"packageWeightAndSize":{"dimensions":{"height":10,"length":25,"width":20,"unit":"CENTIMETER"},"weight":{"value":1,"unit":"KILOGRAM"}}}'
+curl -s -X POST https://api.sandbox.ebay.com/sell/inventory/v1/offer -H "$A" -H "Content-Type: application/json" -H "Content-Language: de-DE" \
+  -d '{"sku":"SSF-SPIKE-001","marketplaceId":"EBAY_DE","format":"AUCTION","listingDuration":"DAYS_7","listingStartDate":"2026-10-29T11:47:00.000Z","categoryId":"184655","merchantLocationKey":"home","pricingSummary":{"auctionStartPrice":{"value":"9.00","currency":"EUR"}},"listingPolicies":{"fulfillmentPolicyId":"6263835000","paymentPolicyId":"6263833000","returnPolicyId":"6263834000"},"listingDescription":"<p>...</p>"}'
+curl -s -X POST "https://api.sandbox.ebay.com/sell/inventory/v1/offer/$OFFER_ID/publish" -H "$A" -H "Content-Type: application/json" -d ''
+curl -s "https://api.sandbox.ebay.com/sell/inventory/v1/offer/$OFFER_ID" -H "$A"
+
+# Trading API (XML) still useful for: shipping service list, GetItem with StartTime
+curl -s -X POST https://api.sandbox.ebay.com/ws/api.dll -H "X-EBAY-API-IAF-TOKEN: $EBAY_SANDBOX_ACCESS_TOKEN" \
+  -H "X-EBAY-API-SITEID: 77" -H "X-EBAY-API-COMPATIBILITY-LEVEL: 1365" -H "X-EBAY-API-CALL-NAME: GeteBayDetails" -H "Content-Type: text/xml" \
+  -d '<?xml version="1.0" encoding="utf-8"?><GeteBayDetailsRequest xmlns="urn:ebay:apis:eBLBaseComponents"><DetailName>ShippingServiceDetails</DetailName></GeteBayDetailsRequest>'
 ```
-
-Status 2026-10-28: snippet 1 (client credentials) executed against the sandbox with the keys from
-`.env`: HTTP 200, application token with `expires_in: 7200`. RuName created and checked: the
-consent URL redirects to `signin.sandbox.ebay.com` carrying our redirect_uri (a wrong RuName gets
-`invalid_request` instead). The login flow is scripted in `ebay-auth.sh` (url / code / refresh /
-whoami); snippets 3-5 still to run with the resulting user token.
-
-## Sandbox sign-in page (2026-10-28)
-
-curl gets HTTP 403 "Something went wrong" from both `signin.sandbox.ebay.com` and `signin.ebay.de`;
-that is bot protection against curl and says nothing about the network: in Firefox on the dev
-host `signin.ebay.de` loads normally. The sandbox sign-in page, however, showed eBay's
-"Something went wrong" error page (reference 0.57772117.1793187310.4301704) and later a blank
-page in the dev-host Firefox, which runs uBlock Origin. See below for the clean-profile test.
-
-## RuName (redirect URL name)
-
-eBay's `redirect_uri` is not a URL but a name eBay generates for the keyset. How to get it:
-
-1. developer.ebay.com -> My Account -> Application Keys -> link "User Tokens" next to the
-   _sandbox_ Client ID (production has its own RuName).
-2. Box "Get a Token from eBay via Your Application" -> "Add eBay Redirect URL".
-3. Fields: Display Title (free text, shown on the consent page), Privacy Policy URL (optional),
-   "Your auth accepted URL", "Your auth declined URL", checkbox "OAuth Enabled" (must be on).
-   Leave both URLs empty: eBay then uses its own accept/decline pages. The portal rejects
-   `http://` and `localhost` (Save stays greyed out) and requires HTTPS otherwise.
-4. Save. The generated RuName (e.g. `Jan_Luehr-JanLuehr-ebayse-abcdef`) is shown in that box;
-   copy it to `EBAY_SANDBOX_RUNAME` in `.env`.
-
-If the "User Tokens" link or the form is missing, the account usually still needs
-"Confirm your legal address" under My Account. For sandbox tests a sandbox _test user_ is also
-needed (developer.ebay.com -> Sandbox -> Register a test user); that user logs in on the consent
-page.
-
-Consequence for the app: no loopback server. The app opens the consent URL (snippet 2) in an
-Electron login window and reads `code` from the redirect to eBay's default accept page
-(`...?code=v^1.1...&expires_in=299`). The code is valid for 5 minutes and is exchanged with
-snippet 2's POST. Manual alternative for the spike: open the consent URL in a browser, copy the
-`code` parameter from the address bar after login.
 
 ## Open points
 
+- DHL shipping service in a fulfillment policy (rejected in sandbox, see above).
 - Sofort-Kaufen on auctions: not a field in Inventory API offers. Check whether it is available via
   the Trading API only; if so, decide auction-only vs. Trading API.
-- Picture upload path (Media API vs. Trading API `UploadSiteHostedPictures`).
-- Confirm business policies are enabled for the private seller account (Inventory API requires them).
+- Picture upload path (Media API vs. Trading API `UploadSiteHostedPictures`); the spike used a
+  public placeholder URL.
+- Confirm on www.sandbox.ebay.de that the scheduled listing is shown under "Geplant" and editable.
