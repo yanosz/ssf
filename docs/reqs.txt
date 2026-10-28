@@ -515,6 +515,7 @@ Type: non-functional
 Name: Avoid scrolling [decided 2026-10-28]
 
 Wizard pages must fit the window without scrolling. When a step grows beyond that, split it into
-two pages with grouped content instead of making it scrollable (e.g. Preis and Versand are two
-pages; Artikel and Kategorie & Merkmale are candidates). Checked for every new page, together
-with Id 25.
+two pages with grouped content instead of making it scrollable. Applied 2026-10-28: Preis and
+Versand are two pages, Artikel (identification, title, bullets, description, correction) and
+Kategorie & Merkmale (eBay category, item specifics, size/weight estimate) are two pages.
+Checked for every new page, together with Id 25.

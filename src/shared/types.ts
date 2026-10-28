@@ -142,4 +142,6 @@ export interface AppConfig {
   /** My location for the listing (Item.Location / PostalCode). */
   seller: { postalCode: string; city: string }
   ebaySetup: EbaySetup | null
+  /** Last window size and position, restored on start. */
+  windowBounds: { x: number; y: number; width: number; height: number } | null
 }

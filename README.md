@@ -24,7 +24,7 @@ Wizard steps: Bilder (select pictures, click order = picture order; "Optimieren"
 makes a square eBay variant cut around the article) -> Artikel (the AI
 identifies the item and drafts title, bullet points, description, category and item specifics;
 correct it with free-text feedback, or look the item up in the research window and hand the
-product page to the AI) -> Zustand -> Preis -> Versand -> Zusammenfassung ("Bei eBay anlegen"
+product page to the AI) -> Kategorie & Merkmale -> Zustand -> Preis -> Versand -> Zusammenfassung ("Bei eBay anlegen"
 creates the listing scheduled 21 days ahead; review it on eBay, then "Jetzt online stellen" or
 "Verwerfen").
 

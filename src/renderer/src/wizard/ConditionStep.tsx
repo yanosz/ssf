@@ -39,7 +39,7 @@ export function ConditionStep({ offer, onChange }: Props): React.JSX.Element {
     <section className="item-step">
       <h2>Zustand</h2>
       {!categoryId ? (
-        <p className="error">Erst im Schritt Artikel eine eBay-Kategorie wählen.</p>
+        <p className="error">Erst im Schritt Kategorie & Merkmale eine eBay-Kategorie wählen.</p>
       ) : error ? (
         <p className="error">{error}</p>
       ) : !options ? (

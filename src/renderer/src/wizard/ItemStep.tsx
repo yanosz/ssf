@@ -4,7 +4,6 @@ import { TITLE_MAX } from '@shared/ai/draft'
 import type { ResearchState } from '@shared/api'
 import type { Offer } from '@shared/types'
 import { api } from '../api'
-import { CategoryPicker } from '../components/CategoryPicker'
 import { SpellField } from '../components/SpellField'
 
 interface Props {
@@ -13,14 +12,6 @@ interface Props {
 }
 
 const CONFIDENCE_LABEL = { low: 'unsicher', medium: 'ziemlich sicher', high: 'sicher' } as const
-
-function linesToAspects(text: string): Offer['aspects'] {
-  return text
-    .split('\n')
-    .map((line) => line.split(':'))
-    .filter((parts) => parts.length >= 2 && parts[0].trim())
-    .map(([name, ...rest]) => ({ name: name.trim(), value: rest.join(':').trim() }))
-}
 
 export function ItemStep({ offer, onChange }: Props): React.JSX.Element {
   const [busy, setBusy] = useState(false)
@@ -125,24 +116,6 @@ export function ItemStep({ offer, onChange }: Props): React.JSX.Element {
         Beschreibung
         <SpellField rows={3} value={offer.description} onChange={(t) => field('description', t)} />
       </label>
-      <CategoryPicker offer={offer} onChange={onChange} />
-      <label>
-        Artikelmerkmale <span className="muted">(Name: Wert, eine Zeile pro Merkmal)</span>
-        <textarea
-          rows={4}
-          defaultValue={offer.aspects.map((a) => `${a.name}: ${a.value}`).join('\n')}
-          key={offer.drafts.length}
-          onBlur={(e) => onChange({ ...offer, aspects: linesToAspects(e.target.value) })}
-        />
-      </label>
-      <p className="muted">
-        Geschätzt:{' '}
-        {offer.dimensionsCm
-          ? `${offer.dimensionsCm.length} × ${offer.dimensionsCm.width} × ${offer.dimensionsCm.height} cm`
-          : 'Maße unbekannt'}
-        , {offer.weightKg != null ? `${offer.weightKg} kg` : 'Gewicht unbekannt'}
-      </p>
-
       <label>
         Stimmt was nicht? Korrektur an die KI
         <SpellField

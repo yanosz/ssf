@@ -2,14 +2,16 @@ import { app, session, shell, BrowserWindow } from 'electron'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
+import { loadConfig, saveConfig } from './config'
 import { loadDotEnv } from './env'
 import { registerIpc, shutdownIpc } from './ipc'
 
-function createWindow(): void {
-  // Create the browser window.
+async function createWindow(): Promise<void> {
+  const { windowBounds } = await loadConfig()
   const mainWindow = new BrowserWindow({
     width: 960,
     height: 800,
+    ...(windowBounds ?? {}),
     show: false,
     autoHideMenuBar: true,
     ...(process.platform === 'linux' ? { icon } : {}),
@@ -21,6 +23,13 @@ function createWindow(): void {
 
   mainWindow.on('ready-to-show', () => {
     mainWindow.show()
+  })
+
+  // Remember size and position (Id 28: the pages are laid out for the window I use).
+  mainWindow.on('close', () => {
+    void loadConfig().then((config) =>
+      saveConfig({ ...config, windowBounds: mainWindow.getNormalBounds() })
+    )
   })
 
   mainWindow.webContents.setWindowOpenHandler((details) => {
@@ -55,12 +64,12 @@ app.whenReady().then(async () => {
   // Fallback spellchecker (Id 27) when no LanguageTool server is configured.
   session.defaultSession.setSpellCheckerLanguages(['de-DE'])
   await registerIpc()
-  createWindow()
+  await createWindow()
 
   app.on('activate', function () {
     // On macOS it's common to re-create a window in the app when the
     // dock icon is clicked and there are no other windows open.
-    if (BrowserWindow.getAllWindows().length === 0) createWindow()
+    if (BrowserWindow.getAllWindows().length === 0) void createWindow()
   })
 })
 
