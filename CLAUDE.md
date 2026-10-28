@@ -1,7 +1,9 @@
-# ebay-sell
+# SSF (sell. stuff. fast.)
 
 Small Electron app for one person (Jan) to sell old personal stuff on eBay Germany (ebay.de)
 with minimum effort. Goal is getting rid of things at a minimal tolerable price, not maximizing profit.
+Product name is SSF (docs/reqs.txt Id 20); repo, package and app id keep the technical id
+`ebay-sell`.
 
 Requirements, architecture and tech decisions live in `docs/reqs.txt`. Read it before any work.
 Keep that file the single source of truth: when a decision is made in conversation, record it there
@@ -19,7 +21,7 @@ Keep that file the single source of truth: when a decision is made in conversati
   macOS-only behaviour (packaging, system browser, file system paths) stays behind small adapters.
 - The dev machine is a graphical ThinLinc session (IDE on X display `:10`, `DISPLAY` is set in the
   shell). `pnpm dev` opens a real window there. To verify UI changes: run `pnpm dev` in the
-  background, wait for the window with `xdotool search --name '^ebay-sell$'`, capture it with
+  background, wait for the window with `xdotool search --name '^SSF$'`, capture it with
   `import -window <id> shot.png` and look at the image. Stop with `pkill -f "electron-vit[e] dev"` (the bracket keeps pkill from matching its own shell).
 - Secrets (Anthropic API key, eBay OAuth credentials) never go into the repo. Use `.env` (ignored,
   variables documented in `.env.example`) or the OS keychain. Never log them. When adding a

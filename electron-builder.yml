@@ -1,5 +1,5 @@
 appId: tech.luehr.ebay-sell
-productName: ebay-sell
+productName: SSF
 directories:
   buildResources: build
 files:
