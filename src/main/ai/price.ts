@@ -17,6 +17,11 @@ const ProposalSchema = z.object({
     .describe(
       'Auktions-Startpreis in EUR: der niedrigste Preis, der für den Verkäufer noch akzeptabel ist und schnell Gebote bringt. Deutlich unter dem Marktwert, auf glatte Beträge gerundet (z.B. 1, 5, 10, 15, 20, 25, 30, 40, 50).'
     ),
+  buyNowPriceEur: z
+    .number()
+    .describe(
+      'Sofort-Kaufen-Preis in EUR: ein fairer Preis, zu dem ein Käufer die Auktion sofort beenden würde; etwa Marktwert, mindestens 30 % über dem Startpreis, auf glatte Beträge gerundet.'
+    ),
   shippingWorthIt: z
     .boolean()
     .describe(
@@ -74,6 +79,10 @@ ${compList}`
     proposal: {
       marketValueEur: Math.max(0, p.marketValueEur),
       startPriceEur: Math.max(1, Math.round(p.startPriceEur)),
+      buyNowPriceEur: Math.max(
+        Math.ceil(Math.max(1, Math.round(p.startPriceEur)) * 1.3),
+        Math.round(p.buyNowPriceEur)
+      ),
       shippingWorthIt: p.shippingWorthIt,
       reasoning: p.reasoning.trim(),
       createdAt: new Date().toISOString()

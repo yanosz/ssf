@@ -1,5 +1,5 @@
-import { boxSizeFor, type Dimensions } from './boxSize'
-import { DHL_TIERS, type DhlTier } from './dhlPrices'
+import { ENVELOPE_PADDING_CM, boxSizeFor, type Dimensions } from './boxSize'
+import { DHL_TIERS, type DhlTier, type TierKind } from './dhlPrices'
 
 /** True when a box (length >= width >= height) and weight fit into the tier. */
 export function fitsTier(box: Dimensions, weightKg: number, tier: DhlTier): boolean {
@@ -9,19 +9,34 @@ export function fitsTier(box: Dimensions, weightKg: number, tier: DhlTier): bool
   )
 }
 
-/** Cheapest DHL tier the box and weight fit into; null when nothing fits (pickup only). */
-export function dhlTierFor(box: Dimensions, weightKg: number): DhlTier | null {
-  return DHL_TIERS.find((tier) => fitsTier(box, weightKg, tier)) ?? null
+/**
+ * Cheapest tier of a kind the item fits into; null when nothing fits. Envelope tiers are
+ * checked against the envelope (item + 2 cm), box tiers against the box (item + 10 cm).
+ */
+export function cheapestTier(
+  packed: { envelope: Dimensions; box: Dimensions },
+  weightKg: number,
+  kind: TierKind
+): DhlTier | null {
+  return (
+    DHL_TIERS.find(
+      (tier) => tier.kind === kind && fitsTier(packed[tier.packaging], weightKg, tier)
+    ) ?? null
+  )
 }
 
 export interface ShippingEstimate {
   box: Dimensions
-  tier: DhlTier | null
+  envelope: Dimensions
+  /** Cheapest uninsured option (Warensendung, Päckchen) or null. */
+  cheap: DhlTier | null
+  /** Cheapest DHL Paket (tracking, insured) or null. */
+  insured: DhlTier | null
 }
 
 /**
- * Shipping estimate for an item (Id 8): box = item + padding, mapped to the cheapest DHL tier.
- * Returns null when size or weight are unknown; then I pick a tier by hand.
+ * Shipping estimate for an item (Id 8): box = item + padding, mapped to the cheapest tier of
+ * each kind. Returns null when size or weight are unknown; then I pick tiers by hand.
  */
 export function estimateShipping(
   item: { length: number; width: number; height: number } | null,
@@ -29,8 +44,13 @@ export function estimateShipping(
 ): ShippingEstimate | null {
   if (!item || weightKg === null || !(weightKg > 0)) return null
   try {
-    const box = boxSizeFor({ lengthCm: item.length, widthCm: item.width, heightCm: item.height })
-    return { box, tier: dhlTierFor(box, weightKg) }
+    const dims = { lengthCm: item.length, widthCm: item.width, heightCm: item.height }
+    const packed = { box: boxSizeFor(dims), envelope: boxSizeFor(dims, ENVELOPE_PADDING_CM) }
+    return {
+      ...packed,
+      cheap: cheapestTier(packed, weightKg, 'cheap'),
+      insured: cheapestTier(packed, weightKg, 'insured')
+    }
   } catch {
     return null
   }
@@ -38,4 +58,20 @@ export function estimateShipping(
 
 export function tierById(id: string | null): DhlTier | null {
   return DHL_TIERS.find((t) => t.id === id) ?? null
+}
+
+/** 'none' in an offer's tier field means "do not offer this kind". */
+export const NO_TIER = 'none'
+
+/**
+ * The tier to use for a kind: my explicit choice (id or 'none'), else the automatic estimate.
+ */
+export function resolveTier(
+  choice: string | null,
+  estimate: ShippingEstimate | null,
+  kind: TierKind
+): DhlTier | null {
+  if (choice === NO_TIER) return null
+  if (choice) return tierById(choice)
+  return estimate ? estimate[kind] : null
 }

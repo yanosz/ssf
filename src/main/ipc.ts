@@ -9,7 +9,7 @@ import { searchComps } from './ebay/browse'
 import { AI_COST_CAP_USD, costUsd, formatUsd } from '@shared/ai/cost'
 import { applyDraft, type PageContext } from '@shared/ai/draft'
 import { leafName, mergeCategories } from '@shared/ebay/categories'
-import { estimateShipping, tierById } from '@shared/shipping/dhl'
+import { NO_TIER, estimateShipping, resolveTier } from '@shared/shipping/dhl'
 import { downscaleForAi } from './pictures/downscale'
 import {
   closeResearch,
@@ -150,22 +150,26 @@ export async function registerIpc(): Promise<void> {
           (c) => c.id === offer.conditionId
         )?.name ?? null)
       : null
-    const tier =
-      tierById(offer.shippingTierId) ??
-      estimateShipping(offer.dimensionsCm, offer.weightKg)?.tier ??
-      null
+    const estimate = estimateShipping(offer.dimensionsCm, offer.weightKg)
+    const cheapest =
+      resolveTier(offer.shippingCheapTierId, estimate, 'cheap') ??
+      resolveTier(offer.shippingInsuredTierId, estimate, 'insured')
     const { proposal, usage } = await proposePriceWithAi(
       offer,
       conditionName,
       comps,
-      tier?.priceEur ?? null
+      cheapest?.priceEur ?? null
     )
+    // The AI's verdict only sets the options I have not decided yet.
+    const noShipping = !proposal.shippingWorthIt || cheapest === null
     return store.saveOffer({
       ...offer,
       comps,
       priceProposal: proposal,
       startPriceEur: offer.startPriceEur ?? proposal.startPriceEur,
-      shippingEnabled: tier !== null && proposal.shippingWorthIt,
+      buyNowPriceEur: offer.buyNowPriceEur ?? proposal.buyNowPriceEur,
+      shippingCheapTierId: offer.shippingCheapTierId ?? (noShipping ? NO_TIER : null),
+      shippingInsuredTierId: offer.shippingInsuredTierId ?? (noShipping ? NO_TIER : null),
       aiCostUsd: offer.aiCostUsd + costUsd(usage)
     })
   })

@@ -99,6 +99,25 @@ Findings that change the plan:
 Sandbox objects created: location `home`, policies 6263833000 (payment), 6263834000 (return),
 6263835000 (Hermes), 6263836000 (pickup only), inventory item `SSF-SPIKE-001`, offer 11981886010.
 
+## Trading API for listing creation (2026-10-28)
+
+The Inventory API has no Sofort-Kaufen for auctions (PricingSummary: auctionStartPrice,
+auctionReservePrice, price for fixed price only). Jan always lists auction + Sofort-Kaufen, so the
+listing is created with the Trading API. Verified with `VerifyAddItem` (validates, creates
+nothing) against the sandbox, both `Ack=Success`:
+
+- Chinese (auction) listing, `StartPrice` 9, `BuyItNowPrice` 19, `ListingDuration` Days_7,
+  `ScheduleTime` +2 days, `ConditionID` 3000, `ItemSpecifics`, `PictureDetails/PictureURL`,
+  `SellerProfiles` with payment + return policy ids.
+- Same with inline `ShippingDetails` (`DE_DHLPaket` 7.69 EUR + `DE_Pickup` 0 EUR, ShippingType
+  Flat) and `DispatchTimeMax` 5 instead of a shipping policy: accepted, so the DHL policy problem
+  is moot.
+- `GeteBayDetails DispatchTimeMaxDetails` for site 77: 0, 1, 2, 3, 4, 5, 6, 7, 10, 15, 20, 30
+  (and an odd 40).
+
+Rules to remember: BuyItNowPrice must be at least 30 % above StartPrice; description is HTML,
+XML-escaped inside the request; the OAuth user token goes into `X-EBAY-API-IAF-TOKEN`.
+
 ## curl snippets (sandbox)
 
 Tokens: `sh docs/spikes/ebay-auth.sh` (url / code / refresh / whoami); `A="Authorization: Bearer $EBAY_SANDBOX_ACCESS_TOKEN"`.

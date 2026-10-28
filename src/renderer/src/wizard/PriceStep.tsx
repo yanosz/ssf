@@ -1,9 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { AI_COST_CAP_USD, formatUsd } from '@shared/ai/cost'
-import { estimateShipping, tierById } from '@shared/shipping/dhl'
+import { NO_TIER, estimateShipping, resolveTier } from '@shared/shipping/dhl'
+import {
+  expectedAuctionEnd,
+  handlingDaysFor,
+  isoDate,
+  parseIsoDate
+} from '@shared/shipping/handling'
 import { DHL_TIERS } from '@shared/shipping/dhlPrices'
 import { DURATIONS, type DurationDays, type Offer } from '@shared/types'
 import { api } from '../api'
+import { MiniCalendar } from '../components/MiniCalendar'
 
 interface Props {
   offer: Offer
@@ -41,8 +48,19 @@ export function PriceStep({ offer, lastDurationDays, onChange }: Props): React.J
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  const buyNowTooLow =
+    offer.buyNowPriceEur !== null &&
+    offer.startPriceEur !== null &&
+    offer.buyNowPriceEur < Math.ceil(offer.startPriceEur * 1.3)
+  const auctionEnd = expectedAuctionEnd(new Date(), offer.durationDays)
+  const auctionEndIso = isoDate(auctionEnd)
+  const handlingDays = offer.shipByDate
+    ? handlingDaysFor(auctionEnd, parseIsoDate(offer.shipByDate))
+    : null
+  const shipByBeforeEnd = offer.shipByDate !== null && offer.shipByDate < auctionEndIso
   const estimate = estimateShipping(offer.dimensionsCm, offer.weightKg)
-  const tier = tierById(offer.shippingTierId) ?? estimate?.tier ?? null
+  const cheapTier = resolveTier(offer.shippingCheapTierId, estimate, 'cheap')
+  const insuredTier = resolveTier(offer.shippingInsuredTierId, estimate, 'insured')
   const proposal = offer.priceProposal
 
   const setDuration = (days: DurationDays): void => {
@@ -108,6 +126,29 @@ export function PriceStep({ offer, lastDurationDays, onChange }: Props): React.J
           }
         />
       </label>
+      <label>
+        Sofort-Kaufen-Preis in €{' '}
+        <span className="muted">
+          (leer = ohne; eBay verlangt mindestens 30 % über dem Startpreis)
+        </span>
+        <input
+          type="number"
+          min={1}
+          step={1}
+          value={offer.buyNowPriceEur ?? ''}
+          onChange={(e) =>
+            onChange({
+              ...offer,
+              buyNowPriceEur: e.target.value === '' ? null : Number(e.target.value)
+            })
+          }
+        />
+      </label>
+      {buyNowTooLow && (
+        <p className="error">
+          Sofort-Kaufen muss mindestens {eur(Math.ceil((offer.startPriceEur ?? 0) * 1.3))} sein.
+        </p>
+      )}
       <button className="link" disabled={busy} onClick={propose}>
         Preis neu vorschlagen lassen
       </button>
@@ -132,43 +173,101 @@ export function PriceStep({ offer, lastDurationDays, onChange }: Props): React.J
 
       <h3>Versand</h3>
       <p>Abholung wird immer angeboten.</p>
+      <div className="row dims">
+        <span className="muted">
+          Artikelmaße (L × B × H, cm) und Gewicht (kg), Schätzung der KI, korrigierbar:
+        </span>
+        {(['length', 'width', 'height'] as const).map((key) => (
+          <input
+            key={key}
+            type="number"
+            min={0}
+            step={1}
+            value={offer.dimensionsCm?.[key] ?? ''}
+            onChange={(e) => {
+              const dims = offer.dimensionsCm ?? { length: 0, width: 0, height: 0 }
+              onChange({ ...offer, dimensionsCm: { ...dims, [key]: Number(e.target.value) } })
+            }}
+          />
+        ))}
+        <input
+          type="number"
+          min={0}
+          step={0.1}
+          value={offer.weightKg ?? ''}
+          onChange={(e) =>
+            onChange({ ...offer, weightKg: e.target.value === '' ? null : Number(e.target.value) })
+          }
+        />
+      </div>
       <p className="muted">
         {estimate
-          ? `Karton ca. ${estimate.box.lengthCm} × ${estimate.box.widthCm} × ${estimate.box.heightCm} cm, ${offer.weightKg} kg (Artikelmaße plus 10 cm je Seite).`
-          : 'Maße oder Gewicht unbekannt, DHL-Stufe bitte von Hand wählen.'}
+          ? `Karton ca. ${estimate.box.lengthCm} × ${estimate.box.widthCm} × ${estimate.box.heightCm} cm (Artikelmaße plus 10 cm je Seite).`
+          : 'Maße oder Gewicht unbekannt, Versandarten bitte von Hand wählen.'}
       </p>
-      <label>
-        DHL-Stufe
-        <select
-          value={offer.shippingTierId ?? ''}
-          onChange={(e) => onChange({ ...offer, shippingTierId: e.target.value || null })}
-        >
-          <option value="">
-            {estimate?.tier
-              ? `automatisch: ${estimate.tier.name} (${eur(estimate.tier.priceEur)})`
-              : 'automatisch: passt in keine DHL-Stufe'}
-          </option>
-          {DHL_TIERS.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.name} ({eur(t.priceEur)}, bis {t.maxKg} kg, max. {t.maxCm.join(' × ')} cm)
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="row">
-        <input
-          type="checkbox"
-          disabled={!tier}
-          checked={Boolean(tier) && offer.shippingEnabled}
-          onChange={(e) => onChange({ ...offer, shippingEnabled: e.target.checked })}
-        />
-        Versand anbieten
-        {tier ? `, Käufer zahlt ${eur(tier.priceEur)} (${tier.name})` : ' (keine DHL-Stufe passt)'}
-      </label>
+      {(['cheap', 'insured'] as const).map((kind) => {
+        const field = kind === 'cheap' ? 'shippingCheapTierId' : 'shippingInsuredTierId'
+        const auto = estimate?.[kind] ?? null
+        return (
+          <label key={kind}>
+            {kind === 'cheap'
+              ? '1. Günstig, ohne Versicherung und Sendungsverfolgung'
+              : '2. Versichert mit Sendungsverfolgung (DHL Paket)'}
+            <select
+              value={offer[field] ?? ''}
+              onChange={(e) => onChange({ ...offer, [field]: e.target.value || null })}
+            >
+              <option value="">
+                {auto
+                  ? `automatisch: ${auto.name} (${eur(auto.priceEur)})`
+                  : 'automatisch: passt in keine Stufe, nicht anbieten'}
+              </option>
+              <option value={NO_TIER}>nicht anbieten</option>
+              {DHL_TIERS.filter((t) => t.kind === kind).map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name} ({eur(t.priceEur)}, bis {t.maxKg} kg, max. {t.maxCm.join(' × ')} cm)
+                </option>
+              ))}
+            </select>
+          </label>
+        )
+      })}
+      <p>
+        {cheapTier || insuredTier
+          ? `Im Angebot: ${[cheapTier, insuredTier]
+              .filter((t): t is NonNullable<typeof t> => t !== null)
+              .map((t) => `${t.name} ${eur(t.priceEur)}`)
+              .join(', ')} und Abholung.`
+          : 'Im Angebot: nur Abholung.'}
+      </p>
       {proposal && (
         <p className="muted">
           KI-Einschätzung: Versand{' '}
           {proposal.shippingWorthIt ? 'lohnt sich' : 'lohnt sich eher nicht'}.
+        </p>
+      )}
+
+      <h3>Wann kannst du zur Post?</h3>
+      <p className="muted">
+        Bei Start heute endet die Auktion am{' '}
+        {auctionEnd.toLocaleDateString('de-DE', {
+          weekday: 'short',
+          day: 'numeric',
+          month: 'numeric'
+        })}
+        . Klick den Tag, an dem du das Paket abgibst; daraus wird die Bearbeitungszeit, die eBay dem
+        Käufer anzeigt.
+      </p>
+      <MiniCalendar
+        value={offer.shipByDate}
+        marks={{ [auctionEndIso]: 'Voraussichtliches Auktionsende' }}
+        onChange={(iso) => onChange({ ...offer, shipByDate: iso })}
+      />
+      {offer.shipByDate && handlingDays !== null && (
+        <p className={shipByBeforeEnd ? 'error' : 'muted'}>
+          {shipByBeforeEnd
+            ? 'Dieser Tag liegt vor dem Auktionsende; bitte einen späteren Tag wählen.'
+            : `Versand am ${parseIsoDate(offer.shipByDate).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}: Bearbeitungszeit ${handlingDays} Werktag${handlingDays === 1 ? '' : 'e'} nach Zahlungseingang.`}
         </p>
       )}
       <p className="muted">

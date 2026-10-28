@@ -39,9 +39,11 @@ function emptyOffer(): Offer {
     comps: [],
     priceProposal: null,
     startPriceEur: null,
+    buyNowPriceEur: null,
+    shipByDate: null,
     durationDays: 7,
-    shippingEnabled: true,
-    shippingTierId: null,
+    shippingCheapTierId: null,
+    shippingInsuredTierId: null,
     aiCostUsd: 0,
     conditionText: ''
   }

@@ -1,0 +1,52 @@
+/**
+ * Ship-by date -> eBay handling time (Id 26). eBay's DispatchTimeMax counts business days
+ * after payment; ebay.de allows these values (GeteBayDetails, 2026-10-28).
+ */
+export const HANDLING_DAYS_ALLOWED = [0, 1, 2, 3, 4, 5, 6, 7, 10, 15, 20, 30] as const
+
+/** ISO date (YYYY-MM-DD) in local time. */
+export function isoDate(date: Date): string {
+  const y = date.getFullYear()
+  const m = String(date.getMonth() + 1).padStart(2, '0')
+  const d = String(date.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
+export function parseIsoDate(iso: string): Date {
+  const [y, m, d] = iso.split('-').map(Number)
+  return new Date(y, m - 1, d)
+}
+
+export function addDays(date: Date, days: number): Date {
+  const result = new Date(date)
+  result.setDate(result.getDate() + days)
+  return result
+}
+
+/** Business days (Mon-Fri) strictly after `from` up to and including `to`; 0 if to <= from. */
+export function businessDaysBetween(from: Date, to: Date): number {
+  let count = 0
+  const cursor = new Date(from.getFullYear(), from.getMonth(), from.getDate())
+  const end = new Date(to.getFullYear(), to.getMonth(), to.getDate())
+  while (cursor < end) {
+    cursor.setDate(cursor.getDate() + 1)
+    const day = cursor.getDay()
+    if (day !== 0 && day !== 6) count++
+  }
+  return count
+}
+
+/**
+ * The eBay handling time to declare so that shipping on `shipBy` keeps the promise: business
+ * days from the expected auction end to the ship-by date, rounded up to an allowed value.
+ * Capped at 30 (eBay's maximum); a date before the auction end gives 0 and is a warning case.
+ */
+export function handlingDaysFor(auctionEnd: Date, shipBy: Date): number {
+  const needed = businessDaysBetween(auctionEnd, shipBy)
+  return HANDLING_DAYS_ALLOWED.find((v) => v >= needed) ?? 30
+}
+
+/** Expected auction end if it starts now: now + duration days. */
+export function expectedAuctionEnd(start: Date, durationDays: number): Date {
+  return addDays(start, durationDays)
+}

@@ -46,6 +46,8 @@ export interface Comp {
 export interface PriceProposal {
   marketValueEur: number
   startPriceEur: number
+  /** Sofort-Kaufen price; eBay requires at least 30 % above the start price. */
+  buyNowPriceEur: number
   reasoning: string
   /** Whether offering DHL shipping makes sense at the estimated shipping cost. */
   shippingWorthIt: boolean
@@ -87,11 +89,17 @@ export interface Offer {
   comps: Comp[]
   priceProposal: PriceProposal | null
   startPriceEur: number | null
+  /** Sofort-Kaufen (Id 7); null = auction without it. */
+  buyNowPriceEur: number | null
   durationDays: DurationDays
-  /** Offer DHL shipping in addition to pickup (pickup is always on). */
-  shippingEnabled: boolean
-  /** DHL tier id chosen by hand; null = the tier estimated from size and weight. */
-  shippingTierId: string | null
+  /** The day I plan to hand the parcel to DHL (ISO date); drives eBay's handling time (Id 26). */
+  shipByDate: string | null
+  /**
+   * Shipping options besides pickup (Id 8): the cheap uninsured one and the insured DHL Paket.
+   * null = automatic (cheapest fitting tier), a tier id = my choice, 'none' = not offered.
+   */
+  shippingCheapTierId: string | null
+  shippingInsuredTierId: string | null
   /** Accumulated AI spend for this offer in USD, capped by AI_COST_CAP_USD (Id 23). */
   aiCostUsd: number
   conditionText: string

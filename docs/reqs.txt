@@ -119,10 +119,12 @@ Name: Pricing [decided]
 - App queries eBay (Browse API, completed/sold or active comparable listings on ebay.de) for
   comparable items and shows a small comps list (title, price, link).
 - Proposal aims at the lower end: a "minimal tolerable price" that sells fast, not market maximum.
-- Listing format: auction only [decided 2026-10-28, KISS]. Start price = minimal tolerable
-  price proposed by the AI, editable. No Sofort-Kaufen: it is not a field of Inventory API
-  auction offers and would need the Trading API for a feature that does not help getting rid
-  of things faster.
+- Listing format: auction with Sofort-Kaufen [decided 2026-10-28, reverted the same day: Jan
+  always lists that way]. Start price = minimal tolerable price proposed by the AI, editable;
+  Sofort-Kaufen proposed by the AI around market value, editable, may be left empty. eBay
+  requires Sofort-Kaufen at least 30 % above the start price; the step enforces it. Since the
+  Inventory API has no buy-it-now for auctions (spec checked), listings are created with the
+  Trading API AddItem instead (Id 9).
 - The Preis & Versand step fetches the comps and the proposal by itself on first entry (no
   click); "Preis neu vorschlagen lassen" repeats it. Comps are the cheapest active listings for
   the title (Browse API, application token). The AI gets identification, bullets, condition,
@@ -138,11 +140,19 @@ Type: use-case
 Name: Shipping [decided]
 
 - Local pickup is always offered on every listing.
-- Shipping (DHL Germany) is additionally offered when it makes sense; the app proposes yes/no
-  (based on size, weight, value vs. shipping cost), I decide.
+- Shipping is additionally offered when it makes sense; the app proposes yes/no (based on
+  size, weight, value vs. shipping cost), I decide.
+- Two shipping options per listing [decided 2026-10-28]: first the cheap one without insurance
+  or tracking (Warensendung up to 1 or 2 kg, DHL Päckchen S/M) when the box fits, second the
+  insured DHL Paket with tracking. The cheap one is the primary option because the stuff is
+  cheap and shipping is a relevant share of the price. Each option can be switched to another
+  tier or off in the Preis & Versand step; pickup is always the third option.
+- Everything the app computes for shipping (box, tiers, prices, handling time) is a proposal;
+  I verify and correct it in the step before anything goes to eBay [KISS, 2026-10-28].
 - Buyer pays shipping at DHL list price; shipping is never included in the item price.
 - Size and weight: from vendor data if available, otherwise AI estimate from pictures and item type.
-- Box size = item dimensions + 10 cm on each dimension. Map the box to the DHL tier
+- Box size = item dimensions + 10 cm on each dimension; for Warensendung (padded envelope)
+  item + 2 cm, otherwise no item could ever fit the 5 cm height limit [added 2026-10-28]. Map the box to the DHL tier
   (Päckchen S/M, Paket 2/5/10/20/31,5 kg; dimension limits per tier). DHL price table is
   configuration in the app (JSON), easy to update when DHL changes prices.
 - Items that exceed DHL limits or are impractical to ship default to pickup only.
@@ -152,9 +162,10 @@ Name: Shipping [decided]
   every January, when DHL changes prices. The step shows the estimated box, the cheapest
   fitting tier and lets me override the tier or switch shipping off; the AI's "worth it"
   verdict only preselects the checkbox.
-- [open 2026-10-28] The sandbox rejects every DHL service in a fulfillment policy (Hermes works).
-  Re-check in production; if DHL stays unavailable via API, the shipping policy is created by
-  hand on ebay.de and the app only references it.
+- Shipping goes inline into the listing (Trading API ShippingDetails: DE_DHLPaket or the
+  chosen tier at its price, plus DE_Pickup at 0 EUR) together with the per-listing handling
+  time (Id 26); no shipping business policy. Verified with VerifyAddItem in the sandbox on
+  2026-10-28, which resolves the rejected-DHL-policy problem. Payment and return policies stay.
 
 Id: 9
 Type: use-case
@@ -170,13 +181,16 @@ thing to a draft: fully validated by eBay, visible and editable for me in Seller
 the past, at most 21 days ahead. A listing that never starts by itself does not exist.
 
 Implementation:
-- The app always creates the listing via the Inventory API with listingStartDate = now + 21 days
-  (the maximum eBay allows). eBay validates it fully at that point and reports errors.
+- The app creates the listing with the Trading API AddItem (XML, OAuth user token) with
+  ScheduleTime = now + 21 days (the maximum eBay allows) [changed 2026-10-28, was Inventory
+  API: the Trading API supports Sofort-Kaufen on auctions, per-listing handling time and inline
+  shipping services, all verified with VerifyAddItem in the sandbox]. VerifyAddItem validates
+  the complete listing without creating it; AddItem creates the scheduled listing.
 - Right after creating it, the app opens the scheduled listing on ebay.de in the system browser.
   I review it there and edit it there if needed.
-- Putting it online is an explicit action: "Jetzt online stellen" in the app (withdraw the
-  scheduled offer and publish it again without a start date, so it is live immediately), or the
-  equivalent action in Seller Hub if ebay.de offers one. "Verwerfen" in the app withdraws it.
+- Putting it online is an explicit action: "Jetzt online stellen" in the app (EndItem on the
+  scheduled listing and AddItem again without ScheduleTime, so it is live immediately), or the
+  equivalent action in Seller Hub if ebay.de offers one. "Verwerfen" in the app ends it.
 - The app's offer list shows every scheduled listing with its start date, so nothing goes live
   unnoticed. If I do nothing for 21 days, eBay starts the auction.
 - The app's Summary step still shows everything before creation. No fee preview: eBay's
@@ -305,7 +319,7 @@ Type: open
 Name: Open points
 
 - [decided 2026-10-28] Auction only, no Sofort-Kaufen (Id 7).
-- [open] DHL service in a fulfillment policy rejected by the sandbox (Id 8).
+- [done 2026-10-28] DHL goes inline into the listing, no shipping policy needed (Id 8).
 - [open] Picture upload API (Media API vs. Trading API UploadSiteHostedPictures).
 - [done 2026-10-28] eBay developer account, sandbox keys, RuName, test-user login, listing spike
   end to end (scheduled auction 110591468083 in the sandbox).
@@ -446,3 +460,18 @@ Notes:
   failed: the first "Übernehmen" button reverting without feedback, Id 5).
 - Nielsen's heuristics are required but not sufficient. End-user testing by Jan on real items
   is still required before a feature is considered finished.
+
+Id: 26
+Type: use-case
+Name: Ship-by date and handling time [decided 2026-10-28]
+
+- In the Preis & Versand step a small month calendar asks "Wann kannst du zur Post?". I click
+  the day I will hand the parcel to DHL. The expected auction end (start today + duration) is
+  marked; days in the past are disabled.
+- The app turns that into eBay's handling time (DispatchTimeMax, business days after payment):
+  business days from the expected auction end to the chosen day, rounded up to a value ebay.de
+  allows (0-7, 10, 15, 20, 30; GeteBayDetails 2026-10-28). The step shows the resulting
+  "Bearbeitungszeit n Werktage"; a day before the auction end gives a warning.
+- Since the auction really starts when I click "Jetzt online stellen" (Id 9), the end date is
+  an estimate at this point; the Summary step recomputes the handling time at that moment.
+- No ship-by date means eBay's default of the listing (3 business days).
