@@ -31,6 +31,8 @@ export interface Offer {
   weightKg: number | null
   /** Every AI round so far (Id 19); the last one produced the current fields. */
   drafts: DraftRound[]
+  /** Accumulated AI spend for this offer in USD, capped by AI_COST_CAP_USD (Id 23). */
+  aiCostUsd: number
   conditionText: string
 }
 

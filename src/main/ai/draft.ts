@@ -6,9 +6,12 @@ import {
   draftUserPrompt,
   feedbackPrompt,
   normalizeDraft,
+  pagePrompt,
   type DraftRound,
-  type ItemDraft
+  type ItemDraft,
+  type PageContext
 } from '@shared/ai/draft'
+import type { TokenUsage } from '@shared/ai/cost'
 
 const MODEL = 'claude-opus-5-5'
 
@@ -36,8 +39,8 @@ function imageBlocks(imagesBase64: string[]): Anthropic.ImageBlockParam[] {
 export async function requestDraft(
   imagesBase64: string[],
   previousRounds: DraftRound[],
-  feedback: string | null
-): Promise<ItemDraft> {
+  input: { feedback: string } | { page: PageContext } | null
+): Promise<{ draft: ItemDraft; usage: TokenUsage }> {
   const messages: Anthropic.MessageParam[] = [
     {
       role: 'user',
@@ -50,8 +53,15 @@ export async function requestDraft(
   for (const round of previousRounds) {
     messages.push({ role: 'assistant', content: JSON.stringify(round.draft) })
     if (round.feedback) messages.push({ role: 'user', content: feedbackPrompt(round.feedback) })
+    else if (round.pageUrl) {
+      messages.push({ role: 'user', content: `Produktseite übernommen: ${round.pageUrl}` })
+    }
   }
-  if (feedback) messages.push({ role: 'user', content: feedbackPrompt(feedback) })
+  if (input && 'feedback' in input) {
+    messages.push({ role: 'user', content: feedbackPrompt(input.feedback) })
+  } else if (input && 'page' in input) {
+    messages.push({ role: 'user', content: pagePrompt(input.page) })
+  }
 
   const response = await getClient().messages.parse({
     model: MODEL,
@@ -67,5 +77,8 @@ export async function requestDraft(
     throw new Error(`Keine verwertbare Antwort (stop_reason ${response.stop_reason}).`)
   }
   console.log('ai draft usage', response.usage.input_tokens, response.usage.output_tokens)
-  return normalizeDraft(response.parsed_output, imagesBase64.length)
+  return {
+    draft: normalizeDraft(response.parsed_output, imagesBase64.length),
+    usage: response.usage
+  }
 }

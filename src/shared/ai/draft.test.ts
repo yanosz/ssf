@@ -45,7 +45,7 @@ describe('normalizeDraft', () => {
 describe('applyDraft', () => {
   it('fills the offer fields, reorders pictures and records the round', () => {
     const offer = { pictureIds: ['a', 'b', 'c'], drafts: [] } as unknown as Offer
-    const round = { createdAt: 't', feedback: null, draft: normalizeDraft(draft, 3) }
+    const round = { createdAt: 't', feedback: null, pageUrl: null, draft: normalizeDraft(draft, 3) }
     const applied = applyDraft(offer, round)
     expect(applied.pictureIds).toEqual(['c', 'a', 'b'])
     expect(applied.title).toHaveLength(TITLE_MAX)

@@ -19,7 +19,8 @@ pnpm build:mac  # package for macOS
 
 Wizard steps: Bilder (select pictures, click order = picture order) -> Artikel (the AI
 identifies the item and drafts title, bullet points, description, category and item specifics;
-correct it with free-text feedback) -> Zustand -> Preis & Versand -> Zusammenfassung.
+correct it with free-text feedback, or look the item up in the research window and hand the
+product page to the AI) -> Zustand -> Preis & Versand -> Zusammenfassung.
 
 `test-pictures/` holds real photos of a tricky item for trying the identification step: point
 the picture folder at it in Einstellungen. It is a Skylar speed skating suit (Eisschnelllauf),

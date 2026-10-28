@@ -32,6 +32,7 @@ function emptyOffer(): Offer {
     dimensionsCm: null,
     weightKg: null,
     drafts: [],
+    aiCostUsd: 0,
     conditionText: ''
   }
 }

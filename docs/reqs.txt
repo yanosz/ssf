@@ -228,7 +228,12 @@ Name: AI usage [decided]
   (5 pictures): about 4300 input and 1300 output tokens per round, roughly 4 cents. Prompt and
   schema live in src/shared/ai/draft.ts; the API call in src/main/ai/draft.ts. Every round is
   stored in the offer (Id 19); feedback rounds replay the earlier rounds as conversation turns.
-- Web search [open, tested 2026-10-28]: the Claude API's server-side web_search tool works in
+- Research window [decided 2026-10-28]: instead of an automatic web search, "Online
+  nachschlagen" in the Artikel step opens a plain browser window (persistent session) with a
+  Google search for the item. I click through to the right product page; "Seite übernehmen"
+  hands the page's visible text (max 12000 chars) to the AI for a new round. Deterministic,
+  cheap, and I decide which source counts. The window is not eBay, so Id 3 is untouched.
+- Web search [rejected 2026-10-28, see research window; tested]: the Claude API's server-side web_search tool works in
   the same single request as the structured output (no agent loop needed). Three curl runs on
   the test item (a speed skating suit by Skylar): one run found the right hit (skate-dump.com
   "skylar skinsuit") but the filtered results did not reach the model; two runs searched for
@@ -350,3 +355,12 @@ In the terms of ISO 25010, in this order:
 3. Maintainability, to a lesser extent: small modules, unit tests for core logic, readable code.
 Reusability is explicitly not a goal: no generic frameworks, no abstractions for hypothetical
 other users or marketplaces (see KISS/YAGNI in CLAUDE.md).
+
+Id: 23
+Type: constraint
+Name: AI cost cap per article [decided 2026-10-28]
+
+AI spend per offer is capped at 5 USD. The app sums the token usage of every round at list
+prices (src/shared/ai/cost.ts), stores it in the offer, shows it in the Artikel step and refuses
+further AI rounds once the cap is reached. Promo credits would allow more, but beyond 5 USD the
+app stops making sense for selling cheap old stuff.

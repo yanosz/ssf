@@ -3,8 +3,10 @@ import { IPC } from '@shared/api'
 import type { AppConfig, Offer, Picture } from '@shared/types'
 import { loadConfig, saveConfig } from './config'
 import { requestDraft } from './ai/draft'
-import { applyDraft } from '@shared/ai/draft'
+import { AI_COST_CAP_USD, costUsd, formatUsd } from '@shared/ai/cost'
+import { applyDraft, type PageContext } from '@shared/ai/draft'
 import { downscaleForAi } from './pictures/downscale'
+import { closeResearch, currentPageContext, openResearch } from './research'
 import { scanFolder, watchFolder } from './pictures/scanner'
 import { getThumbnailDataUrl } from './pictures/thumbnails'
 import * as store from './store'
@@ -80,22 +82,48 @@ export async function registerIpc(): Promise<void> {
   ipcMain.handle(IPC.saveOffer, (_event, offer: Offer): Promise<Offer> => store.saveOffer(offer))
   ipcMain.handle(IPC.deleteOffer, (_event, id: string): Promise<void> => store.deleteOffer(id))
 
-  ipcMain.handle(
-    IPC.draftOffer,
-    async (_event, id: string, feedback: string | null): Promise<Offer> => {
-      const offer = await store.getOffer(id)
-      const selected = offer.pictureIds.map((pid) => pictures.get(pid))
-      if (selected.length === 0 || selected.some((p) => !p)) {
-        throw new Error('Bilder fehlen oder sind nicht mehr im Ordner.')
-      }
-      const images = await Promise.all(selected.map((p) => downscaleForAi(p!)))
-      const draft = await requestDraft(images, offer.drafts, feedback)
-      const round = { createdAt: new Date().toISOString(), feedback, draft }
-      return store.saveOffer(applyDraft(offer, round))
-    }
+  ipcMain.handle(IPC.draftOffer, (_event, id: string, feedback: string | null) =>
+    runDraftRound(id, feedback ? { feedback } : null)
   )
+
+  ipcMain.handle(IPC.openResearch, async (_event, id: string): Promise<void> => {
+    const offer = await store.getOffer(id)
+    openResearch(offer.title || offer.identification || 'Produkt')
+  })
+
+  ipcMain.handle(IPC.draftFromPage, async (_event, id: string): Promise<Offer> => {
+    return runDraftRound(id, { page: await currentPageContext() })
+  })
+}
+
+/** One AI round for an offer, with the per-offer cost cap (Id 23) checked first. */
+async function runDraftRound(
+  id: string,
+  input: { feedback: string } | { page: PageContext } | null
+): Promise<Offer> {
+  const offer = await store.getOffer(id)
+  if (offer.aiCostUsd >= AI_COST_CAP_USD) {
+    throw new Error(
+      `Kostenlimit erreicht: ${formatUsd(offer.aiCostUsd)} von ${formatUsd(AI_COST_CAP_USD)} für diesen Artikel.`
+    )
+  }
+  const selected = offer.pictureIds.map((pid) => pictures.get(pid))
+  if (selected.length === 0 || selected.some((p) => !p)) {
+    throw new Error('Bilder fehlen oder sind nicht mehr im Ordner.')
+  }
+  const images = await Promise.all(selected.map((p) => downscaleForAi(p!)))
+  const { draft, usage } = await requestDraft(images, offer.drafts, input)
+  const round = {
+    createdAt: new Date().toISOString(),
+    feedback: input && 'feedback' in input ? input.feedback : null,
+    pageUrl: input && 'page' in input ? input.page.url : null,
+    draft
+  }
+  const applied = applyDraft(offer, round)
+  return store.saveOffer({ ...applied, aiCostUsd: offer.aiCostUsd + costUsd(usage) })
 }
 
 export function shutdownIpc(): void {
   stopWatching?.()
+  closeResearch()
 }

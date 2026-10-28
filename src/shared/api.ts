@@ -15,6 +15,17 @@ export interface Api {
   deleteOffer(offerId: string): Promise<void>
   /** Runs one AI identification round and returns the updated, saved offer (Id 5, Id 19). */
   draftOffer(offerId: string, feedback: string | null): Promise<Offer>
+  /** Opens the research browser window with a web search for the offer's item. */
+  openResearch(offerId: string): Promise<void>
+  /** Page currently shown in the research window; null when it is closed. */
+  onResearchChanged(listener: (page: ResearchPage | null) => void): () => void
+  /** Runs an AI round with the research window's current page as extra context. */
+  draftFromPage(offerId: string): Promise<Offer>
+}
+
+export interface ResearchPage {
+  url: string
+  title: string
 }
 
 export const IPC = {
@@ -27,5 +38,8 @@ export const IPC = {
   createOffer: 'offers:create',
   saveOffer: 'offers:save',
   deleteOffer: 'offers:delete',
-  draftOffer: 'offers:draft'
+  draftOffer: 'offers:draft',
+  openResearch: 'research:open',
+  researchChanged: 'research:changed',
+  draftFromPage: 'offers:draft-from-page'
 } as const

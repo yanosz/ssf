@@ -44,8 +44,20 @@ export type ItemDraft = z.infer<typeof ItemDraftSchema>
 /** One AI round: the feedback that triggered it (null for the first) and what came back. */
 export interface DraftRound {
   createdAt: string
+  /** My free-text correction that triggered this round, null for the first round. */
   feedback: string | null
+  /** Product page I found in the research window and handed over, if any. */
+  pageUrl: string | null
   draft: ItemDraft
+}
+
+/** Text of a product page, trimmed to what the AI needs; keeps tokens and cost down. */
+export const PAGE_TEXT_MAX_CHARS = 12000
+
+export interface PageContext {
+  url: string
+  title: string
+  text: string
 }
 
 /**
@@ -97,6 +109,16 @@ Die Bilder sind 0-basiert nummeriert in der Reihenfolge, in der du sie bekommst.
 
 export function draftUserPrompt(pictureCount: number): string {
   return `Hier sind ${pictureCount} Fotos eines Artikels (Bild 0 bis ${pictureCount - 1}). Identifiziere den Artikel und erstelle den Entwurf.`
+}
+
+export function pagePrompt(page: PageContext): string {
+  return `Der Verkäufer hat online diese Produktseite gefunden, die den Artikel (oder ein sehr ähnliches Produkt) zeigt:
+URL: ${page.url}
+Titel: ${page.title}
+Seitentext (gekürzt):
+${page.text.slice(0, PAGE_TEXT_MAX_CHARS)}
+
+Erstelle den Entwurf neu und nutze die Daten der Seite (Produktname, Verwendungszweck, Maße, Gewicht, Material, Kategorie). Was auf den Fotos sichtbar ist, hat Vorrang vor der Seite.`
 }
 
 export function feedbackPrompt(feedback: string): string {

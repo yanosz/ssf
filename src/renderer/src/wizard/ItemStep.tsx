@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import { AI_COST_CAP_USD, formatUsd } from '@shared/ai/cost'
 import { TITLE_MAX } from '@shared/ai/draft'
+import type { ResearchPage } from '@shared/api'
 import type { Offer } from '@shared/types'
 import { api } from '../api'
 
@@ -22,14 +24,15 @@ export function ItemStep({ offer, onChange }: Props): React.JSX.Element {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [feedback, setFeedback] = useState('')
+  const [page, setPage] = useState<ResearchPage | null>(null)
   const started = useRef(false)
   const lastRound = offer.drafts[offer.drafts.length - 1]
 
-  const runDraft = async (text: string | null): Promise<void> => {
+  const run = async (call: () => Promise<Offer>): Promise<void> => {
     setBusy(true)
     setError(null)
     try {
-      onChange(await api.draftOffer(offer.id, text))
+      onChange(await call())
       setFeedback('')
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
@@ -37,6 +40,9 @@ export function ItemStep({ offer, onChange }: Props): React.JSX.Element {
       setBusy(false)
     }
   }
+  const runDraft = (text: string | null): Promise<void> => run(() => api.draftOffer(offer.id, text))
+
+  useEffect(() => api.onResearchChanged(setPage), [])
 
   // First visit with pictures but no draft yet: identify right away, no extra click.
   useEffect(() => {
@@ -141,8 +147,23 @@ export function ItemStep({ offer, onChange }: Props): React.JSX.Element {
         >
           Korrigieren
         </button>
-        {offer.drafts.length > 1 && <span className="muted">{offer.drafts.length} Runden</span>}
+        <button disabled={busy} onClick={() => api.openResearch(offer.id)}>
+          Online nachschlagen
+        </button>
+        {page && (
+          <button
+            disabled={busy}
+            title={page.url}
+            onClick={() => run(() => api.draftFromPage(offer.id))}
+          >
+            Seite „{page.title.slice(0, 40) || page.url.slice(0, 40)}“ übernehmen
+          </button>
+        )}
       </div>
+      <p className="muted">
+        {offer.drafts.length} {offer.drafts.length === 1 ? 'Runde' : 'Runden'}, KI-Kosten{' '}
+        {formatUsd(offer.aiCostUsd)} von max. {formatUsd(AI_COST_CAP_USD)}
+      </p>
     </section>
   )
 }
