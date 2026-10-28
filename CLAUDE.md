@@ -9,6 +9,12 @@ Requirements, architecture and tech decisions live in `docs/reqs.txt`. Read it b
 Keep that file the single source of truth: when a decision is made in conversation, record it there
 (use the existing `Id / Type / Name` format, append new Ids, never renumber).
 
+## Guiding principles
+
+- KISS (keep it simple, stupid) and YAGNI (you ain't gonna need it). This is a simple app for
+  personal selling. Every piece of complexity must relate to the overarching goal: selling a lot
+  of old stuff with superb UX, i.e. minimum effort for Jan. If it does not, leave it out.
+
 ## Conventions
 
 - Language: code, comments, commit messages and docs in English. Generated eBay content
