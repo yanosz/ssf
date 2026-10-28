@@ -509,6 +509,8 @@ rejected: Electron supports Chrome extensions only partially, no popup/options p
 to point it at the own server or ship it with the app.
 Test server: https://lt.oslo.jluehr.de (192.168.42.202, LanguageTool 6.8, Let's Encrypt
 certificate; TLS verified normally, never weakened).
+No personal dictionary [decided 2026-10-28, KISS]: brand names get flagged, "Ignorieren" hides
+a finding for the moment and that is enough.
 
 Id: 28
 Type: non-functional
