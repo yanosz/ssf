@@ -86,7 +86,10 @@ curl -s -X POST "https://api.sandbox.ebay.com/sell/inventory/v1/offer/$OFFER_ID/
 ```
 
 Status 2026-10-28: snippet 1 (client credentials) executed against the sandbox with the keys from
-`.env`: HTTP 200, application token with `expires_in: 7200`. Snippets 2-5 need a RuName first.
+`.env`: HTTP 200, application token with `expires_in: 7200`. RuName created and checked: the
+consent URL redirects to `signin.sandbox.ebay.com` carrying our redirect_uri (a wrong RuName gets
+`invalid_request` instead). The login flow is scripted in `ebay-auth.sh` (url / code / refresh /
+whoami); snippets 3-5 still to run with the resulting user token.
 
 ## RuName (redirect URL name)
 

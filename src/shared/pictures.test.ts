@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { isHeic, isImageFile, sortNewestFirst, toggleSelection, usageByPicture } from './pictures'
+import {
+  isHeic,
+  isImageFile,
+  shouldScanDirectory,
+  sortNewestFirst,
+  toggleSelection,
+  usageByPicture
+} from './pictures'
 
 describe('isImageFile', () => {
   it('accepts common image extensions case-insensitively', () => {
@@ -10,6 +17,19 @@ describe('isImageFile', () => {
   it('rejects other files and hidden files', () => {
     for (const name of ['notes.txt', 'movie.mov', 'noext', '.DS_Store', '._IMG_0001.jpg']) {
       expect(isImageFile(name)).toBe(false)
+    }
+  })
+})
+
+describe('shouldScanDirectory', () => {
+  it('descends into normal and camera-roll subfolders', () => {
+    for (const name of ['0', 'F', '2026', 'Camera Uploads', 'originals']) {
+      expect(shouldScanDirectory(name)).toBe(true)
+    }
+  })
+  it('skips hidden and derivative folders', () => {
+    for (const name of ['.git', '.Trash', 'derivatives', 'Thumbnails', 'resources']) {
+      expect(shouldScanDirectory(name)).toBe(false)
     }
   })
 })

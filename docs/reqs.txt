@@ -55,9 +55,10 @@ Name: Picture intake [decided]
   another offer (n:m).
 - HEIC must be displayable in the app (convert to JPEG for display and for upload to eBay).
 - The app never moves or deletes source pictures.
-- Taking pictures on the iPhone [proposed 2026-10-28, see Id 21]: pictures are taken with a
-  home-screen Shortcut that saves straight into the watched iCloud Drive folder; the stock Camera
-  app cannot be configured to save into a folder.
+- Taking pictures on the iPhone [decided 2026-10-28, see Id 21]: pictures are taken with the
+  stock Camera app; the app watches the whole camera upload folder. The folder is scanned
+  recursively (subfolders up to 4 levels, hidden and derivative folders skipped) and watched
+  recursively while the app runs, so new uploads appear without restart.
 
 Id: 5
 Type: use-case
@@ -154,8 +155,11 @@ Name: eBay integration [decided 2026-10-27]
   pages, and reads the `code` query parameter from the redirect (will-redirect / did-navigate).
   This login window is the one exception to "the app never embeds eBay pages" (Id 3); listings
   are still reviewed in the system browser. Fallback: paste the redirected URL into the app.
-- Sandbox keys were entered in `.env` and verified with a client-credentials token request on
-  2026-10-28 (HTTP 200). RuName still to be created (docs/spikes/ebay-api.md, "RuName").
+- Sandbox keys and RuName are in `.env` (2026-10-28). Verified: client-credentials token
+  (HTTP 200) and the consent URL with the RuName redirects to the sandbox sign-in page (a wrong
+  RuName returns invalid_request). The user login itself is done with
+  `docs/spikes/ebay-auth.sh` (sandbox test user in the browser, code exchange, tokens in
+  `.env.tokens`, git-ignored).
 - Marketplace EBAY_DE, currency EUR, Content-Language de-DE.
 - APIs: Inventory API (inventory item, offer, get_listing_fees, publish), Account API (one-time
   setup of fulfillment/payment/return business policies and one inventory location = my address),
@@ -225,9 +229,11 @@ Name: Open points
 - [open] Sofort-Kaufen on auctions is not a field in Inventory API offers. Decide: auction only,
   or Trading API for that feature (docs/spikes/ebay-api.md).
 - [open] Picture upload API (Media API vs. Trading API UploadSiteHostedPictures).
-- [done 2026-10-28] eBay developer account and sandbox keys. [open] Create the sandbox RuName,
-  then run the user-token and listing parts of the curl spike end to end.
-- [open] Exact iCloud folder path on the Mac and whether HEIC arrives or JPEG.
+- [done 2026-10-28] eBay developer account, sandbox keys, sandbox RuName. [open] Log in once
+  with a sandbox test user (`docs/spikes/ebay-auth.sh`), then run the listing part of the curl
+  spike end to end.
+- [open] Exact camera upload folder on the Mac (see Id 21 candidates) and whether HEIC arrives
+  or JPEG.
 - [open] Whether Sofort-Kaufen should be on by default.
 - [open] DHL price table source and update cadence.
 
@@ -265,22 +271,28 @@ product name say "SSF". The repository, npm package name and app id keep the tec
 
 Id: 21
 Type: use-case
-Name: Taking pictures on the iPhone [proposed 2026-10-28]
+Name: Taking pictures on the iPhone [decided 2026-10-28]
 
 Question: can the iPhone camera save into a subfolder that the app watches (Id 4)?
 
+Decision: no special capture flow. Pictures are taken with the stock Camera app; the app watches
+the whole camera upload folder for new uploads while it is running (recursive scan and watch).
+The Shortcut below stays documented as an alternative if the camera roll turns out too noisy.
+
 - The stock Camera app cannot. It always writes to the Photos library; there is no folder or
   album setting. Albums exist in Photos but do not map to a folder on the Mac.
-- Proposed: a Shortcut on the iPhone home screen (optionally on the Action button or Lock Screen)
+- Alternative (not chosen): a Shortcut on the iPhone home screen (optionally on the Action button or Lock Screen)
   named "SSF": "Take Photo" (multiple allowed, Show Camera Preview on) -> "Save File" to
   iCloud Drive/SSF with "Ask Where to Save" off. One tap opens the normal camera UI; each picture
   lands as a file in the folder and syncs to ~/Library/Mobile Documents/com~apple~CloudDocs/SSF
   on the Mac within seconds. Pictures stay out of the Photos library unless a "Save to Photo
   Album" step is added. Nothing to install, nothing to configure in the app beyond the folder.
-- Fallback if the Shortcut is annoying in practice: watch the whole camera upload folder instead
-  (iCloud Photos originals under ~/Pictures/Photos Library.photoslibrary/originals, or a
-  Dropbox/Nextcloud camera-upload folder). The picture pane (Id 4) already copes with many
-  unrelated pictures: newest first, select what belongs to an offer. Drawback: every private
-  picture shows up in the app; nothing leaves the Mac unless selected for an offer.
+- Chosen: watch the whole camera upload folder. Candidates on the Mac: iCloud Photos originals
+  under ~/Pictures/Photos Library.photoslibrary/originals (needs "Download Originals to this
+  Mac" in Photos settings; pick the `originals` folder, not the library package, so the
+  downsized copies in resources/derivatives are not listed twice), or a Dropbox/Nextcloud
+  camera-upload folder. The picture pane (Id 4) copes with many unrelated pictures: newest
+  first, select what belongs to an offer. Drawback: every private picture shows up in the app;
+  nothing leaves the Mac unless selected for an offer.
 - To verify on the iPhone: file naming of "Save File" (whether it overwrites "IMG.jpg" or
   numbers files), and whether HEIC or JPEG arrives (resolves the Id 17 point).

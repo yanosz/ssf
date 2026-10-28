@@ -10,6 +10,19 @@ export function isImageFile(fileName: string): boolean {
   return IMAGE_EXTENSIONS.has(fileName.slice(dot).toLowerCase())
 }
 
+/** How deep the scanner follows subfolders below the picture folder. */
+export const MAX_SCAN_DEPTH = 4
+
+/**
+ * True for subfolders the scanner descends into. Hidden folders and the derivative/cache folders
+ * of camera upload trees (e.g. the macOS Photos library) are skipped so each picture shows once.
+ */
+export function shouldScanDirectory(dirName: string): boolean {
+  if (dirName.startsWith('.')) return false
+  const lower = dirName.toLowerCase()
+  return !['derivatives', 'thumbnails', 'thumbs', 'cache', 'caches', 'resources'].includes(lower)
+}
+
 export function isHeic(fileName: string): boolean {
   const lower = fileName.toLowerCase()
   return lower.endsWith('.heic') || lower.endsWith('.heif')
