@@ -119,8 +119,15 @@ Name: Pricing [decided]
 - App queries eBay (Browse API, completed/sold or active comparable listings on ebay.de) for
   comparable items and shows a small comps list (title, price, link).
 - Proposal aims at the lower end: a "minimal tolerable price" that sells fast, not market maximum.
-- Listing format: auction. Start price = minimal tolerable price, plus optional Sofort-Kaufen
-  (buy-it-now) price proposed by AI. Both are editable.
+- Listing format: auction only [decided 2026-10-28, KISS]. Start price = minimal tolerable
+  price proposed by the AI, editable. No Sofort-Kaufen: it is not a field of Inventory API
+  auction offers and would need the Trading API for a feature that does not help getting rid
+  of things faster.
+- The Preis & Versand step fetches the comps and the proposal by itself on first entry (no
+  click); "Preis neu vorschlagen lassen" repeats it. Comps are the cheapest active listings for
+  the title (Browse API, application token). The AI gets identification, bullets, condition,
+  shipping cost and comps and returns market value, start price (rounded), whether shipping
+  is worth it, and a short reasoning shown in the step [decided 2026-10-28].
 - Duration: chosen by me per offer in the wizard (eBay options: 1, 3, 5, 7, 10 days), with the
   last used value preselected. Reason: the end date determines when I have to get to the post
   office, and that is hard to plan ahead. Optional: a scheduled start time so the auction ends
@@ -139,6 +146,12 @@ Name: Shipping [decided]
   (Päckchen S/M, Paket 2/5/10/20/31,5 kg; dimension limits per tier). DHL price table is
   configuration in the app (JSON), easy to update when DHL changes prices.
 - Items that exceed DHL limits or are impractical to ship default to pickup only.
+- Price table [decided 2026-10-28]: src/shared/shipping/dhlPrices.ts, a plain table in the
+  repo (Päckchen S/M, Paket 2/5/10/20/31,5 kg with dimension limits and online franking
+  prices, status October 2026 from porto-rechner24.de and paketda.de). Update cadence: check
+  every January, when DHL changes prices. The step shows the estimated box, the cheapest
+  fitting tier and lets me override the tier or switch shipping off; the AI's "worth it"
+  verdict only preselects the checkbox.
 - [open 2026-10-28] The sandbox rejects every DHL service in a fulfillment policy (Hermes works).
   Re-check in production; if DHL stays unavailable via API, the shipping policy is created by
   hand on ebay.de and the app only references it.
@@ -291,16 +304,14 @@ Id: 17
 Type: open
 Name: Open points
 
-- [open] Sofort-Kaufen on auctions is not a field in Inventory API offers. Decide: auction only,
-  or Trading API for that feature (docs/spikes/ebay-api.md). KISS suggests auction only.
+- [decided 2026-10-28] Auction only, no Sofort-Kaufen (Id 7).
 - [open] DHL service in a fulfillment policy rejected by the sandbox (Id 8).
 - [open] Picture upload API (Media API vs. Trading API UploadSiteHostedPictures).
 - [done 2026-10-28] eBay developer account, sandbox keys, RuName, test-user login, listing spike
   end to end (scheduled auction 110591468083 in the sandbox).
 - [open] Exact camera upload folder on the Mac (see Id 21 candidates) and whether HEIC arrives
   or JPEG.
-- [open] Whether Sofort-Kaufen should be on by default.
-- [open] DHL price table source and update cadence.
+- [done 2026-10-28] DHL price table source and update cadence (Id 8).
 
 Id: 18
 Type: non-functional

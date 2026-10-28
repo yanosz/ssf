@@ -34,6 +34,27 @@ export interface ConditionOption {
   name: string
 }
 
+/** A comparable active listing on ebay.de (Browse API), for the price step (Id 7). */
+export interface Comp {
+  title: string
+  priceEur: number
+  url: string
+  condition: string | null
+}
+
+/** The AI's price proposal (Id 7): market value and a start price that sells fast. */
+export interface PriceProposal {
+  marketValueEur: number
+  startPriceEur: number
+  reasoning: string
+  /** Whether offering DHL shipping makes sense at the estimated shipping cost. */
+  shippingWorthIt: boolean
+  createdAt: string
+}
+
+export const DURATIONS = [1, 3, 5, 7, 10] as const
+export type DurationDays = (typeof DURATIONS)[number]
+
 export type OfferStatus = 'draft' | 'scheduled' | 'live' | 'sold' | 'ended' | 'discarded'
 
 /** One offer = one wizard run. Grows with each wizard step. */
@@ -62,6 +83,15 @@ export interface Offer {
   ebayCategoryPickedByMe: boolean
   /** eBay condition id (e.g. "3000"); the allowed values depend on the category (Id 6). */
   conditionId: string | null
+  /** Price & shipping (Ids 7, 8). */
+  comps: Comp[]
+  priceProposal: PriceProposal | null
+  startPriceEur: number | null
+  durationDays: DurationDays
+  /** Offer DHL shipping in addition to pickup (pickup is always on). */
+  shippingEnabled: boolean
+  /** DHL tier id chosen by hand; null = the tier estimated from size and weight. */
+  shippingTierId: string | null
   /** Accumulated AI spend for this offer in USD, capped by AI_COST_CAP_USD (Id 23). */
   aiCostUsd: number
   conditionText: string
@@ -70,4 +100,6 @@ export interface Offer {
 export interface AppConfig {
   /** Folder the app watches for new pictures. null until configured. */
   pictureFolder: string | null
+  /** Auction duration of the last offer, preselected for the next one (Id 7). */
+  lastDurationDays: DurationDays
 }

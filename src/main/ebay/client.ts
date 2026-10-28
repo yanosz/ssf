@@ -64,5 +64,7 @@ export async function ebayGet<T>(path: string, params: Record<string, string> = 
     }
     throw new Error(`eBay: ${message}`)
   }
-  return (await response.json()) as T
+  // eBay answers 204 with an empty body when a search has no results.
+  const text = await response.text()
+  return (text ? JSON.parse(text) : {}) as T
 }

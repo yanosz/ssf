@@ -1,18 +1,26 @@
 import { useState } from 'react'
-import type { Offer } from '@shared/types'
+import type { AppConfig, Offer } from '@shared/types'
 import { ConditionStep } from './ConditionStep'
 import { ItemStep } from './ItemStep'
 import { PicturesStep } from './PicturesStep'
+import { PriceStep } from './PriceStep'
 import { STEPS } from './steps'
 
 interface Props {
   offer: Offer
   otherOffers: Offer[]
+  config: AppConfig
   onChange: (offer: Offer) => void
   onClose: () => void
 }
 
-export function Wizard({ offer, otherOffers, onChange, onClose }: Props): React.JSX.Element {
+export function Wizard({
+  offer,
+  otherOffers,
+  config,
+  onChange,
+  onClose
+}: Props): React.JSX.Element {
   const [stepIndex, setStepIndex] = useState(0)
   const step = STEPS[stepIndex]
   const canContinue =
@@ -22,7 +30,9 @@ export function Wizard({ offer, otherOffers, onChange, onClose }: Props): React.
         ? offer.title.trim().length > 0 && offer.ebayCategory !== null
         : step.key === 'condition'
           ? offer.conditionId !== null
-          : true
+          : step.key === 'price'
+            ? offer.startPriceEur !== null && offer.startPriceEur > 0
+            : true
 
   return (
     <div className="wizard">
@@ -40,6 +50,8 @@ export function Wizard({ offer, otherOffers, onChange, onClose }: Props): React.
           <ItemStep offer={offer} onChange={onChange} />
         ) : step.key === 'condition' ? (
           <ConditionStep offer={offer} onChange={onChange} />
+        ) : step.key === 'price' ? (
+          <PriceStep offer={offer} lastDurationDays={config.lastDurationDays} onChange={onChange} />
         ) : (
           <section>
             <h2>{step.label}</h2>

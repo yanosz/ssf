@@ -1,12 +1,15 @@
 import { BrowserWindow, dialog, ipcMain } from 'electron'
 import { IPC } from '@shared/api'
-import type { AppConfig, EbayCategory, Offer, Picture } from '@shared/types'
+import type { AppConfig, DurationDays, EbayCategory, Offer, Picture } from '@shared/types'
 import { loadConfig, saveConfig } from './config'
 import { chooseCategory } from './ai/category'
 import { requestDraft } from './ai/draft'
+import { proposePriceWithAi } from './ai/price'
+import { searchComps } from './ebay/browse'
 import { AI_COST_CAP_USD, costUsd, formatUsd } from '@shared/ai/cost'
 import { applyDraft, type PageContext } from '@shared/ai/draft'
 import { leafName, mergeCategories } from '@shared/ebay/categories'
+import { estimateShipping, tierById } from '@shared/shipping/dhl'
 import { downscaleForAi } from './pictures/downscale'
 import {
   closeResearch,
@@ -110,7 +113,9 @@ export async function registerIpc(): Promise<void> {
   )
 
   ipcMain.handle(IPC.listOffers, (): Promise<Offer[]> => store.listOffers())
-  ipcMain.handle(IPC.createOffer, (): Promise<Offer> => store.createOffer())
+  ipcMain.handle(IPC.createOffer, async (): Promise<Offer> =>
+    store.createOffer((await loadConfig()).lastDurationDays)
+  )
   ipcMain.handle(IPC.saveOffer, (_event, offer: Offer): Promise<Offer> => store.saveOffer(offer))
   ipcMain.handle(IPC.deleteOffer, (_event, id: string): Promise<void> => store.deleteOffer(id))
 
@@ -122,6 +127,49 @@ export async function registerIpc(): Promise<void> {
     const offer = await store.getOffer(id)
     openResearch(id, offer.title || offer.identification || 'Produkt')
   })
+  ipcMain.handle(IPC.rememberDuration, async (_event, days: DurationDays): Promise<AppConfig> => {
+    const next = { ...(await loadConfig()), lastDurationDays: days }
+    await saveConfig(next)
+    return next
+  })
+
+  // Price step (Id 7): comps from the Browse API, then the AI's start price proposal.
+  ipcMain.handle(IPC.proposePrice, async (_event, id: string): Promise<Offer> => {
+    const offer = await store.getOffer(id)
+    if (offer.aiCostUsd >= AI_COST_CAP_USD) {
+      throw new Error(`Kostenlimit erreicht: ${formatUsd(offer.aiCostUsd)} für diesen Artikel.`)
+    }
+    let comps = offer.comps
+    try {
+      comps = await searchComps(offer.title)
+    } catch (error) {
+      console.error('comps failed', error)
+    }
+    const conditionName = offer.ebayCategory
+      ? ((await conditionsForCategory(offer.ebayCategory.id).catch(() => [])).find(
+          (c) => c.id === offer.conditionId
+        )?.name ?? null)
+      : null
+    const tier =
+      tierById(offer.shippingTierId) ??
+      estimateShipping(offer.dimensionsCm, offer.weightKg)?.tier ??
+      null
+    const { proposal, usage } = await proposePriceWithAi(
+      offer,
+      conditionName,
+      comps,
+      tier?.priceEur ?? null
+    )
+    return store.saveOffer({
+      ...offer,
+      comps,
+      priceProposal: proposal,
+      startPriceEur: offer.startPriceEur ?? proposal.startPriceEur,
+      shippingEnabled: tier !== null && proposal.shippingWorthIt,
+      aiCostUsd: offer.aiCostUsd + costUsd(usage)
+    })
+  })
+
   ipcMain.handle(IPC.searchCategories, (_event, query: string) => suggestCategories(query))
   ipcMain.handle(IPC.getConditions, (_event, categoryId: string) =>
     conditionsForCategory(categoryId)

@@ -1,0 +1,83 @@
+import Anthropic from '@anthropic-ai/sdk'
+import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod'
+import { z } from 'zod'
+import type { TokenUsage } from '@shared/ai/cost'
+import type { Comp, Offer, PriceProposal } from '@shared/types'
+
+const MODEL = 'claude-opus-5-5'
+
+const ProposalSchema = z.object({
+  marketValueEur: z
+    .number()
+    .describe(
+      'Realistischer Gebrauchtpreis in EUR, zu dem solche Artikel tatsächlich verkauft werden.'
+    ),
+  startPriceEur: z
+    .number()
+    .describe(
+      'Auktions-Startpreis in EUR: der niedrigste Preis, der für den Verkäufer noch akzeptabel ist und schnell Gebote bringt. Deutlich unter dem Marktwert, auf glatte Beträge gerundet (z.B. 1, 5, 10, 15, 20, 25, 30, 40, 50).'
+    ),
+  shippingWorthIt: z
+    .boolean()
+    .describe(
+      'Lohnt sich Versand zusätzlich zur Abholung? false, wenn die Versandkosten im Verhältnis zum Wert unsinnig sind oder der Artikel unpraktisch zu verschicken ist.'
+    ),
+  reasoning: z
+    .string()
+    .describe(
+      '2-3 kurze Sätze Begründung auf Deutsch, inkl. welche Vergleichsangebote relevant waren.'
+    )
+})
+
+let client: Anthropic | undefined
+
+/** Price proposal (Id 7): minimal tolerable start price, not the market maximum. */
+export async function proposePriceWithAi(
+  offer: Offer,
+  conditionName: string | null,
+  comps: Comp[],
+  shippingCostEur: number | null
+): Promise<{ proposal: PriceProposal; usage: TokenUsage }> {
+  client ??= new Anthropic()
+  const compList =
+    comps.length > 0
+      ? comps
+          .map((c) => `- ${c.priceEur.toFixed(2)} EUR | ${c.condition ?? '?'} | ${c.title}`)
+          .join('\n')
+      : '(keine gefunden)'
+  const response = await client.messages.parse({
+    model: MODEL,
+    max_tokens: 1000,
+    output_config: { effort: 'low', format: zodOutputFormat(ProposalSchema) },
+    system:
+      'Du hilfst einer Privatperson, gebrauchte Dinge auf ebay.de per Auktion schnell loszuwerden. Ziel ist nicht der Höchstpreis, sondern ein minimal akzeptabler Startpreis, bei dem sicher geboten wird. Vergleichsangebote sind aktive Angebote (Wunschpreise, keine Verkaufspreise) und meist zu hoch angesetzt; nutze sie nur als Orientierung. Antworte auf Deutsch.',
+    messages: [
+      {
+        role: 'user',
+        content: `Artikel: ${offer.identification}
+Titel: ${offer.title}
+Details:
+${offer.bullets.map((b) => `- ${b}`).join('\n')}
+Zustand: ${conditionName ?? 'unbekannt'}${offer.conditionText ? ` – ${offer.conditionText}` : ''}
+Versandkosten (Käufer zahlt): ${shippingCostEur !== null ? `${shippingCostEur.toFixed(2)} EUR` : 'Versand nicht möglich, nur Abholung'}
+
+Aktive Vergleichsangebote auf ebay.de (günstigste zuerst):
+${compList}`
+      }
+    ]
+  })
+  if (!response.parsed_output) {
+    throw new Error(`Kein Preisvorschlag (stop_reason ${response.stop_reason}).`)
+  }
+  const p = response.parsed_output
+  return {
+    proposal: {
+      marketValueEur: Math.max(0, p.marketValueEur),
+      startPriceEur: Math.max(1, Math.round(p.startPriceEur)),
+      shippingWorthIt: p.shippingWorthIt,
+      reasoning: p.reasoning.trim(),
+      createdAt: new Date().toISOString()
+    },
+    usage: response.usage
+  }
+}

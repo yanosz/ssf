@@ -43,7 +43,9 @@ const api: Api = {
   researchForward: () => ipcRenderer.invoke(IPC.researchForward),
   researchTake: () => ipcRenderer.invoke(IPC.researchTake),
   searchCategories: (query) => ipcRenderer.invoke(IPC.searchCategories, query),
-  getConditions: (categoryId) => ipcRenderer.invoke(IPC.getConditions, categoryId)
+  getConditions: (categoryId) => ipcRenderer.invoke(IPC.getConditions, categoryId),
+  proposePrice: (offerId) => ipcRenderer.invoke(IPC.proposePrice, offerId),
+  rememberDuration: (days) => ipcRenderer.invoke(IPC.rememberDuration, days)
 }
 
 if (process.contextIsolated) {

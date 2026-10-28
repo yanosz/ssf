@@ -346,3 +346,63 @@ button.danger {
   border-left-color: #ff7b72;
   color: #ff7b72;
 }
+
+.item-step h3 {
+  font-size: 14px;
+  font-weight: 600;
+  margin-top: 8px;
+}
+
+.comps {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.comps .price {
+  min-width: 70px;
+  font-variant-numeric: tabular-nums;
+}
+
+.comps a {
+  color: #7fb0ff;
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.durations {
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.item-step .durations input[type='radio'],
+.item-step input[type='checkbox'] {
+  display: inline-block;
+  width: auto;
+  margin: 0 6px 0 0;
+}
+
+.item-step label.row {
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+
+.item-step select {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--ev-c-text-1);
+  background: var(--color-background-mute);
+  border: 1px solid var(--ev-c-gray-3);
+  border-radius: 6px;
+  padding: 6px 8px;
+}

@@ -1,4 +1,11 @@
-import type { AppConfig, ConditionOption, EbayCategory, Offer, Picture } from './types'
+import type {
+  AppConfig,
+  ConditionOption,
+  DurationDays,
+  EbayCategory,
+  Offer,
+  Picture
+} from './types'
 
 /** API the preload script exposes to the renderer as window.api. */
 export interface Api {
@@ -32,6 +39,10 @@ export interface Api {
   searchCategories(query: string): Promise<EbayCategory[]>
   /** Condition values eBay allows in a category (Id 6). */
   getConditions(categoryId: string): Promise<ConditionOption[]>
+  /** Fetches comps and runs the AI price proposal; returns the updated, saved offer (Id 7). */
+  proposePrice(offerId: string): Promise<Offer>
+  /** Remembers the auction duration for the next offer. */
+  rememberDuration(days: DurationDays): Promise<AppConfig>
 }
 
 export interface ResearchState {
@@ -66,5 +77,7 @@ export const IPC = {
   researchTake: 'research:take',
   offerUpdated: 'offers:updated',
   searchCategories: 'ebay:search-categories',
-  getConditions: 'ebay:conditions'
+  getConditions: 'ebay:conditions',
+  proposePrice: 'offers:propose-price',
+  rememberDuration: 'config:remember-duration'
 } as const

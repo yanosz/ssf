@@ -52,6 +52,7 @@ function App(): React.JSX.Element {
         <Wizard
           offer={current}
           otherOffers={offers.filter((o) => o.id !== current.id)}
+          config={config}
           onChange={updateOffer}
           onClose={() => setView({ kind: 'list' })}
         />

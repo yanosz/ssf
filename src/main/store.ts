@@ -36,6 +36,12 @@ function emptyOffer(): Offer {
     ebayCategory: null,
     ebayCategoryPickedByMe: false,
     conditionId: null,
+    comps: [],
+    priceProposal: null,
+    startPriceEur: null,
+    durationDays: 7,
+    shippingEnabled: true,
+    shippingTierId: null,
     aiCostUsd: 0,
     conditionText: ''
   }
@@ -57,8 +63,8 @@ export async function getOffer(id: string): Promise<Offer> {
   return readOffer(offerFile(id))
 }
 
-export async function createOffer(): Promise<Offer> {
-  return saveOffer(emptyOffer())
+export async function createOffer(durationDays: Offer['durationDays'] = 7): Promise<Offer> {
+  return saveOffer({ ...emptyOffer(), durationDays })
 }
 
 export async function saveOffer(offer: Offer): Promise<Offer> {
