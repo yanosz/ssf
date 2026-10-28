@@ -30,7 +30,13 @@ Keep that file the single source of truth: when a decision is made in conversati
   background, wait for the window with `xdotool search --name '^SSF'`, capture it with
   `import -window <id> shot.png` and look at the image. Stop with `pkill -f "electron-vit[e] dev"; pkill -f "pnpm/electro[n]@"` (the brackets keep pkill
   from matching its own shell; the second pattern is needed because killing the dev wrapper leaves
-  the Electron process and its window alive).
+  the Electron process and its window alive). Never put the start command and the pkill in the
+  same shell command, pkill then matches that shell.
+- If HTTPS loads inside Electron hang (research window blank, `net.fetch` timeouts) while curl
+  works, the OpenSC smartcard module registered in `~/.pki/nssdb/pkcs11.txt` is blocking
+  Chromium's certificate verifier. Workaround for development:
+  `HOME=<empty dir> XDG_CONFIG_HOME=$HOME/.config pnpm exec electron-vite dev --watch`
+  (fake HOME skips the NSS database, real XDG_CONFIG_HOME keeps the app's data).
 - Secrets (Anthropic API key, eBay OAuth credentials) never go into the repo. Use `.env` (ignored,
   variables documented in `.env.example`) or the OS keychain. Never log them. When adding a
   variable, add it to `.env.example` too.
