@@ -147,7 +147,9 @@ Implementation: scheduled listing as the draft equivalent.
   [decided 2026-10-28, KISS].
 - Offer status in the app: draft -> scheduled -> (later) live / sold / ended.
 - Sandbox spike 2026-10-28 (docs/spikes/ebay-api.md): a scheduled auction (start +24 h) was
-  created and published; it is not visible to buyers before the start. Still to confirm by Jan:
+  created and published; it is not visible to buyers before the start. A start date in the past
+  is rejected, the maximum lead time is 21 days; a listing that never starts by itself does not
+  exist. Still to confirm by Jan:
   that it appears under "Geplant" in Seller Hub and is editable there, and whether ebay.de
   charges private sellers for a scheduled start. Fallback if scheduling is unusable: browser
   automation that fills the ebay.de listing form (which autosaves a real draft), or publish from

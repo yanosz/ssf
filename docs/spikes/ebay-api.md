@@ -82,6 +82,11 @@ Findings that change the plan:
 - **Required aspects**: publish fails with "Das Artikelmerkmal Batterie inklusive fehlt".
   `get_item_aspects_for_category` lists required ones (here: Marke, Batterie inklusive, Spannung)
   with allowed values. The AI must fill required aspects; the app validates before publishing.
+- **listingStartDate limits** (tested 2026-10-28): a date in the past is rejected when creating
+  the offer (error 25752 "listingStartDate provided is invalid"); publish with a start more than
+  21 days ahead fails (error 25016 "zu weit in der Zukunft"); 21 days works (listing
+  110591468100). So a listing that "never goes online" is impossible; the longest parking time
+  is three weeks.
 - **publish needs a body**: `POST .../publish` without `-d ''` gets HTTP 411 from the edge.
 - **Category suggestions**: `get_category_suggestions?q=Akkuschrauber` (tree 77 = ebay.de)
   returns good leaf categories; usable to map the AI's category proposal to an id.
