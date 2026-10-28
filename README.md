@@ -22,4 +22,5 @@ identifies the item and drafts title, bullet points, description, category and i
 correct it with free-text feedback) -> Zustand -> Preis & Versand -> Zusammenfassung.
 
 `test-pictures/` holds real photos of a tricky item for trying the identification step: point
-the picture folder at it in Einstellungen.
+the picture folder at it in Einstellungen. It is a Skylar speed skating suit (Eisschnelllauf),
+which the AI does not recognise from the pictures alone.
