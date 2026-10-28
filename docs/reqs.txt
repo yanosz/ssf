@@ -193,8 +193,13 @@ Implementation:
   equivalent action in Seller Hub if ebay.de offers one. "Verwerfen" in the app ends it.
 - The app's offer list shows every scheduled listing with its start date, so nothing goes live
   unnoticed. If I do nothing for 21 days, eBay starts the auction.
-- The app's Summary step still shows everything before creation. No fee preview: eBay's
-  get_listing_fees does not support auctions, and Jan sees the fees on ebay.de anyway [KISS].
+- The Zusammenfassung page [built 2026-10-28] shows on one screen: title, eBay category,
+  condition, auction (start, Sofort-Kaufen, duration), shipping options with the ship-by date
+  and handling time, the scheduled date, AI cost, the pictures (hero large, variants where
+  chosen) and the exact description eBay gets (src/shared/listingText.ts). A completeness
+  check lists what is missing in plain German (src/shared/listingChecks.ts, tested); when
+  nothing is missing, "Bei eBay anlegen" creates the scheduled listing. No fee preview: eBay's
+  fee call does not support auctions, and Jan sees the fees on ebay.de anyway [KISS].
 - Offer status in the app: draft -> scheduled -> live / sold / ended / discarded.
 - Still to confirm by Jan on www.sandbox.ebay.de: the listing appears under "Geplant" and is
   editable there; whether ebay.de charges private sellers for a scheduled start.

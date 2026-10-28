@@ -5,6 +5,7 @@ import { ItemStep } from './ItemStep'
 import { PicturesStep } from './PicturesStep'
 import { PriceStep } from './PriceStep'
 import { ShippingStep } from './ShippingStep'
+import { SummaryStep } from './SummaryStep'
 import { STEPS } from './steps'
 
 interface Props {
@@ -56,10 +57,7 @@ export function Wizard({
         ) : step.key === 'shipping' ? (
           <ShippingStep offer={offer} onChange={onChange} />
         ) : (
-          <section>
-            <h2>{step.label}</h2>
-            <p className="muted">Noch nicht umgesetzt.</p>
-          </section>
+          <SummaryStep offer={offer} />
         )}
       </div>
       <footer className="wizard-footer">
