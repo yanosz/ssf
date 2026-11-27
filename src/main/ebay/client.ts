@@ -3,6 +3,8 @@
  * credentials) only; user-token calls come with the listing module. Sandbox or production
  * per EBAY_ENV; credentials from the environment (.env in development).
  */
+import { missingEbayKeysText } from '@shared/secrets'
+
 const HOSTS = { sandbox: 'https://api.sandbox.ebay.com', production: 'https://api.ebay.com' }
 const APP_SCOPE = 'https://api.ebay.com/oauth/api_scope'
 
@@ -16,7 +18,9 @@ function credentials(): { id: string; secret: string } {
   const prefix = env() === 'production' ? 'EBAY_PROD' : 'EBAY_SANDBOX'
   const id = process.env[`${prefix}_CLIENT_ID`]
   const secret = process.env[`${prefix}_CLIENT_SECRET`]
-  if (!id || !secret) throw new Error(`${prefix}_CLIENT_ID / _CLIENT_SECRET fehlen (.env)`)
+  if (!id || !secret) {
+    throw new Error(missingEbayKeysText(prefix))
+  }
   return { id, secret }
 }
 

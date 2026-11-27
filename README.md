@@ -5,7 +5,8 @@ Requirements and decisions: `docs/reqs.txt`. Working conventions: `CLAUDE.md`.
 
 Setup: copy `.env.example` to `.env` and fill in the Anthropic and eBay keys (the app reads
 `.env` from the project folder in development; the packaged app takes the same keys under
-Einstellungen > Schlüssel and keeps them in the keychain). Then in Einstellungen: pick the picture folder,
+Einstellungen > Schlüssel and keeps them in the keychain; if a key is missing the app asks for it
+there on start and says where to find it). Then in Einstellungen: pick the picture folder,
 "Bei eBay anmelden…" (eBay's login in a window, once), enter PLZ and Ort, "eBay einrichten"
 (creates the payment and no-returns policies once), and optionally the URL of a LanguageTool
 server for spellchecking (click a wavy-underlined word for suggestions). For the picture

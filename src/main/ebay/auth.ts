@@ -1,6 +1,7 @@
 import { BrowserWindow, app, safeStorage } from 'electron'
 import { promises as fs } from 'fs'
 import { join } from 'path'
+import { missingEbayKeysText } from '@shared/secrets'
 import type { EbayAuthStatus } from '@shared/types'
 import { tradingEnv } from './trading'
 
@@ -33,8 +34,7 @@ function credentials(): { id: string; secret: string; ruName: string } {
   const id = process.env[`${prefix}_CLIENT_ID`]
   const secret = process.env[`${prefix}_CLIENT_SECRET`]
   const ruName = process.env[`${prefix}_RUNAME`]
-  if (!id || !secret || !ruName)
-    throw new Error(`${prefix}_CLIENT_ID, _CLIENT_SECRET, _RUNAME fehlen (.env)`)
+  if (!id || !secret || !ruName) throw new Error(missingEbayKeysText(prefix))
   return { id, secret, ruName }
 }
 

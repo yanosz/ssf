@@ -697,3 +697,21 @@ button.danger {
   display: inline;
   margin: 0;
 }
+
+.key-help {
+  display: block;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.key-help button.link {
+  padding: 0;
+  font-size: 12px;
+}
+
+/* the request for missing keys: part of the page, not a floating result notice */
+.notice.ask {
+  position: static;
+  margin: 8px 0 12px;
+  box-shadow: none;
+}

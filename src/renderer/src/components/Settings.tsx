@@ -1,11 +1,43 @@
 import { useEffect, useState } from 'react'
 import type { AppConfig, EbayAuthStatus, PictureFolderStatus, SecretsStatus } from '@shared/types'
+import { missingKeys } from '@shared/secrets'
 import { api } from '../api'
 
 interface Props {
   config: AppConfig
   onChange: (config: AppConfig) => void
 }
+
+const EBAY_KEYS_URL = 'https://developer.ebay.com/my/keys'
+
+/** Keys entered in the app (Id 15) and where to find each one. */
+const KEY_FIELDS = [
+  {
+    key: 'ANTHROPIC_API_KEY',
+    label: 'Anthropic API-Schlüssel',
+    where: 'console.anthropic.com > Settings > API Keys > „Create Key“. Beginnt mit „sk-ant-“.',
+    url: 'https://console.anthropic.com/settings/keys'
+  },
+  {
+    key: 'EBAY_PROD_CLIENT_ID',
+    label: 'eBay Client ID',
+    where: 'developer.ebay.com > Application Keys, Keyset „Production“: „App ID (Client ID)“.',
+    url: EBAY_KEYS_URL
+  },
+  {
+    key: 'EBAY_PROD_CLIENT_SECRET',
+    label: 'eBay Client Secret',
+    where: 'Gleiche Seite, Keyset „Production“: „Cert ID (Client Secret)“.',
+    url: EBAY_KEYS_URL
+  },
+  {
+    key: 'EBAY_PROD_RUNAME',
+    label: 'eBay RuName',
+    where:
+      'Gleiche Seite: „User Tokens“ neben dem Production-Keyset > „Get a Token from eBay via Your Application“. Der RuName steht bei der Redirect-URL.',
+    url: EBAY_KEYS_URL
+  }
+] as const
 
 export function Settings({ config, onChange }: Props): React.JSX.Element {
   const [status, setStatus] = useState<EbayAuthStatus | null>(null)
@@ -48,12 +80,107 @@ export function Settings({ config, onChange }: Props): React.JSX.Element {
     }
   }
 
+  // Asked for at the top while something required is missing, tucked away at the bottom after.
+  const missing = secrets && status ? missingKeys(secrets, status.env) : []
+  const sandboxMissing = missing.filter((key) => key.startsWith('EBAY_SANDBOX'))
+  const askable = missing.filter((key) => !key.startsWith('EBAY_SANDBOX'))
+  const keysSection = (
+    <details className="keys-details" open={missing.length > 0 || undefined}>
+      <summary>
+        <h3>Schlüssel</h3>
+        <span className="muted">
+          {secrets
+            ? ` (${KEY_FIELDS.filter((field) => secrets[field.key] !== 'missing').length} von ${KEY_FIELDS.length} gesetzt)`
+            : ''}
+        </span>
+      </summary>
+      {askable.length > 0 && (
+        <p className="notice busy ask">
+          Fast geschafft: Bitte trag noch {askable.length === 1 ? 'den Schlüssel' : 'die Schlüssel'}{' '}
+          ein, {askable.length === 1 ? 'der' : 'die'} unten rot als „fehlt“ markiert{' '}
+          {askable.length === 1 ? 'ist' : 'sind'}. Mit dem Anthropic-Schlüssel erkennt SSF deine
+          Artikel, mit den eBay-Schlüsseln legt es die Angebote an. Bei jedem Feld steht, wo du den
+          Schlüssel findest.
+        </p>
+      )}
+      {sandboxMissing.length > 0 && (
+        <p className="notice busy ask">
+          eBay läuft im Testmodus (Sandbox). Bitte trag die Sandbox-Schlüssel (
+          {sandboxMissing.join(', ')}) in die Datei <code>.env</code> im Projektordner ein und
+          starte SSF neu. Die Vorlage <code>.env.example</code> erklärt, wo du sie findest.
+        </p>
+      )}
+      {missing.length === 0 && (
+        <p className="muted">
+          Verschlüsselt im Schlüsselbund gespeichert. Werte aus .env (Entwicklung) haben Vorrang und
+          sind hier nur angezeigt.
+        </p>
+      )}
+      {secrets && (
+        <div className="keys">
+          {KEY_FIELDS.map(({ key, label, where, url }) => (
+            <label key={key}>
+              {label}{' '}
+              <span className={missing.includes(key) ? 'error' : 'muted'}>
+                (
+                {secrets[key] === 'env'
+                  ? 'aus .env'
+                  : secrets[key] === 'stored'
+                    ? 'gespeichert'
+                    : 'fehlt'}
+                )
+              </span>
+              <input
+                type={key.endsWith('SECRET') || key === 'ANTHROPIC_API_KEY' ? 'password' : 'text'}
+                disabled={secrets[key] === 'env'}
+                placeholder={secrets[key] === 'stored' ? '•••••• (leer lassen = behalten)' : ''}
+                value={keyInput[key] ?? ''}
+                onChange={(e) => setKeyInput({ ...keyInput, [key]: e.target.value })}
+              />
+              <span className="muted key-help">
+                {where}{' '}
+                <button
+                  className="link"
+                  onClick={(e) => {
+                    e.preventDefault()
+                    api.openExternal(url)
+                  }}
+                >
+                  Seite öffnen
+                </button>
+              </span>
+            </label>
+          ))}
+          <div className="row">
+            <button
+              className="primary"
+              disabled={busy || Object.keys(keyInput).length === 0}
+              onClick={() =>
+                run('Schlüssel speichern', async () => {
+                  setSecrets(await api.saveSecrets(keyInput))
+                  setKeyInput({})
+                  setStatus(await api.ebayStatus())
+                })
+              }
+            >
+              Schlüssel speichern
+            </button>
+          </div>
+        </div>
+      )}
+    </details>
+  )
+
   const envLabel = status?.env === 'production' ? 'ebay.de (echt)' : 'eBay Sandbox (Test)'
   const setupDone = config.ebaySetup && config.ebaySetup.env === status?.env
 
   return (
     <section className="item-step">
       <h2>Einstellungen</h2>
+      {/* results first: the notice sticks to the top, visible wherever the page is scrolled */}
+      {busy && <p className="notice busy">Bitte warten …</p>}
+      {message && <p className={`notice ${message.ok ? 'ok' : 'error'}`}>{message.text}</p>}
+      {missing.length > 0 && keysSection}
       <h3>Bilder</h3>
       <p className="muted">
         Der Ordner auf diesem Mac, in dem deine iPhone-Fotos ankommen. SSF zeigt die Bilder daraus
@@ -181,69 +308,7 @@ export function Settings({ config, onChange }: Props): React.JSX.Element {
           Testen
         </button>
       </div>
-      <details className="keys-details">
-        <summary>
-          <h3>Schlüssel</h3>
-          <span className="muted">
-            {secrets
-              ? ` (${(['ANTHROPIC_API_KEY', 'EBAY_PROD_CLIENT_ID', 'EBAY_PROD_CLIENT_SECRET', 'EBAY_PROD_RUNAME'] as const).filter((k) => secrets[k] !== 'missing').length} von 4 gesetzt)`
-              : ''}
-          </span>
-        </summary>
-        <p className="muted">
-          Für die fertige App: hier eintragen, verschlüsselt im Schlüsselbund gespeichert. Werte aus
-          .env (Entwicklung) haben Vorrang und sind hier nur angezeigt.
-        </p>
-        {secrets && (
-          <div className="keys">
-            {(
-              [
-                ['ANTHROPIC_API_KEY', 'Anthropic API-Schlüssel'],
-                ['EBAY_PROD_CLIENT_ID', 'eBay Client ID'],
-                ['EBAY_PROD_CLIENT_SECRET', 'eBay Client Secret'],
-                ['EBAY_PROD_RUNAME', 'eBay RuName']
-              ] as const
-            ).map(([key, label]) => (
-              <label key={key}>
-                {label}{' '}
-                <span className="muted">
-                  (
-                  {secrets[key] === 'env'
-                    ? 'aus .env'
-                    : secrets[key] === 'stored'
-                      ? 'gespeichert'
-                      : 'fehlt'}
-                  )
-                </span>
-                <input
-                  type={key.endsWith('SECRET') || key === 'ANTHROPIC_API_KEY' ? 'password' : 'text'}
-                  disabled={secrets[key] === 'env'}
-                  placeholder={secrets[key] === 'stored' ? '•••••• (leer lassen = behalten)' : ''}
-                  value={keyInput[key] ?? ''}
-                  onChange={(e) => setKeyInput({ ...keyInput, [key]: e.target.value })}
-                />
-              </label>
-            ))}
-            <div className="row">
-              <button
-                className="primary"
-                disabled={busy || Object.keys(keyInput).length === 0}
-                onClick={() =>
-                  run('Schlüssel speichern', async () => {
-                    setSecrets(await api.saveSecrets(keyInput))
-                    setKeyInput({})
-                    setStatus(await api.ebayStatus())
-                  })
-                }
-              >
-                Schlüssel speichern
-              </button>
-            </div>
-          </div>
-        )}
-      </details>
-      {busy && <p className="notice busy">Bitte warten …</p>}
-      {message && <p className={`notice ${message.ok ? 'ok' : 'error'}`}>{message.text}</p>}
+      {missing.length === 0 && keysSection}
     </section>
   )
 }

@@ -337,6 +337,12 @@ Name: Security and secrets [decided 2026-10-27]
   safeStorage; values from the environment win and are shown as "aus .env". The sandbox and
   EBAY_ENV are development-only and live in .env, never in the UI [built 2026-10-28]. No telemetry, no
   cloud besides Anthropic and eBay APIs.
+- Missing keys [decided 2026-11-27]: when a key the app needs is missing (Anthropic, plus the eBay
+  keyset of the active environment), the app starts in Einstellungen and the Schlüssel section
+  sits open at the top with a polite request. Every field says where to find its key and has a
+  "Seite öffnen" link to that page (console.anthropic.com, developer.ebay.com/my/keys). Missing
+  sandbox keys are asked for too, pointing to .env. Once nothing is missing the section moves
+  back to the bottom, collapsed. eBay calls without keys fail with the same plain German hint.
 
 Id: 16
 Type: constraint

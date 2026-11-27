@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { AppConfig, Offer } from '@shared/types'
+import { missingKeys } from '@shared/secrets'
 import { api } from './api'
 import { OfferList } from './components/OfferList'
 import { Settings } from './components/Settings'
@@ -22,6 +23,10 @@ function App(): React.JSX.Element {
       // first start: begin in Einstellungen and stay there, so the result of picking the picture
       // folder (pictures found / error) is visible
       if (!loaded.pictureFolder) setView({ kind: 'settings' })
+    })
+    // same for missing API keys: Einstellungen asks for them and says where to find them
+    Promise.all([api.secretsStatus(), api.ebayStatus()]).then(([secrets, ebay]) => {
+      if (missingKeys(secrets, ebay.env).length > 0) setView({ kind: 'settings' })
     })
     reloadOffers().then(refreshStatuses)
   }, [reloadOffers, refreshStatuses])
