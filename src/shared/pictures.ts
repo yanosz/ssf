@@ -23,6 +23,41 @@ export function shouldScanDirectory(dirName: string): boolean {
   return !['derivatives', 'thumbnails', 'thumbs', 'cache', 'caches', 'resources'].includes(lower)
 }
 
+/** How many pictures the picture pane shows before "Ältere anzeigen" (a camera roll has thousands). */
+export const PICTURE_PAGE_SIZE = 200
+
+/**
+ * The newest `limit` pictures plus every selected one, in the given (newest first) order, so a
+ * whole camera roll does not render at once but an offer's own pictures never disappear.
+ */
+export function visiblePictures<T extends Pick<Picture, 'id'>>(
+  pictures: readonly T[],
+  selected: readonly string[],
+  limit: number
+): T[] {
+  return pictures.filter((picture, index) => index < limit || selected.includes(picture.id))
+}
+
+/**
+ * The macOS Photos library among the entries of ~/Pictures, or null. Its on-disk name is
+ * localised ("Photos Library.photoslibrary", "Fotos-Mediathek.photoslibrary").
+ */
+export function findPhotosLibrary(entryNames: readonly string[]): string | null {
+  return [...entryNames].sort().find((name) => name.endsWith('.photoslibrary')) ?? null
+}
+
+/** Plain German explanation for a failed scan of the picture folder (Id 22, Id 25). */
+export function scanErrorText(code: string | undefined): string {
+  if (code === 'ENOENT') return 'Den Ordner gibt es nicht (mehr). Bitte neu wählen.'
+  if (code === 'EPERM' || code === 'EACCES') {
+    return (
+      'macOS lässt SSF den Ordner nicht lesen. In den Systemeinstellungen unter „Datenschutz & ' +
+      'Sicherheit“ > „Fotos“ (oder „Festplattenvollzugriff“) SSF erlauben, dann SSF neu starten.'
+    )
+  }
+  return `Der Ordner kann nicht gelesen werden${code ? ` (${code})` : ''}.`
+}
+
 export function isHeic(fileName: string): boolean {
   const lower = fileName.toLowerCase()
   return lower.endsWith('.heic') || lower.endsWith('.heif')

@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest'
 import {
   isHeic,
   isImageFile,
+  findPhotosLibrary,
+  scanErrorText,
   shouldScanDirectory,
   sortNewestFirst,
   toggleSelection,
-  usageByPicture
+  usageByPicture,
+  visiblePictures
 } from './pictures'
 
 describe('isImageFile', () => {
@@ -69,5 +72,35 @@ describe('toggleSelection', () => {
   it('adds at the end and removes in place', () => {
     expect(toggleSelection(['a'], 'b')).toEqual(['a', 'b'])
     expect(toggleSelection(['a', 'b', 'c'], 'b')).toEqual(['a', 'c'])
+  })
+})
+
+describe('visiblePictures', () => {
+  const pictures = ['a', 'b', 'c', 'd'].map((id) => ({ id }))
+  it('keeps the newest pictures up to the limit', () => {
+    expect(visiblePictures(pictures, [], 2).map((p) => p.id)).toEqual(['a', 'b'])
+  })
+  it('keeps selected pictures beyond the limit, in order', () => {
+    expect(visiblePictures(pictures, ['d'], 2).map((p) => p.id)).toEqual(['a', 'b', 'd'])
+  })
+})
+
+describe('findPhotosLibrary', () => {
+  it('finds the library under its localised name', () => {
+    expect(findPhotosLibrary(['Screenshots', 'Fotos-Mediathek.photoslibrary'])).toBe(
+      'Fotos-Mediathek.photoslibrary'
+    )
+    expect(findPhotosLibrary(['Photos Library.photoslibrary'])).toBe('Photos Library.photoslibrary')
+  })
+  it('returns null without a library', () => {
+    expect(findPhotosLibrary(['Screenshots', 'a.jpg'])).toBeNull()
+  })
+})
+
+describe('scanErrorText', () => {
+  it('explains missing folders and missing permission', () => {
+    expect(scanErrorText('ENOENT')).toContain('gibt es nicht')
+    expect(scanErrorText('EPERM')).toContain('Datenschutz')
+    expect(scanErrorText('EIO')).toContain('EIO')
   })
 })

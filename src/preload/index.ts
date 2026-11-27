@@ -7,6 +7,8 @@ import type { Offer, Picture } from '@shared/types'
 const api: Api = {
   getConfig: () => ipcRenderer.invoke(IPC.getConfig),
   choosePictureFolder: () => ipcRenderer.invoke(IPC.choosePictureFolder),
+  usePhotosLibrary: () => ipcRenderer.invoke(IPC.usePhotosLibrary),
+  pictureFolderStatus: () => ipcRenderer.invoke(IPC.pictureFolderStatus),
   listPictures: () => ipcRenderer.invoke(IPC.listPictures),
   getThumbnail: (pictureId) => ipcRenderer.invoke(IPC.getThumbnail, pictureId),
   getVariantThumbnail: (offerId, pictureId) =>

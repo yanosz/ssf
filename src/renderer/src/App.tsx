@@ -17,7 +17,12 @@ function App(): React.JSX.Element {
   const refreshStatuses = useCallback(() => api.refreshListingStatuses().then(setOffers), [])
 
   useEffect(() => {
-    api.getConfig().then(setConfig)
+    api.getConfig().then((loaded) => {
+      setConfig(loaded)
+      // first start: begin in Einstellungen and stay there, so the result of picking the picture
+      // folder (pictures found / error) is visible
+      if (!loaded.pictureFolder) setView({ kind: 'settings' })
+    })
     reloadOffers().then(refreshStatuses)
   }, [reloadOffers, refreshStatuses])
 
@@ -30,7 +35,6 @@ function App(): React.JSX.Element {
 
   if (!config) return <main />
 
-  const needsFolder = !config.pictureFolder
   const current = view.kind === 'wizard' ? offers.find((o) => o.id === view.offerId) : undefined
 
   return (
@@ -48,7 +52,7 @@ function App(): React.JSX.Element {
         </button>
       </header>
 
-      {view.kind === 'settings' || needsFolder ? (
+      {view.kind === 'settings' ? (
         <Settings config={config} onChange={setConfig} />
       ) : current ? (
         <Wizard

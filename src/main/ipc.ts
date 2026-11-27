@@ -1,6 +1,13 @@
-import { BrowserWindow, dialog, ipcMain, shell } from 'electron'
+import { BrowserWindow, app, dialog, ipcMain, shell } from 'electron'
 import { IPC } from '@shared/api'
-import type { AppConfig, DurationDays, EbayCategory, Offer, Picture } from '@shared/types'
+import type {
+  AppConfig,
+  DurationDays,
+  EbayCategory,
+  Offer,
+  Picture,
+  PictureFolderStatus
+} from '@shared/types'
 import { loadConfig, saveConfig } from './config'
 import { chooseCategory } from './ai/category'
 import { requestDraft } from './ai/draft'
@@ -26,6 +33,8 @@ import {
   setResearchBusy
 } from './research'
 import { scanFolder, watchFolder } from './pictures/scanner'
+import { photosLibraryOriginals } from './platform/photosLibrary'
+import { scanErrorText } from '@shared/pictures'
 import { conditionsForCategory, suggestCategories } from './ebay/taxonomy'
 import { getThumbnailDataUrl } from './pictures/thumbnails'
 import { saveSecrets, secretsStatus } from './secrets'
@@ -35,8 +44,11 @@ import * as store from './store'
 
 let pictures = new Map<string, Picture>()
 let stopWatching: (() => void) | undefined
+/** Why the last scan failed (plain German), shown in Einstellungen. */
+let scanError: string | null = null
 
 async function rescan(folder: string | null): Promise<Picture[]> {
+  scanError = null
   if (!folder) {
     pictures = new Map()
     return []
@@ -46,6 +58,7 @@ async function rescan(folder: string | null): Promise<Picture[]> {
     list = await scanFolder(folder)
   } catch (error) {
     console.error('scan failed', folder, error)
+    scanError = scanErrorText((error as NodeJS.ErrnoException).code)
   }
   pictures = new Map(list.map((p) => [p.id, p]))
   return list
@@ -61,9 +74,17 @@ async function applyPictureFolder(folder: string | null): Promise<void> {
   stopWatching?.()
   stopWatching = undefined
   broadcast(await rescan(folder))
-  if (folder) {
+  // an unreadable folder cannot be watched either (fs.watch throws); the error is in scanError
+  if (folder && !scanError) {
     stopWatching = watchFolder(folder, async () => broadcast(await rescan(folder)))
   }
+}
+
+async function setPictureFolder(current: AppConfig, folder: string): Promise<AppConfig> {
+  const next: AppConfig = { ...current, pictureFolder: folder }
+  await saveConfig(next)
+  await applyPictureFolder(folder)
+  return next
 }
 
 export async function registerIpc(): Promise<void> {
@@ -76,15 +97,25 @@ export async function registerIpc(): Promise<void> {
     const current = await loadConfig()
     const result = await dialog.showOpenDialog({
       title: 'Bilderordner wählen',
-      defaultPath: current.pictureFolder ?? undefined,
-      properties: ['openDirectory', 'createDirectory']
+      defaultPath: current.pictureFolder ?? app.getPath('pictures'),
+      // treatPackageAsDirectory: the Photos library is a package Finder does not open otherwise
+      properties: ['openDirectory', 'createDirectory', 'treatPackageAsDirectory']
     })
     if (result.canceled || result.filePaths.length === 0) return current
-    const next: AppConfig = { ...current, pictureFolder: result.filePaths[0] }
-    await saveConfig(next)
-    await applyPictureFolder(next.pictureFolder)
-    return next
+    return setPictureFolder(current, result.filePaths[0])
   })
+
+  ipcMain.handle(IPC.usePhotosLibrary, async (): Promise<AppConfig> => {
+    const current = await loadConfig()
+    const folder = await photosLibraryOriginals()
+    return folder ? setPictureFolder(current, folder) : current
+  })
+
+  ipcMain.handle(IPC.pictureFolderStatus, async (): Promise<PictureFolderStatus> => ({
+    photosLibrary: await photosLibraryOriginals(),
+    pictureCount: pictures.size,
+    error: scanError
+  }))
 
   ipcMain.handle(IPC.listPictures, (): Picture[] => [...pictures.values()])
 

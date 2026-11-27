@@ -62,6 +62,17 @@ Name: Picture intake [decided]
   stock Camera app; the app watches the whole camera upload folder. The folder is scanned
   recursively (subfolders up to 4 levels, hidden and derivative folders skipped) and watched
   recursively while the app runs, so new uploads appear without restart.
+- Choosing the folder [decided 2026-11-27, after the first end-user test on the Mac: "what to
+  put?"]: Einstellungen explains what the folder is and offers "iCloud-Fotos verwenden", which
+  sets the `originals` folder of the Photos library in ~/Pictures (found under its localised
+  name, e.g. Fotos-Mediathek.photoslibrary). The library is a package, so it cannot be picked by
+  hand in Finder's dialog; "Anderen Ordner wählen…" stays for everything else and opens packages
+  too. After picking, Einstellungen says how many pictures were found or, in plain German, why
+  the folder cannot be read (missing, no macOS permission, no originals downloaded). On first
+  start the app opens Einstellungen and stays there until I leave.
+- The picture pane shows the newest 200 pictures plus the offer's selected ones; "Ältere Bilder
+  anzeigen" adds 200 more. A whole camera roll would otherwise render (and convert) thousands of
+  thumbnails at once.
 
 Id: 5
 Type: use-case

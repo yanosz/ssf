@@ -145,6 +145,15 @@ export interface Offer {
   conditionText: string
 }
 
+/** What Einstellungen shows about the picture folder: suggestion, result of the last scan. */
+export interface PictureFolderStatus {
+  /** `originals` folder of the macOS Photos library (iCloud Photos), null if there is none. */
+  photosLibrary: string | null
+  pictureCount: number
+  /** Why the last scan failed, in plain German; null if it worked. */
+  error: string | null
+}
+
 export interface AppConfig {
   /** Folder the app watches for new pictures. null until configured. */
   pictureFolder: string | null

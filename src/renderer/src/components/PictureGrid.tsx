@@ -26,7 +26,12 @@ export function PictureGrid({
   onToggleOptimize
 }: Props): React.JSX.Element {
   if (pictures.length === 0) {
-    return <p className="muted">Keine Bilder im Ordner. Neue Bilder erscheinen hier automatisch.</p>
+    return (
+      <p className="muted">
+        Keine Bilder gefunden. Den Bilderordner legst du oben rechts unter „Einstellungen“ fest;
+        neue Bilder erscheinen hier automatisch.
+      </p>
+    )
   }
   return (
     <ul className="picture-grid">

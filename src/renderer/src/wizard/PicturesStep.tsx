@@ -1,6 +1,11 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { toggleOptimize } from '@shared/ai/draft'
-import { toggleSelection, usageByPicture } from '@shared/pictures'
+import {
+  PICTURE_PAGE_SIZE,
+  toggleSelection,
+  usageByPicture,
+  visiblePictures
+} from '@shared/pictures'
 import type { Offer } from '@shared/types'
 import { PictureGrid } from '../components/PictureGrid'
 import { VariantThumbnail } from '../components/VariantThumbnail'
@@ -14,6 +19,8 @@ interface Props {
 
 export function PicturesStep({ offer, otherOffers, onChange }: Props): React.JSX.Element {
   const pictures = usePictures()
+  const [limit, setLimit] = useState(PICTURE_PAGE_SIZE)
+  const shown = visiblePictures(pictures, offer.pictureIds, limit)
   const usedElsewhere = useMemo(() => {
     const counts = new Map<string, number>()
     for (const [id, offers] of usageByPicture(otherOffers)) counts.set(id, offers.length)
@@ -34,13 +41,23 @@ export function PicturesStep({ offer, otherOffers, onChange }: Props): React.JSX
         ).
       </p>
       <PictureGrid
-        pictures={pictures}
+        pictures={shown}
         selected={offer.pictureIds}
         usedElsewhere={usedElsewhere}
         variants={offer.pictureVariants}
         onToggle={(id) => onChange({ ...offer, pictureIds: toggleSelection(offer.pictureIds, id) })}
         onToggleOptimize={(id) => onChange(toggleOptimize(offer, id))}
       />
+      {shown.length < pictures.length && (
+        <p>
+          <button onClick={() => setLimit(limit + PICTURE_PAGE_SIZE)}>
+            Ältere Bilder anzeigen
+          </button>{' '}
+          <span className="muted">
+            {shown.length} von {pictures.length} Bildern
+          </span>
+        </p>
+      )}
       {optimized.length > 0 && (
         <>
           <h2>Für eBay optimiert</h2>

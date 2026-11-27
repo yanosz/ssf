@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { AppConfig, EbayAuthStatus, SecretsStatus } from '@shared/types'
+import type { AppConfig, EbayAuthStatus, PictureFolderStatus, SecretsStatus } from '@shared/types'
 import { api } from '../api'
 
 interface Props {
@@ -14,12 +14,26 @@ export function Settings({ config, onChange }: Props): React.JSX.Element {
   const [seller, setSeller] = useState(config.seller)
   const [ltUrl, setLtUrl] = useState(config.languageToolUrl ?? '')
   const [secrets, setSecrets] = useState<SecretsStatus | null>(null)
+  const [folder, setFolder] = useState<PictureFolderStatus | null>(null)
   const [keyInput, setKeyInput] = useState<Partial<Record<keyof SecretsStatus, string>>>({})
 
   useEffect(() => {
     api.ebayStatus().then(setStatus)
     api.secretsStatus().then(setSecrets)
+    api.pictureFolderStatus().then(setFolder)
   }, [])
+
+  /** Sets the folder (scanning a whole camera roll takes a moment) and reports what was found. */
+  const pickFolder = async (pick: () => Promise<AppConfig>): Promise<void> => {
+    setBusy(true)
+    setMessage(null)
+    try {
+      onChange(await pick())
+      setFolder(await api.pictureFolderStatus())
+    } finally {
+      setBusy(false)
+    }
+  }
 
   const run = async (label: string, call: () => Promise<void | string>): Promise<void> => {
     setBusy(true)
@@ -41,10 +55,46 @@ export function Settings({ config, onChange }: Props): React.JSX.Element {
     <section className="item-step">
       <h2>Einstellungen</h2>
       <h3>Bilder</h3>
-      <p>
-        Bilderordner: <code>{config.pictureFolder ?? 'nicht gesetzt'}</code>{' '}
-        <button onClick={() => api.choosePictureFolder().then(onChange)}>Ordner wählen…</button>
+      <p className="muted">
+        Der Ordner auf diesem Mac, in dem deine iPhone-Fotos ankommen. SSF zeigt die Bilder daraus
+        (Unterordner eingeschlossen, neueste zuerst) und verändert oder löscht dort nichts.
       </p>
+      <p>
+        Bilderordner: <code>{config.pictureFolder ?? 'noch nicht gewählt'}</code>
+      </p>
+      {config.pictureFolder &&
+        folder &&
+        (folder.error ? (
+          <p className="error">{folder.error}</p>
+        ) : folder.pictureCount > 0 ? (
+          <p className="muted">
+            {folder.pictureCount} Bilder gefunden. Weiter geht es oben rechts unter „Angebote“.
+          </p>
+        ) : (
+          <p className="error">
+            In diesem Ordner liegen keine Bilder (JPEG, HEIC, PNG).
+            {config.pictureFolder === folder.photosLibrary &&
+              ' In der App „Fotos“ unter Einstellungen > iCloud „Originale auf diesen Mac laden“ wählen und warten, bis die Fotos geladen sind.'}
+          </p>
+        ))}
+      <div className="row">
+        {folder?.photosLibrary && folder.photosLibrary !== config.pictureFolder && (
+          <button disabled={busy} onClick={() => pickFolder(api.usePhotosLibrary)}>
+            iCloud-Fotos verwenden
+          </button>
+        )}
+        <button disabled={busy} onClick={() => pickFolder(api.choosePictureFolder)}>
+          Anderen Ordner wählen…
+        </button>
+      </div>
+      {folder?.photosLibrary && folder.photosLibrary !== config.pictureFolder && (
+        <p className="muted">
+          „iCloud-Fotos verwenden“ nimmt die Fotos-Mediathek dieses Macs, also alles, was du mit der
+          iPhone-Kamera aufnimmst. Voraussetzung: iCloud-Fotos ist auf iPhone und Mac eingeschaltet
+          und in der App „Fotos“ unter Einstellungen &gt; iCloud ist „Originale auf diesen Mac
+          laden“ gewählt.
+        </p>
+      )}
 
       <h3>eBay</h3>
       <p>
