@@ -6,6 +6,8 @@ Product name is SSF (docs/reqs.txt Id 20); repo, package and app id keep the tec
 `ebay-sell`.
 
 Requirements, architecture and tech decisions live in `docs/reqs.txt`. Read it before any work.
+If `docs/handover-macos.md` exists and this session runs on the Mac, read it next: it lists what
+was built on Linux and still has to be verified on macOS.
 Keep that file the single source of truth: when a decision is made in conversation, record it there
 (use the existing `Id / Type / Name` format, append new Ids, never renumber).
 
