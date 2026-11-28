@@ -11,13 +11,13 @@ that adds this file, on both remotes (`ovh`, the upstream, and `origin` on GitHu
 
 Built on Linux on 2026-11-27/28 from Jan's first findings on the Mac:
 
-| Commit | What |
-| --- | --- |
+| Commit    | What                                                                                                                                                                              |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `71cb988` | Einstellungen explains the picture folder, "iCloud-Fotos verwenden" picks the Photos library `originals` folder, scan result or error is shown, picture pane shows the newest 200 |
-| `18b2f09` | Missing API keys are asked for at the top of Einstellungen, with a hint and link per key |
-| `3013311` | Packaged app defaults to eBay production, `pnpm dev` to the sandbox (reqs Id 15) |
-| `b5469c1` | Light theme, one palette in `src/renderer/src/assets/base.css` |
-| `6ea3d33` | `./run` starts from source against production, `./run sandbox` against the sandbox |
+| `18b2f09` | Missing API keys are asked for at the top of Einstellungen, with a hint and link per key                                                                                          |
+| `3013311` | Packaged app defaults to eBay production, `pnpm dev` to the sandbox (reqs Id 15)                                                                                                  |
+| `b5469c1` | Light theme, one palette in `src/renderer/src/assets/base.css`                                                                                                                    |
+| `6ea3d33` | `./run` starts from source against production, `./run sandbox` against the sandbox                                                                                                |
 
 ## What Jan is doing right now
 
