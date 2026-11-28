@@ -729,3 +729,37 @@ button.danger {
 .mini-calendar .day.selected:hover:not(:disabled) {
   background: var(--color-accent-hover);
 }
+
+/* "Handy verbinden" (Id 29): floats over the picture grid instead of pushing it down (Id 28) */
+.phone-anchor {
+  position: relative;
+}
+
+.phone-panel {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 2;
+  width: 320px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  font-size: 13px;
+  background: var(--color-background);
+  border: 1px solid var(--ev-c-gray-2);
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+}
+
+.phone-qr {
+  width: 200px;
+  height: 200px;
+  align-self: center;
+  image-rendering: pixelated;
+}
+
+.phone-url {
+  word-break: break-all;
+  user-select: text;
+}
