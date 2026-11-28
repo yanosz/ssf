@@ -63,7 +63,15 @@ const api: Api = {
   testLanguageTool: (url) => ipcRenderer.invoke(IPC.testLanguageTool, url),
   secretsStatus: () => ipcRenderer.invoke(IPC.secretsStatus),
   saveSecrets: (values) => ipcRenderer.invoke(IPC.saveSecrets, values),
-  refreshListingStatuses: () => ipcRenderer.invoke(IPC.refreshListingStatuses)
+  refreshListingStatuses: () => ipcRenderer.invoke(IPC.refreshListingStatuses),
+  phoneUploadInfo: () => ipcRenderer.invoke(IPC.phoneUploadInfo),
+  onPhonePictures: (listener) => {
+    const handler = (_event: IpcRendererEvent, ids: string[]): void => listener(ids)
+    ipcRenderer.on(IPC.phonePictures, handler)
+    return () => {
+      ipcRenderer.removeListener(IPC.phonePictures, handler)
+    }
+  }
 }
 
 if (process.contextIsolated) {

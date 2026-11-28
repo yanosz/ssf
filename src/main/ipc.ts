@@ -32,9 +32,10 @@ import {
   researchOfferId,
   setResearchBusy
 } from './research'
-import { scanFolder, watchFolder } from './pictures/scanner'
+import { pictureId, scanFolder, watchFolder } from './pictures/scanner'
+import { phoneUploadFolder, phoneUploadInfo, startPhoneUpload, stopPhoneUpload } from './phone'
 import { photosLibraryOriginals } from './platform/photosLibrary'
-import { scanErrorText } from '@shared/pictures'
+import { scanErrorText, sortNewestFirst } from '@shared/pictures'
 import { conditionsForCategory, suggestCategories } from './ebay/taxonomy'
 import { getThumbnailDataUrl } from './pictures/thumbnails'
 import { saveSecrets, secretsStatus } from './secrets'
@@ -46,38 +47,63 @@ let pictures = new Map<string, Picture>()
 let stopWatching: (() => void) | undefined
 /** Why the last scan failed (plain German), shown in Einstellungen. */
 let scanError: string | null = null
+/** Pictures in the configured folder alone, for Einstellungen. */
+let folderPictureCount = 0
 
-async function rescan(folder: string | null): Promise<Picture[]> {
-  scanError = null
-  if (!folder) {
-    pictures = new Map()
-    return []
-  }
-  let list: Picture[] = []
-  try {
-    list = await scanFolder(folder)
-  } catch (error) {
-    console.error('scan failed', folder, error)
-    scanError = scanErrorText((error as NodeJS.ErrnoException).code)
-  }
-  pictures = new Map(list.map((p) => [p.id, p]))
-  return list
+/** The configured picture folder (optional, e.g. iCloud Photos); phone uploads come on top. */
+let pictureFolder: string | null = null
+/** Rescans run one after the other, so a slow older one never overwrites a newer result. */
+let scanning: Promise<Picture[]> = Promise.resolve([])
+
+/** Scans the picture folder and the phone upload folder (Id 29) and tells all windows. */
+function rescan(): Promise<Picture[]> {
+  scanning = scanning
+    .catch(() => [])
+    .then(async () => {
+      const folder = pictureFolder
+      scanError = null
+      let list: Picture[] = []
+      if (folder) {
+        try {
+          list = await scanFolder(folder)
+        } catch (error) {
+          console.error('scan failed', folder, error)
+          scanError = scanErrorText((error as NodeJS.ErrnoException).code)
+        }
+      }
+      const phone = await scanFolder(phoneUploadFolder(), { readCaptureDates: false }).catch(
+        () => []
+      )
+      const all = sortNewestFirst([...new Map([...list, ...phone].map((p) => [p.id, p])).values()])
+      pictures = new Map(all.map((p) => [p.id, p]))
+      folderPictureCount = list.length
+      broadcast(IPC.picturesChanged, all)
+      return all
+    })
+  return scanning
 }
 
-function broadcast(list: Picture[]): void {
+function broadcast(channel: string, payload: unknown): void {
   for (const win of BrowserWindow.getAllWindows()) {
-    win.webContents.send(IPC.picturesChanged, list)
+    win.webContents.send(channel, payload)
   }
 }
 
 async function applyPictureFolder(folder: string | null): Promise<void> {
   stopWatching?.()
   stopWatching = undefined
-  broadcast(await rescan(folder))
+  pictureFolder = folder
+  await rescan()
   // an unreadable folder cannot be watched either (fs.watch throws); the error is in scanError
   if (folder && !scanError) {
-    stopWatching = watchFolder(folder, async () => broadcast(await rescan(folder)))
+    stopWatching = watchFolder(folder, () => void rescan())
   }
+}
+
+/** A picture arrived from the phone: show it, then let an open Bilder step select it. */
+async function phonePictureArrived(path: string): Promise<void> {
+  await rescan()
+  broadcast(IPC.phonePictures, [pictureId(path)])
 }
 
 async function setPictureFolder(current: AppConfig, folder: string): Promise<AppConfig> {
@@ -88,10 +114,12 @@ async function setPictureFolder(current: AppConfig, folder: string): Promise<App
 }
 
 export async function registerIpc(): Promise<void> {
+  await startPhoneUpload((path) => void phonePictureArrived(path))
   const config = await loadConfig()
   await applyPictureFolder(config.pictureFolder)
 
   ipcMain.handle(IPC.getConfig, (): Promise<AppConfig> => loadConfig())
+  ipcMain.handle(IPC.phoneUploadInfo, () => phoneUploadInfo())
 
   ipcMain.handle(IPC.choosePictureFolder, async (): Promise<AppConfig> => {
     const current = await loadConfig()
@@ -113,7 +141,7 @@ export async function registerIpc(): Promise<void> {
 
   ipcMain.handle(IPC.pictureFolderStatus, async (): Promise<PictureFolderStatus> => ({
     photosLibrary: await photosLibraryOriginals(),
-    pictureCount: pictures.size,
+    pictureCount: folderPictureCount,
     error: scanError
   }))
 
@@ -352,5 +380,6 @@ async function proposeCategory(
 
 export function shutdownIpc(): void {
   stopWatching?.()
+  stopPhoneUpload()
   closeResearch()
 }

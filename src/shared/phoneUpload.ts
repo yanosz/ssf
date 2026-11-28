@@ -100,6 +100,17 @@ export function rejectUpload(
   return null
 }
 
+/** Plain German reason why the upload server did not start (Id 25, heuristic 9). */
+export function serverErrorText(code: string | undefined): string {
+  if (code === 'EADDRINUSE') {
+    return (
+      `Der Empfang für das Handy (Port ${PHONE_UPLOAD_PORT}) ist schon belegt, vermutlich läuft ` +
+      'SSF ein zweites Mal. Das andere SSF beenden und dieses neu starten.'
+    )
+  }
+  return `Der Empfang für das Handy ist nicht gestartet${code ? ` (${code})` : ''}. SSF neu starten.`
+}
+
 export function tooLargeMessage(): string {
   return `Zu groß (höchstens ${MAX_UPLOAD_BYTES / 1024 / 1024} MB).`
 }

@@ -174,4 +174,17 @@ export interface AppConfig {
   ebaySetup: EbaySetup | null
   /** Last window size and position, restored on start. */
   windowBounds: { x: number; y: number; width: number; height: number } | null
+  /**
+   * Secret part of the phone upload URL (Id 29), 128 bit, generated on first start and kept, so
+   * the bookmark on the phone keeps working. Never shown except inside that URL.
+   */
+  phoneUploadToken: string | null
+}
+
+/** What "Handy verbinden" shows (Id 29). */
+export interface PhoneUploadInfo {
+  /** URL the phone opens; null when the Mac has no network address at all. */
+  url: string | null
+  /** Why the phone cannot connect right now, in plain German; null if all is well. */
+  error: string | null
 }

@@ -183,11 +183,12 @@ export function Settings({ config, onChange }: Props): React.JSX.Element {
       {missing.length > 0 && keysSection}
       <h3>Bilder</h3>
       <p className="muted">
-        Der Ordner auf diesem Mac, in dem deine iPhone-Fotos ankommen. SSF zeigt die Bilder daraus
-        (Unterordner eingeschlossen, neueste zuerst) und verändert oder löscht dort nichts.
+        Am schnellsten kommen Fotos direkt vom iPhone: im Schritt Bilder auf „Handy verbinden“.
+        Zusätzlich kann SSF einen Ordner auf diesem Mac zeigen (optional, z. B. iCloud-Fotos;
+        Unterordner eingeschlossen, neueste zuerst). Dort verändert oder löscht SSF nichts.
       </p>
       <p>
-        Bilderordner: <code>{config.pictureFolder ?? 'noch nicht gewählt'}</code>
+        Bilderordner: <code>{config.pictureFolder ?? 'keiner (nur Fotos vom Handy)'}</code>
       </p>
       {config.pictureFolder &&
         folder &&

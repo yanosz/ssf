@@ -7,6 +7,7 @@ import type {
   EbayCategory,
   Offer,
   Picture,
+  PhoneUploadInfo,
   PictureFolderStatus,
   SecretsStatus
 } from './types'
@@ -73,6 +74,10 @@ export interface Api {
   saveSecrets(values: Partial<Record<keyof SecretsStatus, string>>): Promise<SecretsStatus>
   /** Asks eBay for the current state of scheduled/live offers; returns the updated offers. */
   refreshListingStatuses(): Promise<Offer[]>
+  /** URL for the phone upload page and why it may not work right now (Id 29). */
+  phoneUploadInfo(): Promise<PhoneUploadInfo>
+  /** Fired after pictures arrived from the phone, with their ids (sent after picturesChanged). */
+  onPhonePictures(listener: (pictureIds: string[]) => void): () => void
 }
 
 export interface ResearchState {
@@ -127,5 +132,7 @@ export const IPC = {
   testLanguageTool: 'spellcheck:test',
   secretsStatus: 'secrets:status',
   saveSecrets: 'secrets:save',
-  refreshListingStatuses: 'offers:refresh-statuses'
+  refreshListingStatuses: 'offers:refresh-statuses',
+  phoneUploadInfo: 'phone:info',
+  phonePictures: 'phone:pictures'
 } as const

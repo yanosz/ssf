@@ -18,11 +18,16 @@ let knownCaptureDates = new Map<string, string | null>()
 /**
  * Lists image files in the folder and its subfolders (up to MAX_SCAN_DEPTH), newest first by
  * capture date. Subfolders let the app watch a whole camera upload tree (Id 4, Id 21).
- * Unreadable subfolders are skipped, symlinks are not followed.
+ * Unreadable subfolders are skipped, symlinks are not followed. Without readCaptureDates the
+ * file date counts: phone uploads (Id 29) sort by arrival, so they always show at the top.
  */
-export async function scanFolder(folder: string): Promise<Picture[]> {
+export async function scanFolder(
+  folder: string,
+  { readCaptureDates = true }: { readCaptureDates?: boolean } = {}
+): Promise<Picture[]> {
   const pictures: Picture[] = []
   await collect(folder, 0, pictures)
+  if (!readCaptureDates) return sortNewestFirst(pictures)
   const key = (picture: Picture): string => `${picture.path}|${picture.modifiedAt}`
   const unknown = pictures.filter((picture) => !knownCaptureDates.has(key(picture)))
   const read = await captureDates(unknown.map((picture) => picture.path))

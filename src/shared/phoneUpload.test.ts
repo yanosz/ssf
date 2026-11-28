@@ -6,6 +6,7 @@ import {
   matchRoute,
   rejectUpload,
   sameSecret,
+  serverErrorText,
   sniffImageType,
   uploadFileName,
   uploadHost,
@@ -125,5 +126,13 @@ describe('appendSelection', () => {
   it('appends new pictures once, keeping the existing order', () => {
     expect(appendSelection(['a', 'b'], ['c', 'a', 'c', 'd'])).toEqual(['a', 'b', 'c', 'd'])
     expect(appendSelection([], [])).toEqual([])
+  })
+})
+
+describe('serverErrorText', () => {
+  it('explains a busy port and anything else in plain German', () => {
+    expect(serverErrorText('EADDRINUSE')).toContain('Port 47853')
+    expect(serverErrorText('EACCES')).toContain('(EACCES)')
+    expect(serverErrorText(undefined)).toContain('SSF neu starten')
   })
 })

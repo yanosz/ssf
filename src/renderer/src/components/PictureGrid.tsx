@@ -28,8 +28,9 @@ export function PictureGrid({
   if (pictures.length === 0) {
     return (
       <p className="muted">
-        Keine Bilder gefunden. Den Bilderordner legst du oben rechts unter „Einstellungen“ fest;
-        neue Bilder erscheinen hier automatisch.
+        Noch keine Bilder. Über „Handy verbinden“ schickst du Fotos direkt vom iPhone; alternativ
+        legst du unter „Einstellungen“ einen Bilderordner fest. Neue Bilder erscheinen hier
+        automatisch.
       </p>
     )
   }

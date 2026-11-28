@@ -10,7 +10,8 @@ const DEFAULT_CONFIG: AppConfig = {
   languageToolUrl: null,
   seller: { postalCode: '', city: '' },
   ebaySetup: null,
-  windowBounds: null
+  windowBounds: null,
+  phoneUploadToken: null
 }
 
 function configFile(): string {

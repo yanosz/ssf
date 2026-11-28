@@ -18,13 +18,9 @@ function App(): React.JSX.Element {
   const refreshStatuses = useCallback(() => api.refreshListingStatuses().then(setOffers), [])
 
   useEffect(() => {
-    api.getConfig().then((loaded) => {
-      setConfig(loaded)
-      // first start: begin in Einstellungen and stay there, so the result of picking the picture
-      // folder (pictures found / error) is visible
-      if (!loaded.pictureFolder) setView({ kind: 'settings' })
-    })
-    // same for missing API keys: Einstellungen asks for them and says where to find them
+    // No picture folder is fine: pictures come from the phone (Id 29), the folder is optional.
+    api.getConfig().then(setConfig)
+    // missing API keys: start in Einstellungen, which asks for them and says where to find them
     Promise.all([api.secretsStatus(), api.ebayStatus()]).then(([secrets, ebay]) => {
       if (missingKeys(secrets, ebay.env).length > 0) setView({ kind: 'settings' })
     })
