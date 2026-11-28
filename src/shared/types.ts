@@ -6,8 +6,14 @@ export interface Picture {
   id: string
   path: string
   fileName: string
-  /** File modification time, ISO 8601. Best available proxy for "taken at". */
+  /** File modification time, ISO 8601. Changes when the file does, so it keys the caches. */
   modifiedAt: string
+  /**
+   * When the picture was taken (from its metadata), ISO 8601; the file modification time where
+   * the picture carries no date. iCloud Photos stamps every file with its download time, so the
+   * file dates alone say nothing about a picture's age (Id 4).
+   */
+  takenAt: string
   sizeBytes: number
 }
 

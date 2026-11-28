@@ -63,13 +63,35 @@ export function isHeic(fileName: string): boolean {
   return lower.endsWith('.heic') || lower.endsWith('.heif')
 }
 
-/** Newest first; file name as tie breaker so the order is stable. */
-export function sortNewestFirst<T extends Pick<Picture, 'modifiedAt' | 'fileName'>>(
+/** Newest first by capture time; file name as tie breaker so the order is stable. */
+export function sortNewestFirst<T extends Pick<Picture, 'takenAt' | 'fileName'>>(
   pictures: readonly T[]
 ): T[] {
   return [...pictures].sort(
-    (a, b) => b.modifiedAt.localeCompare(a.modifiedAt) || a.fileName.localeCompare(b.fileName)
+    (a, b) => b.takenAt.localeCompare(a.takenAt) || a.fileName.localeCompare(b.fileName)
   )
+}
+
+/**
+ * Parses the output of macOS `sips -g creation <files>`: a line with the path, then
+ * `  creation: 2026:11:21 14:03:22` (camera local time) or `  creation: <nil>`. Returns
+ * path -> local date-time without zone ("2026-11-21T14:03:22"); files without a date are absent.
+ */
+export function parseCaptureDates(sipsOutput: string): Map<string, string> {
+  const dates = new Map<string, string>()
+  let path: string | undefined
+  for (const line of sipsOutput.split('\n')) {
+    const found = /^\s+creation: (\d{4}):(\d{2}):(\d{2}) (\d{2}:\d{2}:\d{2})\s*$/.exec(line)
+    if (found) {
+      // cameras without a set clock write zeros
+      if (path && found[1] !== '0000') {
+        dates.set(path, `${found[1]}-${found[2]}-${found[3]}T${found[4]}`)
+      }
+    } else if (line.startsWith('/')) {
+      path = line
+    }
+  }
+  return dates
 }
 
 /** pictureId -> ids of offers that use it. Pictures used nowhere are absent. */

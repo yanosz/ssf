@@ -45,7 +45,7 @@ export function PictureGrid({
             key={picture.id}
             className={`picture-cell${position >= 0 ? ' selected' : ''}${used > 0 ? ' used' : ''}`}
             onClick={() => onToggle(picture.id)}
-            title={`${picture.fileName}\n${formatDate(picture.modifiedAt)}`}
+            title={`${picture.fileName}\n${formatDate(picture.takenAt)}`}
           >
             <Thumbnail pictureId={picture.id} alt={picture.fileName} />
             {position >= 0 && <span className="badge badge-selected">{position + 1}</span>}
@@ -58,7 +58,7 @@ export function PictureGrid({
                 wie Bild {duplicateOf + 1}
               </span>
             )}
-            <span className="picture-caption">{formatDate(picture.modifiedAt)}</span>
+            <span className="picture-caption">{formatDate(picture.takenAt)}</span>
             {position >= 0 && (
               <button
                 className={`optimize${variant?.enabled ? ' on' : ''}`}

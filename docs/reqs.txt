@@ -72,6 +72,14 @@ Name: Picture intake [decided]
   too. After picking, Einstellungen says how many pictures were found or, in plain German, why
   the folder cannot be read (missing, no macOS permission, no originals downloaded). On first
   start the app opens Einstellungen and stays there until I leave.
+- "Newest first" means by capture date [decided 2026-11-28, after switching Photos to "Download
+  Originals": every file got the download time as its file date, so a years-old picture showed
+  as taken today and new ones drowned among them]. The capture date comes from the picture's
+  metadata, read with macOS `sips -g creation` (about 600 pictures per second, remembered while
+  the app runs; src/main/platform/captureDate.ts, parsing in src/shared/pictures.ts, tested).
+  Pictures without one (screenshots, saved PNGs) and all pictures on Linux keep the file date.
+  A new iPhone picture reaches the folder only after iCloud synced it, which took about three
+  minutes in the first test; the app cannot speed that up.
 - The picture pane shows the newest 200 pictures plus the offer's selected ones; "Ältere Bilder
   anzeigen" adds 200 more. A whole camera roll would otherwise render (and convert) thousands of
   thumbnails at once.

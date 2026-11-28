@@ -3,6 +3,7 @@ import {
   isHeic,
   isImageFile,
   findPhotosLibrary,
+  parseCaptureDates,
   scanErrorText,
   shouldScanDirectory,
   sortNewestFirst,
@@ -46,13 +47,35 @@ describe('isHeic', () => {
 })
 
 describe('sortNewestFirst', () => {
-  it('sorts by modifiedAt descending, then file name', () => {
+  it('sorts by takenAt descending, then file name', () => {
     const sorted = sortNewestFirst([
-      { modifiedAt: '2026-01-01T10:00:00.000Z', fileName: 'b.jpg' },
-      { modifiedAt: '2026-01-02T10:00:00.000Z', fileName: 'z.jpg' },
-      { modifiedAt: '2026-01-01T10:00:00.000Z', fileName: 'a.jpg' }
+      { takenAt: '2026-01-01T10:00:00.000Z', fileName: 'b.jpg' },
+      { takenAt: '2026-01-02T10:00:00.000Z', fileName: 'z.jpg' },
+      { takenAt: '2026-01-01T10:00:00.000Z', fileName: 'a.jpg' }
     ])
     expect(sorted.map((p) => p.fileName)).toEqual(['z.jpg', 'a.jpg', 'b.jpg'])
+  })
+})
+
+describe('parseCaptureDates', () => {
+  it('reads the capture date per file and leaves out files without one', () => {
+    const output = [
+      '/p/Photos Library.photoslibrary/originals/9/A.heic',
+      '  creation: 2025:06:24 15:49:16',
+      '/p/Photos Library.photoslibrary/originals/9/B.png',
+      '  creation: <nil>',
+      '/p/Photos Library.photoslibrary/originals/0/C.jpeg',
+      '  creation: 2026:11:21 08:01:02',
+      ''
+    ].join('\n')
+    expect([...parseCaptureDates(output)]).toEqual([
+      ['/p/Photos Library.photoslibrary/originals/9/A.heic', '2025-06-24T15:49:16'],
+      ['/p/Photos Library.photoslibrary/originals/0/C.jpeg', '2026-11-21T08:01:02']
+    ])
+  })
+  it('ignores an unset camera clock and empty output', () => {
+    expect(parseCaptureDates('/a/b.jpg\n  creation: 0000:00:00 00:00:00\n').size).toBe(0)
+    expect(parseCaptureDates('').size).toBe(0)
   })
 })
 
