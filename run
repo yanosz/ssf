@@ -1,0 +1,16 @@
+#!/bin/sh
+# Starts SSF from the source tree against the real ebay.de (production).
+#   ./run            production
+#   ./run sandbox    eBay sandbox (same as plain `pnpm dev`)
+env="${1:-production}"
+case "$env" in
+  production | sandbox) ;;
+  *)
+    echo "usage: ./run [production|sandbox]" >&2
+    exit 2
+    ;;
+esac
+cd "$(dirname "$0")" || exit 1
+# pnpm lives in ~/.local/bin on the Linux dev box
+PATH="$HOME/.local/bin:$PATH"
+EBAY_ENV="$env" exec pnpm dev

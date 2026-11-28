@@ -13,12 +13,13 @@ server for spellchecking (click a wavy-underlined word for suggestions). For the
 folder, "iCloud-Fotos verwenden" takes the Photos library of the Mac (needs iCloud Photos with
 "Originale auf diesen Mac laden" in Photos > Einstellungen > iCloud); "Anderen Ordner wählen…"
 takes any other folder the iPhone pictures are uploaded to. Subfolders are included; new pictures
-appear while the app runs. `pnpm dev` talks to the eBay sandbox unless `EBAY_ENV=production` is set in `.env`; the packaged app
+appear while the app runs. `pnpm dev` talks to the eBay sandbox unless `EBAY_ENV=production` is set (`./run` does that); the packaged app
 (`pnpm build:mac`) talks to the real ebay.de. eBay login for the sandbox: `sh docs/spikes/ebay-auth.sh` (see the script header).
 
 ```sh
 pnpm install
 pnpm dev        # run the app
+./run           # run the app against the real ebay.de (./run sandbox = pnpm dev)
 pnpm test       # unit tests (Vitest)
 pnpm check      # lint + typecheck + test
 pnpm build:mac  # package for macOS
