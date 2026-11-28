@@ -6,11 +6,22 @@ Requirements and decisions: `docs/reqs.txt`. Working conventions: `CLAUDE.md`.
 Setup: copy `.env.example` to `.env` and fill in the Anthropic and eBay keys (the app reads
 `.env` from the project folder in development; the packaged app takes the same keys under
 Einstellungen > Schlüssel and keeps them in the keychain; if a key is missing the app asks for it
-there on start and says where to find it). Then in Einstellungen: pick the picture folder,
-"Bei eBay anmelden…" (eBay's login in a window, once), enter PLZ and Ort, "eBay einrichten"
-(creates the payment and no-returns policies once), and optionally the URL of a LanguageTool
-server for spellchecking (click a wavy-underlined word for suggestions). For the picture
-folder, "iCloud-Fotos verwenden" takes the Photos library of the Mac (needs iCloud Photos with
+there on start and says where to find it). Then in Einstellungen: "Bei eBay anmelden…" (eBay's
+login in a window, once), enter PLZ and Ort, "eBay einrichten" (creates the payment and
+no-returns policies once), and optionally the URL of a LanguageTool server for spellchecking
+(click a wavy-underlined word for suggestions).
+
+Pictures from the iPhone: in the Bilder step click "Handy verbinden" and scan the QR code with
+the iPhone camera once, then put the page on the home screen (Safari > Teilen > Zum
+Home-Bildschirm). iPhone and Mac must be in the same Wi-Fi. On the page, "Foto aufnehmen" or
+"Aus Mediathek wählen" sends each picture straight to the Mac (port 47853, stored in
+`phone-uploads` in the app's data folder); with an offer open on the Bilder step it is selected
+for that offer at once. With the macOS firewall on, macOS may ask on the first start whether SSF
+(in development: Electron) may accept incoming connections: allow it, otherwise the phone cannot
+connect. Not yet tried with a real iPhone (docs/reqs.txt Id 29).
+
+Optionally SSF also shows a picture folder on the Mac (Einstellungen > Bilder):
+"iCloud-Fotos verwenden" takes the Photos library of the Mac (needs iCloud Photos with
 "Originale auf diesen Mac laden" in Photos > Einstellungen > iCloud); "Anderen Ordner wählen…"
 takes any other folder the iPhone pictures are uploaded to. Subfolders are included; new pictures
 appear while the app runs. `pnpm dev` talks to the eBay sandbox unless `EBAY_ENV=production` is set (`./run` does that); the packaged app

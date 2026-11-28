@@ -31,7 +31,10 @@ Name: Tech stack [decided]
 - Tests: Vitest.
 - Lint/format: ESLint, Prettier.
 - AI: Anthropic API (Claude, vision-capable model) for all AI-related queries.
-- Target: macOS (Apple Silicon). Pictures are taken on iPhone and arrive via iCloud.
+- Target: macOS (Apple Silicon). Pictures are taken on iPhone and sent straight to the Mac over
+  the home Wi-Fi (Id 29); iCloud Photos stays as an optional second source.
+- Libraries beyond the above: qrcode (renderer only), for the QR code of the phone upload URL
+  (Id 29) [added 2026-11-28]; a QR encoder is not worth writing by hand.
 - Development: Linux. Everything must build and run tests on Linux; macOS-specific parts
   (packaging, opening system browser, default paths) behind small adapters.
 
@@ -53,8 +56,9 @@ Id: 4
 Type: use-case
 Name: Picture intake [decided]
 
-- App watches one configurable folder (e.g. an iCloud Drive folder the iPhone syncs to) for new
-  image files (JPEG, HEIC, PNG). New files appear in the picture pane without manual refresh.
+- Pictures come from the phone upload (Id 29, the main way since 2026-11-28) and, optionally,
+  from one configurable folder (e.g. iCloud Photos) the app watches for new image files (JPEG,
+  HEIC, PNG). New files appear in the picture pane without manual refresh.
 - Older pictures in the folder are shown too, newest first.
 - Pictures already assigned to an offer are visibly marked as used; they can still be selected for
   another offer (n:m).
@@ -71,7 +75,8 @@ Name: Picture intake [decided]
   hand in Finder's dialog; "Anderen Ordner wählen…" stays for everything else and opens packages
   too. After picking, Einstellungen says how many pictures were found or, in plain German, why
   the folder cannot be read (missing, no macOS permission, no originals downloaded). On first
-  start the app opens Einstellungen and stays there until I leave.
+  start the app opens Einstellungen and stays there until I leave [superseded 2026-11-28 by Id 29:
+  the folder is optional, a missing one no longer opens Einstellungen; missing API keys still do].
 - "Newest first" means by capture date [decided 2026-11-28, after switching Photos to "Download
   Originals": every file got the download time as its file date, so a years-old picture showed
   as taken today and new ones drowned among them]. The capture date comes from the picture's
@@ -79,7 +84,9 @@ Name: Picture intake [decided]
   the app runs; src/main/platform/captureDate.ts, parsing in src/shared/pictures.ts, tested).
   Pictures without one (screenshots, saved PNGs) and all pictures on Linux keep the file date.
   A new iPhone picture reaches the folder only after iCloud synced it, which took about three
-  minutes in the first test; the app cannot speed that up.
+  minutes in the first test; the app cannot speed that up (measured again 2026-11-28: about
+  3.5 minutes, which led to the phone upload, Id 29). Phone uploads keep their arrival time
+  (file date) for the order, so they always show at the top.
 - The picture pane shows the newest 200 pictures plus the offer's selected ones; "Ältere Bilder
   anzeigen" adds 200 more. A whole camera roll would otherwise render (and convert) thousands of
   thumbnails at once.
@@ -374,8 +381,8 @@ Name: Open points
 - [done 2026-10-28] Picture upload: Trading API UploadSiteHostedPictures (Id 11).
 - [done 2026-10-28] eBay developer account, sandbox keys, RuName, test-user login, listing spike
   end to end (scheduled auction 110591468083 in the sandbox).
-- [open] Exact camera upload folder on the Mac (see Id 21 candidates) and whether HEIC arrives
-  or JPEG.
+- [superseded 2026-11-28 by Id 29] Exact camera upload folder on the Mac (see Id 21
+  candidates) and whether HEIC arrives or JPEG; the HEIC/JPEG question moves to Id 29.
 - [done 2026-10-28] DHL price table source and update cadence (Id 8).
 
 Id: 18
@@ -383,7 +390,8 @@ Type: non-functional
 Name: README.md
 
 The project has a brief README.md explaining how to use the app: setup (eBay developer keys,
-Anthropic API key, picture folder), running it, and the wizard steps. The reader knows the app's
+Anthropic API key, connecting the phone, optional picture folder), running it, and the wizard
+steps. The reader knows the app's
 purpose; do not repeat the motivation. Keep it current when setup or commands change.
 
 Id: 19
@@ -419,6 +427,10 @@ Question: can the iPhone camera save into a subfolder that the app watches (Id 4
 Decision: no special capture flow. Pictures are taken with the stock Camera app; the app watches
 the whole camera upload folder for new uploads while it is running (recursive scan and watch).
 The Shortcut below stays documented as an alternative if the camera roll turns out too noisy.
+[Superseded 2026-11-28 by Id 29: iCloud needed about 3.5 minutes per picture. Pictures are now
+taken from the app's upload page on the phone ("Foto aufnehmen" opens the camera) or picked from
+the library there, and go straight to the Mac. Watching the camera upload folder stays as an
+optional second source.]
 
 - The stock Camera app cannot. It always writes to the Photos library; there is no folder or
   album setting. Albums exist in Photos but do not map to a folder on the Mac.
@@ -562,3 +574,70 @@ two pages with grouped content instead of making it scrollable. Applied 2026-10-
 Versand are two pages, Artikel (identification, title, bullets, description, correction) and
 Kategorie & Merkmale (eBay category, item specifics, size/weight estimate) are two pages.
 Checked for every new page, together with Id 25.
+
+Id: 29
+Type: use-case
+Name: Pictures straight from the phone [decided 2026-11-28]
+
+Reason: measured on 2026-11-28, a picture taken on the iPhone needed about 3.5 minutes to reach
+the Mac through iCloud Photos (Id 4, Id 21). Jan judged that unacceptable. Goal: picture on the
+Mac within a couple of seconds, nothing to pick, no cloud in the path.
+
+Design [built 2026-11-28]:
+- The app runs a small HTTP server in the main process (Node http, no framework, no multipart
+  parser), started with the app, listening on all interfaces on the fixed port 47853
+  (src/shared/phoneUpload.ts). URL: http://<host>:47853/u/<token>. <host> is the Mac's Bonjour
+  name when os.hostname() ends in .local (survives a new DHCP address), otherwise the first LAN
+  IPv4 address. The token (128 bit, base64url) is generated once and kept in the config
+  (phoneUploadToken), so a home-screen bookmark keeps working across restarts. Plain HTTP on the
+  home network, no certificates, no accounts [KISS]; the token is the only lock.
+- Two routes behind the token: GET serves the upload page, POST takes one picture as the raw
+  request body. Everything else, and any wrong token, is a plain 404. The request handling has
+  no Electron imports (src/main/phone/server.ts) and can be run on its own.
+- Hardening: the server names the file itself (phone-<date>-<time>-<counter>.<ext>), the
+  extension comes from the file's first bytes (JPEG, PNG, HEIC/HEIF; anything else is refused
+  with 415, also a declared content type other than those or application/octet-stream); the
+  client's name and type are not trusted. Bodies above 30 MB are refused (413, from
+  Content-Length before reading, or while reading). The body is collected in memory, written
+  under a hidden temp name and renamed, so the scanner never sees half a file; an aborted upload
+  leaves nothing behind. The page is sent with a strict Content-Security-Policy and no referrer.
+- Pictures land in userData/phone-uploads (app-owned). The scan covers that folder in addition
+  to the optional picture folder (Id 4); the existing Picture model, thumbnails and HEIC
+  handling apply unchanged. Phone pictures sort by arrival time (file date, no capture date),
+  so even an old picture picked from the library shows at the top. After an upload the main
+  process rescans, sends picturesChanged and then the new picture ids (rescans are serialised
+  so an older, slower one never overwrites a newer result).
+- When an offer is open on the Bilder step, a picture that arrives is appended to its selection,
+  same as a click. Otherwise it simply appears at the top of the pane.
+- The upload page (src/main/phone/page.ts): German, phone-first, inline, no framework, nothing
+  that needs a secure context. Two big buttons "Foto aufnehmen" (file input with
+  capture="environment") and "Aus Mediathek wählen" (multiple). Each file uploads at once, one
+  after the other; per picture a preview and a state (wartet / lädt hoch / angekommen /
+  fehlgeschlagen with "Erneut senden"), plus a running count. The inputs are reset after each
+  choice, so the next picture is one tap.
+- Connecting: "Handy verbinden" in the Bilder step opens a small floating panel (Id 28: no
+  permanent space on the page) with the QR code, the URL and two sentences: scan once, put the
+  page on the home screen, iPhone and Mac in the same WLAN. If the port is taken (e.g. SSF runs
+  twice) or the Mac has no network, the panel says so in plain German (Id 25); the rest of the
+  app works without the server.
+- The picture folder (iCloud Photos or any folder) stays as an optional second source; a
+  missing one no longer opens Einstellungen on start.
+
+Verified on the Mac (2026-11-28, server run standalone on another port, curl): page with the
+right token, 404 for wrong token, other paths and methods; a real JPEG and a HEIC stored
+byte-identical with server-chosen names; text labelled image/jpeg and text/plain refused (415);
+30 MB + 1 byte refused (413) with Content-Length and chunked; aborted uploads leave no file;
+a second server on the same port fails with EADDRINUSE. With the macOS firewall on (stealth
+mode) a connection to the Mac's LAN address from the Mac itself timed out for the unlisted node
+binary, while 127.0.0.1 and the .local name (resolves to 127.0.0.1 locally) worked.
+
+Open, to verify with the real iPhone:
+- "Foto aufnehmen" opens the camera from a plain-HTTP page, and one picture per tap.
+- Whether iOS sends JPEG or HEIC (Safari may convert HEIC to JPEG for file inputs), and whether
+  the capture date (EXIF) survives. The app does not depend on it (arrival time orders).
+- Whether the iPhone resolves the Mac's .local name; if not, uploadHost must prefer the IP
+  address (one-line change; the bookmark then breaks when the Mac gets a new address).
+- The macOS firewall prompt ("eingehende Verbindungen erlauben") for SSF / Electron on the
+  first start, and whether it comes back after every rebuild of the unsigned app.
+- Whether the page saved to the home screen keeps working (opens in Safari) and the upload
+  speed on the home Wi-Fi (expected 1-2 s per picture).
