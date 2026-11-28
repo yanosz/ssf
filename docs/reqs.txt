@@ -337,6 +337,10 @@ Name: Security and secrets [decided 2026-10-27]
   safeStorage; values from the environment win and are shown as "aus .env". The sandbox and
   EBAY_ENV are development-only and live in .env, never in the UI [built 2026-10-28]. No telemetry, no
   cloud besides Anthropic and eBay APIs.
+- eBay environment [decided 2026-11-28]: the packaged app defaults to production (real ebay.de),
+  development (`pnpm dev`) defaults to the sandbox. An explicit EBAY_ENV (in .env or the process
+  environment) wins in both. Before this the packaged app was stuck on the sandbox without a way
+  to enter sandbox keys.
 - Missing keys [decided 2026-11-27]: when a key the app needs is missing (Anthropic, plus the eBay
   keyset of the active environment), the app starts in Einstellungen and the Schlüssel section
   sits open at the top with a polite request. Every field says where to find its key and has a

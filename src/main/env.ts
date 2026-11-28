@@ -11,6 +11,14 @@ export function loadDotEnv(): void {
   for (const name of ['.env', '.env.tokens']) loadFile(join(app.getAppPath(), name))
 }
 
+/**
+ * eBay environment when EBAY_ENV is not set: the packaged app sells for real, development stays on
+ * the sandbox (Id 15). Call after .env and the stored secrets are loaded; an explicit EBAY_ENV wins.
+ */
+export function applyDefaultEbayEnv(): void {
+  if (!process.env.EBAY_ENV) process.env.EBAY_ENV = app.isPackaged ? 'production' : 'sandbox'
+}
+
 function loadFile(file: string): void {
   let text: string
   try {

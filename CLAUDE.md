@@ -40,7 +40,8 @@ Keep that file the single source of truth: when a decision is made in conversati
 - Secrets (Anthropic API key, eBay OAuth credentials) never go into the repo. Use `.env` (ignored,
   variables documented in `.env.example`) or the OS keychain. Never log them. When adding a
   variable, add it to `.env.example` too.
-- eBay API calls run against the sandbox until a listing flow has been verified end to end.
+- In development eBay API calls run against the sandbox (default, or `EBAY_ENV` in `.env`). The
+  packaged app defaults to production, i.e. real ebay.de listings (docs/reqs.txt Id 15).
 - Do not add npm dependencies beyond the stack in `docs/reqs.txt` without a short note why.
 - During development, explore and verify external APIs (eBay, Anthropic, DHL) with `curl` from the
   shell, not with built-in fetch tools or ad-hoc scripts. Save useful calls as shell snippets under
