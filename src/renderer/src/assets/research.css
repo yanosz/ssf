@@ -32,15 +32,16 @@ body {
 }
 
 .toolbar button.primary {
-  background: #2f6feb;
+  background: var(--color-accent);
+  color: var(--color-on-dark);
 }
 
 .toolbar input {
   flex: 1;
   font: inherit;
   color: var(--ev-c-text-1);
-  background: var(--color-background-mute);
-  border: 1px solid var(--ev-c-gray-3);
+  background: var(--color-input);
+  border: 1px solid var(--color-input-border);
   border-radius: 6px;
   padding: 5px 8px;
   user-select: text;
@@ -60,9 +61,9 @@ body {
 }
 
 .status.error {
-  color: #ff7b72;
+  color: var(--color-danger);
 }
 
 .status.ok {
-  color: #7ee787;
+  color: var(--color-ok);
 }

@@ -46,6 +46,8 @@ clickable in the step bar, state is saved on every change and the wizard resumes
 left. The listing is reviewed in the system browser; the app itself never embeds eBay pages
 except the login window (Id 10). Minimal UI, no theming work beyond defaults. Irreversible
 actions (Löschen, Verwerfen, Jetzt online stellen) ask for confirmation first (Id 25).
+Light theme [decided 2026-11-28]: one theme, light, independent of the macOS appearance; the
+colours are variables in src/renderer/src/assets/base.css.
 
 Id: 4
 Type: use-case

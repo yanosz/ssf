@@ -1,34 +1,31 @@
+/* Light theme (Id 3). One theme only; colours live here, the other stylesheets use the variables. */
 :root {
-  --ev-c-white: #ffffff;
-  --ev-c-white-soft: #f8f8f8;
-  --ev-c-white-mute: #f2f2f2;
+  color-scheme: light;
 
-  --ev-c-black: #1b1b1f;
-  --ev-c-black-soft: #222222;
-  --ev-c-black-mute: #282828;
+  --ev-c-gray-1: #8c959f;
+  --ev-c-gray-2: #d0d7de;
+  --ev-c-gray-3: #e6e9ed;
 
-  --ev-c-gray-1: #515c67;
-  --ev-c-gray-2: #414853;
-  --ev-c-gray-3: #32363f;
+  --ev-c-text-1: #1f2328;
+  --ev-c-text-2: #59636e;
+  --ev-c-text-3: #8c959f;
 
-  --ev-c-text-1: rgba(255, 255, 245, 0.86);
-  --ev-c-text-2: rgba(235, 235, 245, 0.6);
-  --ev-c-text-3: rgba(235, 235, 245, 0.38);
-
-  --ev-button-alt-border: transparent;
-  --ev-button-alt-text: var(--ev-c-text-1);
-  --ev-button-alt-bg: var(--ev-c-gray-3);
-  --ev-button-alt-hover-border: transparent;
-  --ev-button-alt-hover-text: var(--ev-c-text-1);
-  --ev-button-alt-hover-bg: var(--ev-c-gray-2);
-}
-
-:root {
-  --color-background: var(--ev-c-black);
-  --color-background-soft: var(--ev-c-black-soft);
-  --color-background-mute: var(--ev-c-black-mute);
-
+  --color-background: #ffffff;
+  --color-background-soft: #f6f8fa;
+  --color-background-mute: #eff1f3;
   --color-text: var(--ev-c-text-1);
+
+  --color-input: #ffffff;
+  --color-input-border: #c4cbd3;
+
+  --color-accent: #2f6feb;
+  --color-accent-hover: #2559c7;
+  --color-link: #0969da;
+  --color-danger: #cf222e;
+  --color-ok: #1a7f37;
+  --color-warn: #9a6700;
+  /* text on pictures and on accent-coloured surfaces */
+  --color-on-dark: #ffffff;
 }
 
 *,

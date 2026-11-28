@@ -66,22 +66,23 @@ button:disabled {
 }
 
 button.primary {
-  background: #2f6feb;
+  background: var(--color-accent);
+  color: var(--color-on-dark);
 }
 
 button.primary:hover:not(:disabled) {
-  background: #3b7cf5;
+  background: var(--color-accent-hover);
 }
 
 button.link {
   background: transparent;
   padding: 4px 6px;
-  color: #7fb0ff;
+  color: var(--color-link);
 }
 
 button.danger {
   background: transparent;
-  color: #ff7b7b;
+  color: var(--color-danger);
 }
 
 .offer-list {
@@ -121,7 +122,7 @@ button.danger {
 }
 
 .steps li.active {
-  background: #2f6feb;
+  background: var(--color-accent);
   color: white;
 }
 
@@ -160,7 +161,7 @@ button.danger {
 }
 
 .picture-cell.selected {
-  border-color: #2f6feb;
+  border-color: var(--color-accent);
 }
 
 .picture-cell.used .thumb {
@@ -196,7 +197,7 @@ button.danger {
 
 .badge-selected {
   left: 6px;
-  background: #2f6feb;
+  background: var(--color-accent);
   color: white;
   font-weight: 600;
 }
@@ -204,7 +205,7 @@ button.danger {
 .badge-used {
   right: 6px;
   background: rgba(0, 0, 0, 0.7);
-  color: var(--ev-c-text-2);
+  color: var(--color-on-dark);
 }
 
 .picture-caption {
@@ -215,7 +216,7 @@ button.danger {
   padding: 2px 8px;
   font-size: 11px;
   background: linear-gradient(transparent, rgba(0, 0, 0, 0.7));
-  color: var(--ev-c-text-2);
+  color: var(--color-on-dark);
 }
 
 .item-step {
@@ -238,8 +239,8 @@ button.danger {
   font: inherit;
   font-size: 14px;
   color: var(--ev-c-text-1);
-  background: var(--color-background-mute);
-  border: 1px solid var(--ev-c-gray-3);
+  background: var(--color-input);
+  border: 1px solid var(--color-input-border);
   border-radius: 6px;
   padding: 6px 8px;
   user-select: text;
@@ -252,17 +253,18 @@ button.danger {
 .questions {
   margin: 0;
   padding-left: 20px;
-  color: #f0c060;
+  color: var(--color-warn);
 }
 
 .error {
-  color: #ff7b72;
+  color: var(--color-danger);
 }
 
 .badge-duplicate {
   right: 6px;
   left: auto;
   background: #8a6d1d;
+  color: var(--color-on-dark);
 }
 
 .picture-cell .optimize {
@@ -271,12 +273,14 @@ button.danger {
   bottom: 6px;
   font-size: 12px;
   padding: 3px 8px;
+  color: var(--color-on-dark);
   background: rgba(0, 0, 0, 0.6);
   border: 1px solid rgba(255, 255, 255, 0.3);
 }
 
 .picture-cell .optimize.on {
-  background: #2f6feb;
+  background: var(--color-accent);
+  color: var(--color-on-dark);
   border-color: transparent;
 }
 
@@ -292,8 +296,8 @@ button.danger {
   font: inherit;
   font-size: 14px;
   color: var(--ev-c-text-1);
-  background: var(--color-background-mute);
-  border: 1px solid var(--ev-c-gray-3);
+  background: var(--color-input);
+  border: 1px solid var(--color-input-border);
   border-radius: 6px;
   padding: 6px 8px;
 }
@@ -331,20 +335,20 @@ button.danger {
   border-radius: 6px;
   background: var(--color-background-mute);
   border-left: 3px solid var(--ev-c-gray-1);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
 }
 
 .notice.busy {
-  border-left-color: #2f6feb;
+  border-left-color: var(--color-accent);
 }
 
 .notice.ok {
-  border-left-color: #7ee787;
+  border-left-color: var(--color-ok);
 }
 
 .notice.error {
-  border-left-color: #ff7b72;
-  color: #ff7b72;
+  border-left-color: var(--color-danger);
+  color: var(--color-danger);
 }
 
 .item-step h3 {
@@ -369,7 +373,7 @@ button.danger {
 }
 
 .comps a {
-  color: #7fb0ff;
+  color: var(--color-link);
   text-decoration: none;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -406,8 +410,8 @@ button.danger {
   font: inherit;
   font-size: 14px;
   color: var(--ev-c-text-1);
-  background: var(--color-background-mute);
-  border: 1px solid var(--ev-c-gray-3);
+  background: var(--color-input);
+  border: 1px solid var(--color-input-border);
   border-radius: 6px;
   padding: 6px 8px;
 }
@@ -469,11 +473,11 @@ button.danger {
 }
 
 .mini-calendar .day.marked {
-  box-shadow: inset 0 -3px 0 #f0c060;
+  box-shadow: inset 0 -3px 0 #d4a72c;
 }
 
 .mini-calendar .day.selected {
-  background: #2f6feb;
+  background: var(--color-accent);
   color: white;
 }
 
@@ -593,15 +597,15 @@ button.danger {
   inset: 0;
   overflow: hidden;
   color: transparent;
-  background: var(--color-background-mute);
-  border-color: var(--ev-c-gray-3);
+  background: var(--color-input);
+  border-color: var(--color-input-border);
   pointer-events: none;
 }
 
 .spell-field .spell-backdrop mark {
   color: transparent;
-  background: rgba(255, 159, 123, 0.18);
-  text-decoration: underline wavy #ff9f7b;
+  background: rgba(207, 34, 46, 0.1);
+  text-decoration: underline wavy var(--color-danger);
   text-decoration-skip-ink: none;
   border-radius: 2px;
 }
@@ -630,9 +634,9 @@ button.danger {
   max-width: 420px;
   padding: 8px 10px;
   border-radius: 6px;
-  background: var(--ev-c-black-soft);
+  background: var(--color-background);
   border: 1px solid var(--ev-c-gray-2);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
   font-size: 13px;
   display: flex;
   flex-direction: column;
@@ -714,4 +718,14 @@ button.danger {
   position: static;
   margin: 8px 0 12px;
   box-shadow: none;
+}
+
+/* buttons on dark or accent surfaces keep their surface on hover (the default hover is light) */
+.picture-cell .optimize:hover:not(:disabled) {
+  background: rgba(0, 0, 0, 0.8);
+}
+
+.picture-cell .optimize.on:hover:not(:disabled),
+.mini-calendar .day.selected:hover:not(:disabled) {
+  background: var(--color-accent-hover);
 }
