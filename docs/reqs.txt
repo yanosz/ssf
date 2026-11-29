@@ -735,6 +735,16 @@ Open, to verify with the real iPhone:
   first start, and whether it comes back after every rebuild of the unsigned app.
 - Whether the page saved to the home screen keeps working (opens in Safari) and the upload
   speed on the home Wi-Fi (expected 1-2 s per picture).
+- Taking one picture after the other [changed 2026-11-29, after the first use on the iPhone:
+  "using a picture navigates to a list; I don't need the list, I want to take the next
+  picture"]: the camera button fills nearly the whole screen and reads "Nächstes Foto" after
+  the first picture, so the next one is a tap anywhere. What was sent is a strip of small
+  pictures with a mark (… sending, ✓ arrived, ! failed, tap to send again) and one status
+  line; the list is gone. After a camera picture the page also tries to reopen the camera by
+  itself; browsers only allow that after a tap, so on the iPhone this is expected to do
+  nothing and the big button is the way. Staying inside the camera for several shots would
+  need a camera view inside the page, which browsers only give to HTTPS pages (see above).
+  Layout checked at phone size in a hidden window; not yet tried on the iPhone.
 
 Id: 30
 Type: non-functional
