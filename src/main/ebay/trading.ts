@@ -1,6 +1,7 @@
 import { parseTradingResponse, type TradingResponse } from '@shared/ebay/xml'
 
 const HOSTS = { sandbox: 'https://api.sandbox.ebay.com', production: 'https://api.ebay.com' }
+const MEDIA_UPLOAD_URL = 'https://apim.ebay.com/commerce/media/v1_beta/image/create_image_from_file'
 const SITE_GERMANY = '77'
 const COMPATIBILITY_LEVEL = '1365'
 
@@ -32,8 +33,43 @@ export async function tradingCall(
   return parseTradingResponse(await response.text())
 }
 
-/** UploadSiteHostedPictures: JPEG bytes in, eBay-hosted URL out (valid 30 days unused). */
+/**
+ * Uploads a picture to eBay's picture hosting: JPEG bytes in, eBay-hosted URL out (valid 30 days
+ * unused). Production uses the Media API: there the Trading call UploadSiteHostedPictures
+ * answers HTTP 404 "Resource not found" for an OAuth user token, whatever the request looks
+ * like (measured 2026-11-29; the same token passes GetUser). The sandbox keeps the Trading
+ * call, which is what was verified there (2026-10-28).
+ */
 export async function uploadPicture(jpeg: Buffer, name: string, token: string): Promise<string> {
+  return tradingEnv() === 'production'
+    ? uploadViaMediaApi(jpeg, token)
+    : uploadViaTrading(jpeg, name, token)
+}
+
+/** Media API createImageFromFile: multipart field "image", answers 201 with the hosted URL. */
+async function uploadViaMediaApi(jpeg: Buffer, token: string): Promise<string> {
+  const form = new FormData()
+  form.append('image', new Blob([new Uint8Array(jpeg)], { type: 'image/jpeg' }), 'picture.jpg')
+  const response = await fetch(MEDIA_UPLOAD_URL, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+    body: form
+  })
+  const text = await response.text()
+  let data: { imageUrl?: string; errors?: { message?: string; longMessage?: string }[] } = {}
+  try {
+    data = JSON.parse(text) as typeof data
+  } catch {
+    // no JSON body
+  }
+  if (!response.ok || !data.imageUrl) {
+    const reason = data.errors?.[0]?.longMessage ?? data.errors?.[0]?.message
+    throw new Error(`eBay Bildupload: ${reason ?? `HTTP ${response.status}`}`)
+  }
+  return data.imageUrl
+}
+
+async function uploadViaTrading(jpeg: Buffer, name: string, token: string): Promise<string> {
   const xml = `<?xml version="1.0" encoding="utf-8"?><UploadSiteHostedPicturesRequest xmlns="urn:ebay:apis:eBLBaseComponents"><PictureName>${name}</PictureName><ExtensionInDays>30</ExtensionInDays></UploadSiteHostedPicturesRequest>`
   const form = new FormData()
   form.append('XML Payload', new Blob([xml], { type: 'text/xml' }), 'payload.xml')

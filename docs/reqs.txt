@@ -322,6 +322,16 @@ Name: Listing defaults [decided]
   (Id 10).
 - Pictures uploaded in eBay's required format (JPEG, max 12 per listing, min 500 px; a smaller
   picture stops the upload with a message naming the file).
+  Upload path [changed 2026-11-29]: in production the pictures go through the Media API
+  (createImageFromFile, apim.ebay.com, user token; the hosted URL is valid 30 days unused).
+  The Trading call UploadSiteHostedPictures, verified in the sandbox on 2026-10-28, answers
+  HTTP 404 "Resource not found" for my real account in every request layout, while the same
+  token passes GetUser. The sandbox keeps the Trading call.
+- First production check [2026-11-29]: with the Casalux offer (four pictures, start 5 EUR,
+  Sofort-Kaufen 15 EUR, scheduled) VerifyAddItem passes with two warnings (payouts may be
+  held; "Verkaufsprovision erlassen"). It reports InsertionFee 0.50 EUR, unchanged without
+  Sofort-Kaufen, without the scheduled start and with a 1 EUR start price. Open: whether eBay
+  really bills that to a private seller; to be read off the first real listing on ebay.de.
 - Payment: eBay managed payments, no extra configuration.
 
 Id: 12
