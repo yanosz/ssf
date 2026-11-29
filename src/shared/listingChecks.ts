@@ -1,3 +1,4 @@
+import { missingRequiredAspects } from './ebay/aspects'
 import { EBAY_MAX_PICTURES, wantedEbayPictures } from './pictureVariant'
 import { addDays } from './shipping/handling'
 import type { Offer } from './types'
@@ -31,6 +32,9 @@ export function listingProblems(offer: Offer): string[] {
   if (!offer.title.trim()) problems.push('Kein Titel.')
   if (offer.title.length > 80) problems.push('Titel länger als 80 Zeichen.')
   if (!offer.ebayCategory) problems.push('Keine eBay-Kategorie gewählt.')
+  for (const name of missingRequiredAspects(offer)) {
+    problems.push(`Pflichtmerkmal „${name}“ fehlt (Schritt Kategorie & Merkmale).`)
+  }
   if (!offer.conditionId) problems.push('Kein Zustand gewählt.')
   if (offer.startPriceEur === null || offer.startPriceEur <= 0) problems.push('Kein Startpreis.')
   if (

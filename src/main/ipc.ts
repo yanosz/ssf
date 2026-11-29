@@ -1,6 +1,7 @@
 import { BrowserWindow, app, dialog, ipcMain, shell } from 'electron'
 import { IPC } from '@shared/api'
 import type {
+  CategoryAspect,
   Comp,
   AppConfig,
   DurationDays,
@@ -10,6 +11,7 @@ import type {
   PictureFolderStatus
 } from '@shared/types'
 import { loadConfig, saveConfig } from './config'
+import { fillAspectsWithAi } from './ai/aspects'
 import { chooseCategory } from './ai/category'
 import { requestDraft } from './ai/draft'
 import { proposePriceWithAi } from './ai/price'
@@ -23,6 +25,7 @@ import {
   openKleinanzeigen
 } from './kleinanzeigen'
 import { AI_COST_CAP_USD, costUsd, formatUsd } from '@shared/ai/cost'
+import { applyAspectFill, hasAskedAspects } from '@shared/ai/aspects'
 import { applyDraft, type PageContext } from '@shared/ai/draft'
 import { leafName, mergeCategories } from '@shared/ebay/categories'
 import { NO_TIER, offeredTiers } from '@shared/shipping/dhl'
@@ -45,7 +48,7 @@ import { pictureId, scanFolder, watchFolder } from './pictures/scanner'
 import { phoneUploadFolder, phoneUploadInfo, startPhoneUpload, stopPhoneUpload } from './phone'
 import { photosLibraryOriginals } from './platform/photosLibrary'
 import { scanErrorText, sortNewestFirst } from '@shared/pictures'
-import { conditionsForCategory, suggestCategories } from './ebay/taxonomy'
+import { aspectsForCategory, conditionsForCategory, suggestCategories } from './ebay/taxonomy'
 import { getThumbnailDataUrl } from './pictures/thumbnails'
 import { saveSecrets, secretsStatus } from './secrets'
 import { spellcheck, testLanguageTool } from './spellcheck'
@@ -308,6 +311,21 @@ export async function registerIpc(): Promise<void> {
   ipcMain.handle(IPC.getConditions, (_event, categoryId: string) =>
     conditionsForCategory(categoryId)
   )
+  ipcMain.handle(IPC.getCategoryAspects, (_event, categoryId: string) =>
+    aspectsForCategory(categoryId)
+  )
+  // "Merkmale von der KI ausfüllen lassen", also after I picked another category (Id 5)
+  ipcMain.handle(IPC.fillAspects, async (_event, id: string): Promise<Offer> => {
+    const offer = await store.getOffer(id)
+    const fill = await fillEbayAspects(offer, offer.aiCostUsd)
+    if (!fill) throw new Error('Erst eine eBay-Kategorie wählen.')
+    // the offer may have been edited while the AI worked; only the specifics are ours to set
+    const latest = await store.getOffer(id)
+    return store.saveOffer({
+      ...applyAspectFill(latest, fill.categoryId, fill.aspects, fill.filled),
+      aiCostUsd: latest.aiCostUsd + fill.costUsd
+    })
+  })
   ipcMain.handle(IPC.researchNavigate, (_event, input: string) => navigate(input))
   ipcMain.handle(IPC.researchBack, () => goBack())
   ipcMain.handle(IPC.researchForward, () => goForward())
@@ -429,7 +447,44 @@ async function runDraftRound(
     applied = { ...applied, ebayCategory: proposal.category }
     cost += proposal.costUsd
   }
+  // The round's specifics are the AI's own names; eBay refuses a listing without the required
+  // ones of its category. A failure here must not cost the round: eBay's check still catches it.
+  try {
+    const fill = await fillEbayAspects(applied, offer.aiCostUsd + cost)
+    if (fill) {
+      applied = applyAspectFill(applied, fill.categoryId, fill.aspects, fill.filled)
+      cost += fill.costUsd
+    }
+  } catch (error) {
+    console.error('aspect fill failed', error)
+  }
   return store.saveOffer({ ...applied, aiCostUsd: offer.aiCostUsd + cost })
+}
+
+/**
+ * eBay's item specifics of the offer's category filled in by the AI (Id 5); null without a
+ * category. Throws when eBay or the AI fail or the cost cap (Id 23) is reached.
+ */
+async function fillEbayAspects(
+  offer: Offer,
+  spentUsd: number
+): Promise<{
+  categoryId: string
+  aspects: CategoryAspect[]
+  filled: Offer['aspects']
+  costUsd: number
+} | null> {
+  const category = offer.ebayCategory
+  if (!category) return null
+  const aspects = await aspectsForCategory(category.id)
+  if (!hasAskedAspects(aspects)) return { categoryId: category.id, aspects, filled: [], costUsd: 0 }
+  if (spentUsd >= AI_COST_CAP_USD) {
+    throw new Error(
+      `Kostenlimit erreicht: ${formatUsd(spentUsd)} von ${formatUsd(AI_COST_CAP_USD)} für diesen Artikel.`
+    )
+  }
+  const { filled, usage } = await fillAspectsWithAi(offer, aspects)
+  return { categoryId: category.id, aspects, filled, costUsd: costUsd(usage) }
 }
 
 /**

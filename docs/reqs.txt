@@ -113,6 +113,42 @@ Name: Item identification and offer drafting [decided]
   ebay.de category id (Taxonomy API get_category_suggestions), fetches that category's required
   aspects (get_item_aspects_for_category) and has the AI fill them; missing required aspects are
   shown in the wizard before the listing is created, since eBay rejects the publish otherwise.
+  Built 2026-11-29, after eBay refused the Adobe Flash offer in category 185 with "Das
+  Artikelmerkmal Produktart fehlt" (error 21919303); the draft had invented 13 specifics of
+  its own, none named "Produktart":
+  - eBay's list per category (name, required/recommended, only listed values or free text,
+    one or several values, the values) is fetched once per session (src/main/ebay/taxonomy.ts
+    `aspectsForCategory`, mapping in src/shared/ebay/aspects.ts).
+  - A small text-only AI call (no pictures, about 3 cents, counted in the cap of Id 23) gets
+    what is known about the article and eBay's required and recommended specifics, with up to
+    60 values each (150 for required ones: eBay sorts alphabetically and with 60 the AI never
+    saw "Webdesign / HTML-Editoren" among the 79 of "Produktart"), and returns values under
+    eBay's exact names (prompt and checks in src/shared/ai/aspects.ts, tested). Unknown names,
+    values outside a selection-only list and any EAN are dropped.
+  - Merge: eBay-named values replace mine of the same name (case does not matter), the AI's
+    other specifics stay as extra information for buyers, the EAN from the barcode (Id 31)
+    stays exactly as it is; eBay's specifics first in eBay's order, then the rest.
+  - When: after every draft round once the offer has an eBay category (also when I picked it,
+    since a round replaces the specifics), right after I pick another category by hand, and
+    on "Merkmale von der KI ausfüllen lassen" in Kategorie & Merkmale. A failure there never
+    fails the round; eBay's own check still catches a gap.
+  - The offer remembers the required names of its category (`requiredAspects`); the
+    Zusammenfassung lists each missing or empty one ("Pflichtmerkmal „Produktart“ fehlt") and
+    blocks "Bei eBay anlegen". Offers from before (the Adobe Flash draft) learn the list when
+    Kategorie & Merkmale or the Zusammenfassung opens, without an AI call.
+  - Kategorie & Merkmale shows the specifics as rows (name, value) instead of the text field:
+    missing required ones come first with an empty value and "Pflicht", values of specifics
+    eBay knows offer eBay's values as suggestions.
+  Verified 2026-11-29 on the Adobe Flash draft against production (hidden Electron probe with
+  the real code): 19 aspects for 185, required Marke and Produktart; before the fill the check
+  reports "Produktart" missing, after it nothing. The AI chose "Produktart: Multimedia-
+  Werkzeuge" (twice, also when the Webdesign values were in the list), "Marke: Adobe
+  Systems" and seven recommended ones; 5300-6100 input and 255 output tokens, 0.03 USD. The
+  page itself was rendered hidden with a stubbed AI answer and fits the window. Then the whole
+  path with eBay's validation (VerifyAddItem, creates nothing): the draft as it was is refused
+  with error 21919303; after the fill ("Produktart: Webdesign / HTML-Editoren" in that run) it
+  passes. An offer in a category without required specifics (the DFB glasses) passes before
+  and after. Not verified: the round and the buttons in the running app.
 - Category mapping detail [decided 2026-10-28, changed the same day]: the AI returns 2-4
   category search terms with every draft. After a round the app asks eBay for suggestions with
   the title, those terms and the AI path's last segment, merges them (max 20 candidates) and
@@ -141,8 +177,8 @@ Name: Item identification and offer drafting [decided]
     word (`fitTitle`, tested). Tried on both existing offers: the jigsaw title went from 66
     to 80 characters and gained "3 Sägeblätter".
   - Item specifics: 65 characters per value (see Id 11). eBay defines its own specifics per
-    category (get_item_aspects_for_category: 13 for jigsaws, only Marke required); the AI
-    still names specifics freely. Open: let it fill eBay's own list for the category.
+    category (get_item_aspects_for_category: 13 for jigsaws, only Marke required); the draft
+    names specifics freely, a second call fills eBay's own list (built 2026-11-29, above).
   - Description: phones show a summary, the first 250 characters eBay finds most relevant or
     up to 800 of my own; the app's description is short and starts with the facts, which fits.
 - Listing text style [decided 2026-10-27]:

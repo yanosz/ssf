@@ -42,6 +42,22 @@ export interface EbayCategory {
   path: string
 }
 
+/**
+ * An item specific ebay.de defines for a category (Taxonomy API get_item_aspects_for_category,
+ * Id 5). Only specifics with exactly these names count; eBay refuses a listing without the
+ * required ones.
+ */
+export interface CategoryAspect {
+  name: string
+  required: boolean
+  recommended: boolean
+  /** Only the listed values are accepted; otherwise they are examples and free text is fine. */
+  selectionOnly: boolean
+  /** Several values are allowed. */
+  multi: boolean
+  values: string[]
+}
+
 /** An item condition eBay allows in a category, e.g. 3000 "Gebraucht". */
 export interface ConditionOption {
   id: string
@@ -142,6 +158,11 @@ export interface Offer {
   description: string
   categoryPath: string
   aspects: { name: string; value: string }[]
+  /**
+   * Names of the item specifics eBay requires in the category with this id (Id 5); a list for
+   * another category is stale. Absent in offers from before this check.
+   */
+  requiredAspects?: { categoryId: string; names: string[] } | null
   dimensionsCm: { length: number; width: number; height: number } | null
   weightKg: number | null
   /** Every AI round so far (Id 19); the last one produced the current fields. */

@@ -283,6 +283,42 @@ button.danger {
   user-select: text;
 }
 
+/* Kategorie & Merkmale: one row per item specific; scrolls inside so the page does not (Id 28) */
+.aspects {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.aspect-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 400px;
+  overflow-y: auto;
+}
+
+.aspect-row {
+  display: grid;
+  grid-template-columns: 2fr 3fr 52px;
+  gap: 6px;
+  align-items: center;
+}
+
+.item-step .aspect-row input {
+  margin-top: 0;
+}
+
+.item-step .aspect-row input.missing {
+  border-color: var(--color-danger);
+}
+
+.required-mark {
+  font-size: 12px;
+  color: var(--color-danger);
+}
+
 .conditions {
   display: flex;
   flex-direction: column;

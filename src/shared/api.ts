@@ -2,6 +2,7 @@ import type { EbayPicture } from './pictureVariant'
 import type { SpellMatch } from './spellcheck'
 import type {
   AppConfig,
+  CategoryAspect,
   ConditionOption,
   DurationDays,
   EbayAuthStatus,
@@ -51,6 +52,10 @@ export interface Api {
   searchCategories(query: string): Promise<EbayCategory[]>
   /** Condition values eBay allows in a category (Id 6). */
   getConditions(categoryId: string): Promise<ConditionOption[]>
+  /** Item specifics eBay defines for a category, required ones marked (Id 5). */
+  getCategoryAspects(categoryId: string): Promise<CategoryAspect[]>
+  /** Has the AI fill eBay's specifics of the offer's category; returns the saved offer (Id 5). */
+  fillAspects(offerId: string): Promise<Offer>
   /** Fetches comps and runs the AI price proposal; returns the updated, saved offer (Id 7). */
   proposePrice(offerId: string): Promise<Offer>
   /** Remembers the auction duration for the next offer. */
@@ -129,6 +134,8 @@ export const IPC = {
   offerUpdated: 'offers:updated',
   searchCategories: 'ebay:search-categories',
   getConditions: 'ebay:conditions',
+  getCategoryAspects: 'ebay:category-aspects',
+  fillAspects: 'offers:fill-aspects',
   proposePrice: 'offers:propose-price',
   rememberDuration: 'config:remember-duration',
   rememberShipByDate: 'config:remember-ship-by-date',

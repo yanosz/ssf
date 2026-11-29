@@ -1,4 +1,5 @@
-import type { ConditionOption, EbayCategory } from '@shared/types'
+import { toCategoryAspects, type EbayAspectsResponse } from '@shared/ebay/aspects'
+import type { CategoryAspect, ConditionOption, EbayCategory } from '@shared/types'
 import { ebayGet } from './client'
 
 /** Category tree of ebay.de, looked up once. */
@@ -55,4 +56,26 @@ export async function conditionsForCategory(categoryId: string): Promise<Conditi
     id: c.conditionId,
     name: c.conditionDescription
   }))
+}
+
+/** Aspect lists per category id; they hardly change, so once per session is enough. */
+const aspectCache = new Map<string, Promise<CategoryAspect[]>>()
+
+/** Item specifics ebay.de defines for a category, required ones marked (Id 5). */
+export function aspectsForCategory(categoryId: string): Promise<CategoryAspect[]> {
+  let cached = aspectCache.get(categoryId)
+  if (!cached) {
+    cached = categoryTreeId()
+      .then((tree) =>
+        ebayGet<EbayAspectsResponse>(
+          `/commerce/taxonomy/v1/category_tree/${tree}/get_item_aspects_for_category`,
+          { category_id: categoryId }
+        )
+      )
+      .then(toCategoryAspects)
+    // a failed call is asked again next time instead of being remembered
+    cached.catch(() => aspectCache.delete(categoryId))
+    aspectCache.set(categoryId, cached)
+  }
+  return cached
 }

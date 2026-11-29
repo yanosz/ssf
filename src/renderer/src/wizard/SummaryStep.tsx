@@ -14,6 +14,7 @@ import { handlingDaysFor, parseIsoDate } from '@shared/shipping/handling'
 import type { ConditionOption, EbaySet, Offer } from '@shared/types'
 import { api } from '../api'
 import { EbayPictureThumbnail } from '../components/EbayPictureThumbnail'
+import { useCategoryAspects } from '../hooks/useCategoryAspects'
 
 interface Props {
   offer: Offer
@@ -70,6 +71,8 @@ export function SummaryStep({ offer, onChange }: Props): React.JSX.Element {
     () => api.onOfferUpdated((updated) => updated.id === offer.id && onChange(updated)),
     [offer.id, onChange]
   )
+  // an offer that does not know eBay's required specifics yet learns them here (Id 5)
+  useCategoryAspects(offer, onChange)
   const categoryId = offer.ebayCategory?.id
   useEffect(() => {
     if (!categoryId) return

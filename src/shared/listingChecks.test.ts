@@ -43,6 +43,32 @@ describe('listingProblems', () => {
       listingProblems({ ...ready, pictureIds, ebaySet: { ...ebaySet, use: false } })
     ).toHaveLength(1)
   })
+  it("names required specifics eBay's category list has and the offer lacks", () => {
+    const requiredAspects = { categoryId: '1', names: ['Marke', 'Produktart'] }
+    const aspects = [
+      { name: 'Marke', value: 'Adobe' },
+      { name: 'Produktart', value: '' }
+    ]
+    expect(listingProblems({ ...ready, aspects, requiredAspects })).toEqual([
+      'Pflichtmerkmal „Produktart“ fehlt (Schritt Kategorie & Merkmale).'
+    ])
+    expect(
+      listingProblems({
+        ...ready,
+        aspects: [{ name: 'produktart', value: 'DTP' }],
+        requiredAspects
+      })
+    ).toEqual(['Pflichtmerkmal „Marke“ fehlt (Schritt Kategorie & Merkmale).'])
+    // without a list, or with the list of another category, eBay's own check has to do
+    expect(listingProblems({ ...ready, aspects })).toEqual([])
+    expect(
+      listingProblems({
+        ...ready,
+        aspects,
+        requiredAspects: { ...requiredAspects, categoryId: '2' }
+      })
+    ).toEqual([])
+  })
   it('enforces the Sofort-Kaufen rule', () => {
     expect(listingProblems({ ...ready, buyNowPriceEur: 25 })).toEqual([
       'Sofort-Kaufen muss mindestens 26 € sein.'

@@ -82,6 +82,10 @@ Findings that change the plan:
 - **Required aspects**: publish fails with "Das Artikelmerkmal Batterie inklusive fehlt".
   `get_item_aspects_for_category` lists required ones (here: Marke, Batterie inklusive, Spannung)
   with allowed values. The AI must fill required aspects; the app validates before publishing.
+  Production, 2026-11-29: category 185 (Software > Web & Desktop Publishing) has 19 aspects,
+  48 kB with `Accept-Language: de-DE`; required Marke (609 values) and Produktart (79), both
+  FREE_TEXT, so the values are examples. Values may contain commas ("Apple Mac OS X 10.5,
+  Leopard"). Built in the app, see docs/reqs.txt Id 5.
 - **listingStartDate limits** (tested 2026-10-28): a date in the past is rejected when creating
   the offer (error 25752 "listingStartDate provided is invalid"); publish with a start more than
   21 days ahead fails (error 25016 "zu weit in der Zukunft"); 21 days works (listing
