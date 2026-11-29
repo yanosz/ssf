@@ -895,7 +895,18 @@ For things that cannot be shipped: Kleinanzeigen is local, so an ad there is pic
 - Built: button "Bei Kleinanzeigen einstellen …" in the Zusammenfassung, for any offer with a
   title and pictures, also one that never goes to eBay (src/main/kleinanzeigen.ts,
   src/shared/kleinanzeigen.ts with tests). An offer that is also on eBay asks first.
-  - Window with its own lasting session, so I log in once.
+  - Two steps [decided 2026-11-29, after the first real try]: first a login, as with eBay, in
+    a window of its own ("Bei Kleinanzeigen anmelden…" in Einstellungen, or by itself before
+    the first ad). I log in and answer the cookie banner there; the window closes by itself
+    and the session is kept. Then the form opens in a session that is ready.
+  - The cookie banner is mine to answer; the app never clicks it. It is a modal dialog that
+    appears about half a second after the page and locks the form. The first version typed
+    into it and lost input. Now the typing waits until the banner is answered (2.5 s without
+    a banner count as "none comes"), starts over if the form reloads (declining goes over a
+    settings page), and repeats once if the banner still comes in the middle.
+  - The window can always be closed. A form with text in it asks "leave the page?"; Electron
+    shows no such question and keeps the window open, and with it the whole app on quitting
+    (I had to force-quit). The window now overrides that.
   - Title cut to 65 characters at a word; description as plain text (bullets, text, condition,
     "Lieferumfang wie abgebildet.", "Nur Abholung.", the private-sale line of Id 11).
   - Price: the estimated market value of the price proposal in whole euros as "VB", else my
@@ -907,6 +918,10 @@ For things that cannot be shipped: Kleinanzeigen is local, so an ad there is pic
   - After I publish, Kleinanzeigen's confirmation page gives the ad number; the offer keeps it
     and the Zusammenfassung shows it.
 - Verified 2026-11-29: the filling code against a local copy of the form's structure (all
-  fields set, also with the window in the background, nothing submitted). Not yet seen: the
+  fields set, also with the window in the background, waiting for a banner that comes before the
+  typing, nothing submitted; a banner in the middle did not disturb the local copy, so the
+  repeat after a late banner is untested); that a page with unsaved input keeps a window open and
+  the override closes it; the login step on the real site as far as the login page (status
+  "not logged in", window opens, closing it reports "not logged in"). Not yet seen: the
   button in the running app on the real site, a passkey login in the window, and the
   confirmation page (its address is taken from the open-source kleinanzeigen-bot, untested).

@@ -29,5 +29,13 @@ Setting `value` from script is not enough for the React fields; typed text via `
 taken. The field names of a category differ (`attributeMap[kueche_esszimmer.versand]` here), so
 find them by id or label, not by name.
 
+The cookie banner is `<dialog id="gdpr-banner" aria-modal="true">` with `#gdpr-banner-accept`
+("Alle akzeptieren") and a link to decline, which goes to `/gdpr?redirectTo=…` and loads the
+form again afterwards. It appeared 0.6 s after `did-finish-load` and takes the focus; typing
+while it is open is lost.
+
+A filled form sets `beforeunload`. Electron then cancels `window.close()` without any prompt,
+which also blocks `app.quit()`; handle `will-prevent-unload` with `event.preventDefault()`.
+
 `capturePage()` returns an old frame while the window is covered by another one; read the DOM
 to check a result.

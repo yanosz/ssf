@@ -72,6 +72,10 @@ export interface Api {
   discardListing(offerId: string): Promise<Offer>
   /** Kleinanzeigen (Id 32): opens their form in a window and fills it; I publish it myself. */
   openKleinanzeigen(offerId: string): Promise<void>
+  /** Kleinanzeigen session: logged in or not, the login window, forgetting the session. */
+  kleinanzeigenStatus(): Promise<boolean>
+  kleinanzeigenLogin(): Promise<boolean>
+  kleinanzeigenLogout(): Promise<boolean>
   openExternal(url: string): Promise<void>
   /** Spellcheck (Id 27): findings for a text via the configured LanguageTool server. */
   spellcheck(text: string): Promise<SpellMatch[]>
@@ -138,6 +142,9 @@ export const IPC = {
   publishNow: 'offers:publish-now',
   discardListing: 'offers:discard-listing',
   openKleinanzeigen: 'offers:open-kleinanzeigen',
+  kleinanzeigenStatus: 'kleinanzeigen:status',
+  kleinanzeigenLogin: 'kleinanzeigen:login',
+  kleinanzeigenLogout: 'kleinanzeigen:logout',
   openExternal: 'shell:open-external',
   spellcheck: 'spellcheck:check',
   saveLanguageToolUrl: 'config:save-languagetool-url',

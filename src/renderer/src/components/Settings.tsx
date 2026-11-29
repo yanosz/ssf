@@ -41,6 +41,8 @@ const KEY_FIELDS = [
 
 export function Settings({ config, onChange }: Props): React.JSX.Element {
   const [status, setStatus] = useState<EbayAuthStatus | null>(null)
+  // Kleinanzeigen (Id 32): null while the session is being checked
+  const [kleinanzeigen, setKleinanzeigen] = useState<boolean | null>(null)
   const [busy, setBusy] = useState(false)
   // login in the system browser (passkey): waiting for the pasted address of eBay's last page
   const [browserLogin, setBrowserLogin] = useState(false)
@@ -53,6 +55,7 @@ export function Settings({ config, onChange }: Props): React.JSX.Element {
 
   useEffect(() => {
     api.ebayStatus().then(setStatus)
+    api.kleinanzeigenStatus().then(setKleinanzeigen)
     api.secretsStatus().then(setSecrets)
     api.pictureFolderStatus().then(setFolder)
   }, [])
@@ -320,6 +323,43 @@ export function Settings({ config, onChange }: Props): React.JSX.Element {
             onBlur={() => api.saveSeller(seller).then(onChange)}
           />
         </label>
+      </div>
+      <h3>Kleinanzeigen</h3>
+      <p>
+        Anmeldung:{' '}
+        <strong>
+          {kleinanzeigen === null ? '…' : kleinanzeigen ? 'angemeldet' : 'nicht angemeldet'}
+        </strong>
+        <span className="muted">
+          {' '}
+          Im Anmeldefenster einloggen und den Cookie-Hinweis beantworten; es schließt sich dann von
+          selbst. Danach füllt „Bei Kleinanzeigen einstellen …“ das Formular ohne Umweg aus.
+        </span>
+      </p>
+      <div className="row">
+        {kleinanzeigen ? (
+          <button
+            disabled={busy}
+            onClick={() =>
+              run('Abmelden', async () => setKleinanzeigen(await api.kleinanzeigenLogout()))
+            }
+          >
+            Bei Kleinanzeigen abmelden
+          </button>
+        ) : (
+          <button
+            disabled={busy || kleinanzeigen === null}
+            onClick={() =>
+              run('Anmelden', async () => {
+                const loggedIn = await api.kleinanzeigenLogin()
+                setKleinanzeigen(loggedIn)
+                if (!loggedIn) throw new Error('Fenster ohne Anmeldung geschlossen.')
+              })
+            }
+          >
+            Bei Kleinanzeigen anmelden…
+          </button>
+        )}
       </div>
       <h3>Rechtschreibprüfung</h3>
       <div className="row">
