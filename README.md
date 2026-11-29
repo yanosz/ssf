@@ -7,9 +7,10 @@ Setup: copy `.env.example` to `.env` and fill in the Anthropic and eBay keys (th
 `.env` from the project folder in development; the packaged app takes the same keys under
 Einstellungen > Schlüssel and keeps them in the keychain; if a key is missing the app asks for it
 there on start and says where to find it). Then in Einstellungen: "Bei eBay anmelden…" (eBay's
-login in a window, once), enter PLZ and Ort, "eBay einrichten" (creates the payment and
-no-returns policies once), and optionally the URL of a LanguageTool server for spellchecking
-(click a wavy-underlined word for suggestions).
+login in a window, once; with a passkey use "Im Browser anmelden (Passkey)…" and paste the
+address of eBay's confirmation page back), enter PLZ and Ort, and optionally the URL of a
+LanguageTool server for spellchecking (click a wavy-underlined word for suggestions). The app
+creates the payment and no-returns policies on the eBay account by itself after the login.
 
 Pictures from the iPhone: in the Bilder step click "Handy verbinden" and scan the QR code with
 the iPhone camera once, then put the page on the home screen (Safari > Teilen > Zum
