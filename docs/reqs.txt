@@ -482,23 +482,49 @@ app stops making sense for selling cheap old stuff.
 
 Id: 24
 Type: use-case
-Name: eBay picture variants [decided 2026-10-28]
+Name: eBay pictures made by the AI [decided 2026-10-28, reworked 2026-11-29]
 
-- Every selected picture in the Bilder step has an "Optimieren" button. I decide per picture;
-  nothing is optimised automatically. Pictures I optimised are listed as a second series
-  "Für eBay optimiert" below the originals, in picture order. No toggles, both series visible.
-- The variant is a square cut around the article (eBay shows square thumbnails), with about
-  5 % margin, longest side 1600 px, never below eBay's 500 px minimum where the original
-  allows, JPEG 85. Originals are never touched (Id 4).
-- The AI returns in the same identification round (no extra call) per picture a box around the
-  article as fractions of width/height and, for near-identical pictures, which one is the
-  better one. The box drives the cut; before a round, the largest centred square is used.
-  The duplicate finding is only a hint, shown as a badge "wie Bild n"; worse duplicates are not
-  optimised unless I click them.
-- Uploads to eBay (Id 11) use the variant where I clicked "Optimieren", the original otherwise.
-- Verified 2026-10-28 on the test item: boxes fit the suit on the hanging and the floor shots,
-  label close-ups stay uncropped, the second floor shot is flagged as duplicate of the first.
-  Geometry in src/shared/pictureVariant.ts (tested), rendering in src/main/pictures/variants.ts.
+Reworked after the first real offer on the Mac: I never found "Optimieren" (it sat in the Bilder
+step, but its data only arrives in the Artikel step), the pictures lay on their side, two of
+five showed the same, and the square cut beheaded a long box. Goal now: without any click the
+listing gets pictures that differ, stand upright, show the article and not my desk, and start
+with one really attractive title picture.
+
+- The AI does not edit pictures. In the identification round it already runs (no extra call)
+  it returns instructions, and the app does the pixel work:
+  - order, best picture first;
+  - per picture a box around the article, the turn (0/90/180/270) that makes it upright (a
+    phone held flat over a table loses its orientation), its judgement of light (ok, too dark,
+    too bright) and colour cast (none, warm, cool), and which better picture it duplicates;
+  - optionally a composed title picture: a cut-out, possibly a zoomed-in part, when no photo
+    shows the article large and without surroundings;
+  - up to two close-ups (type plate, technical data, a defect) cut out as pictures of their own.
+- What the app makes of it (src/shared/pictureVariant.ts `ebayPictures`, one list used by the
+  Bilder step, the Zusammenfassung and the upload): composed title picture first, then the
+  selected pictures, then the close-ups, at most 12. A cut-out that covers more than 70 % the
+  same area as its source picture is left out.
+- On by default [changed 2026-11-29, was: nothing optimised automatically]: after a round every
+  picture is optimised and near-identical pictures are deselected (they stay in the pane with a
+  badge "abgewählt: wie Bild n" and can be clicked back in). "Optimiert ✓" on a picture switches
+  it back to the original; "Entfernen" drops a composed picture. My choice survives later rounds.
+- The cut keeps the box's shape plus 5 % margin [changed 2026-11-29, was a square], longest side
+  1600 px, no side below eBay's 500 px where the original allows, JPEG 85. eBay fits any shape
+  into its square frame. Originals are never touched (Id 4).
+- Light and colour (src/shared/pictureTone.ts, tested): the AI only says whether something is
+  off; how much to correct is measured from the picture and kept mild, because a listing must
+  show the article's real colours. Flat pictures are stretched (at most a quarter), a gamma curve
+  moves the median brightness towards the middle when the AI calls the picture too dark or too
+  bright, a colour cast is taken out halfway and by at most 8 % per channel, and only if the
+  measurement agrees with the AI.
+- Verified 2026-11-29 with one real round on the five Casalux pictures: three kept (front, back
+  turned by 180 degrees, side with the technical data), two near-identical ones deselected, one
+  close-up "Technische Daten", no composed title picture because the cut front already is one.
+  About 11300 input and 2000 output tokens, roughly 9 cents per round (Id 13 measured 4 cents
+  before the pictures carried this much). Not yet seen: the pages in the running app.
+- Considered and not needed: handing the pictures to Claude Code in a temporary folder with
+  tools to edit them. The API round covers it; that stays the last resort.
+- Geometry in src/shared/pictureVariant.ts, turning in src/shared/pictureOrientation.ts,
+  rendering in src/main/pictures/variants.ts, prompt and schema in src/shared/ai/draft.ts.
 
 Id: 25
 Type: non-functional

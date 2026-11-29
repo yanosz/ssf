@@ -49,6 +49,11 @@ function orientationInExif(view: DataView, start: number, length: number): numbe
   return null
 }
 
+/** The EXIF orientation that stands for "turn this many degrees clockwise to view". */
+export function orientationForRotation(degrees: number): number {
+  return degrees === 90 ? 6 : degrees === 180 ? 3 : degrees === 270 ? 8 : 1
+}
+
 export interface Pixels {
   /** 4 bytes per pixel, row by row. */
   pixels: Uint8Array

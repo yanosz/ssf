@@ -1,5 +1,6 @@
 import type { DraftRound } from './ai/draft'
 import type { CropBox } from './pictureVariant'
+import type { PictureTone } from './pictureTone'
 
 /** A picture file in the watched folder. Keyed by a hash of its absolute path. */
 export interface Picture {
@@ -17,14 +18,34 @@ export interface Picture {
   sizeBytes: number
 }
 
-/** Per selected picture: my choice to optimise it for eBay, plus the AI's hints (Id 24). */
+/** How far a picture has to be turned clockwise to stand upright, in degrees. */
+export type Rotation = 0 | 90 | 180 | 270
+
+/** Per selected picture: whether it is optimised for eBay, plus what the AI found (Id 24). */
 export interface PictureVariant {
-  /** I clicked "Optimieren" on this picture; the eBay variant is used instead of the original. */
+  /**
+   * The eBay variant (turned, cut to the article) is used instead of the original. On by default
+   * once the AI looked at the picture; "Optimieren" on the picture switches it.
+   */
   enabled: boolean
   /** Article bounds proposed by the AI; null until a round ran or if the article fills the picture. */
   crop: CropBox | null
-  /** Id of the better picture showing the same thing, as a hint; null otherwise. */
+  /** Id of the better picture showing the same thing; null otherwise. */
   duplicateOf: string | null
+  /** Turn the AI asks for so the article stands upright (phone held flat); absent means none. */
+  rotate?: Rotation
+  /** The AI's judgement of light and colour cast; absent means nothing to correct. */
+  tone?: PictureTone
+}
+
+/** A close-up the AI proposes to cut out of a selected picture as a picture of its own (Id 24). */
+export interface PictureDetail {
+  pictureId: string
+  crop: CropBox
+  /** What it shows, one to three words, e.g. "Typenschild". */
+  label: string
+  /** The title picture the AI composed: goes first instead of last. */
+  hero?: boolean
 }
 
 /** An ebay.de leaf category. */
@@ -112,6 +133,8 @@ export interface Offer {
   pictureIds: string[]
   /** Which pictures get an eBay variant, with the AI's crop and duplicate hints (Id 24). */
   pictureVariants: Record<string, PictureVariant>
+  /** Close-ups cut out of selected pictures, appended after them on eBay; absent in old offers. */
+  pictureDetails?: PictureDetail[]
   /** Editable item fields; filled from the AI draft, then edited by me. */
   identification: string
   title: string

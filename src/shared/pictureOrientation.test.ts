@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { exifOrientation, turnUpright } from './pictureOrientation'
+import { exifOrientation, orientationForRotation, turnUpright } from './pictureOrientation'
 
 /** A minimal JPEG start: SOI, optional JFIF block, an EXIF block with one Orientation entry. */
 function jpegWithOrientation(value: number, little: boolean, withJfif = false): Uint8Array {
@@ -68,6 +68,11 @@ describe('turnUpright', () => {
     expect(turned(4).values).toEqual([4, 5, 6, 1, 2, 3])
     expect(turned(5)).toEqual({ values: [1, 4, 2, 5, 3, 6], width: 2, height: 3 })
     expect(turned(7)).toEqual({ values: [6, 3, 5, 2, 4, 1], width: 2, height: 3 })
+  })
+  it('turns clockwise by the degrees the AI asks for', () => {
+    expect([0, 90, 180, 270, 45].map(orientationForRotation)).toEqual([1, 6, 3, 8, 1])
+    const result = turnUpright(stored(), 3, 2, orientationForRotation(90))
+    expect([...new Uint32Array(result.pixels.buffer, 0, 6)]).toEqual([4, 1, 5, 2, 6, 3])
   })
   it('copes with pixel bytes that do not start on a word boundary', () => {
     const shifted = new Uint8Array(25)

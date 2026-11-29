@@ -2,12 +2,12 @@ import { useEffect, useState } from 'react'
 import { formatUsd } from '@shared/ai/cost'
 import { listingProblems, scheduledStart } from '@shared/listingChecks'
 import { composeDescription } from '@shared/listingText'
+import { ebayPictures } from '@shared/pictureVariant'
 import { estimateShipping, resolveTier } from '@shared/shipping/dhl'
 import { handlingDaysFor, parseIsoDate } from '@shared/shipping/handling'
 import type { ConditionOption, Offer } from '@shared/types'
 import { api } from '../api'
-import { Thumbnail } from '../components/Thumbnail'
-import { VariantThumbnail } from '../components/VariantThumbnail'
+import { EbayPictureThumbnail } from '../components/EbayPictureThumbnail'
 
 interface Props {
   offer: Offer
@@ -101,13 +101,9 @@ export function SummaryStep({ offer, onChange }: Props): React.JSX.Element {
         </dl>
         <div>
           <ul className="summary-pictures">
-            {offer.pictureIds.map((id, i) => (
-              <li key={id} className={i === 0 ? 'hero' : ''}>
-                {offer.pictureVariants[id]?.enabled ? (
-                  <VariantThumbnail offerId={offer.id} pictureId={id} />
-                ) : (
-                  <Thumbnail pictureId={id} alt="" />
-                )}
+            {ebayPictures(offer).map((spec, i) => (
+              <li key={JSON.stringify(spec)} className={i === 0 ? 'hero' : ''}>
+                <EbayPictureThumbnail offerId={offer.id} index={i} />
               </li>
             ))}
           </ul>

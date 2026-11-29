@@ -62,7 +62,8 @@ export async function requestDraft(
 
   const response = await getClient().messages.parse({
     model: MODEL,
-    max_tokens: 4000,
+    // thinking counts towards this; the draft itself is about 2000 tokens
+    max_tokens: 8000,
     system: DRAFT_SYSTEM_PROMPT,
     messages,
     output_config: { format: zodOutputFormat(ItemDraftSchema) }

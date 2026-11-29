@@ -24,7 +24,8 @@ export interface Api {
   /** JPEG thumbnail as data URL, or null if the file cannot be decoded. */
   getThumbnail(pictureId: string): Promise<string | null>
   /** Thumbnail of the eBay variant (cropped, square) of a picture in an offer (Id 24). */
-  getVariantThumbnail(offerId: string, pictureId: string): Promise<string | null>
+  /** Preview of the n-th picture as it goes to eBay (index into ebayPictures of the offer). */
+  getEbayPictureThumbnail(offerId: string, index: number): Promise<string | null>
   onPicturesChanged(listener: (pictures: Picture[]) => void): () => void
   listOffers(): Promise<Offer[]>
   createOffer(): Promise<Offer>
@@ -99,7 +100,7 @@ export const IPC = {
   pictureFolderStatus: 'pictures:folder-status',
   listPictures: 'pictures:list',
   getThumbnail: 'pictures:thumbnail',
-  getVariantThumbnail: 'pictures:variant-thumbnail',
+  getEbayPictureThumbnail: 'pictures:ebay-thumbnail',
   picturesChanged: 'pictures:changed',
   listOffers: 'offers:list',
   createOffer: 'offers:create',

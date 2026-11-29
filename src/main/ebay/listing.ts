@@ -4,7 +4,8 @@ import { errorText } from '@shared/ebay/xml'
 import { scheduledStart } from '@shared/listingChecks'
 import type { Offer, Picture } from '@shared/types'
 import { loadConfig } from '../config'
-import { renderUpload, imageSize } from '../pictures/variants'
+import { ebayPictures } from '@shared/pictureVariant'
+import { renderEbayPicture, imageSize } from '../pictures/variants'
 import * as store from '../store'
 import { userAccessToken } from './auth'
 import { tradingCall, tradingEnv, uploadPicture } from './trading'
@@ -31,24 +32,24 @@ async function setupOrThrow(): Promise<{
   return { ...config.seller, ...config.ebaySetup }
 }
 
-/** Uploads the offer's pictures (variants where chosen) and returns eBay-hosted URLs. */
+/** Uploads the offer's pictures as ebayPictures lists them and returns eBay-hosted URLs. */
 async function uploadPictures(
   offer: Offer,
   pictures: Map<string, Picture>,
   token: string
 ): Promise<string[]> {
   const urls: string[] = []
-  for (const id of offer.pictureIds.slice(0, 12)) {
-    const picture = pictures.get(id)
+  for (const [index, spec] of ebayPictures(offer).entries()) {
+    const picture = pictures.get(spec.pictureId)
     if (!picture) throw new Error('Ein Bild ist nicht mehr im Ordner.')
-    const jpeg = await renderUpload(picture, offer.pictureVariants[id] ?? null)
+    const jpeg = await renderEbayPicture(picture, spec)
     const { width, height } = imageSize(jpeg)
     if (Math.max(width, height) < 500) {
       throw new Error(
         `Bild „${picture.fileName}“ ist zu klein für eBay (${width} × ${height} px, mindestens 500 px).`
       )
     }
-    urls.push(await uploadPicture(jpeg, `${offer.id}-${id}`, token))
+    urls.push(await uploadPicture(jpeg, `${offer.id}-${index}`, token))
   }
   return urls
 }

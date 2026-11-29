@@ -763,3 +763,35 @@ button.danger {
   word-break: break-all;
   user-select: text;
 }
+
+/* Pictures as they go to eBay: shown whole (they are no longer square), in one compact row. */
+.thumb.thumb-whole,
+.summary-pictures .thumb.thumb-whole {
+  object-fit: contain;
+}
+
+.ebay-pictures {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ebay-pictures li {
+  position: relative;
+  width: 112px;
+  height: 112px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--color-background-soft);
+}
+
+.ebay-pictures .remove {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  font-size: 11px;
+  padding: 2px 6px;
+}

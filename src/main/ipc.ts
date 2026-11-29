@@ -40,7 +40,8 @@ import { conditionsForCategory, suggestCategories } from './ebay/taxonomy'
 import { getThumbnailDataUrl } from './pictures/thumbnails'
 import { saveSecrets, secretsStatus } from './secrets'
 import { spellcheck, testLanguageTool } from './spellcheck'
-import { variantThumbnailDataUrl } from './pictures/variants'
+import { ebayPictureThumbnail } from './pictures/variants'
+import { ebayPictures } from '@shared/pictureVariant'
 import * as store from './store'
 
 let pictures = new Map<string, Picture>()
@@ -159,18 +160,15 @@ export async function registerIpc(): Promise<void> {
   })
 
   ipcMain.handle(
-    IPC.getVariantThumbnail,
-    async (_event, offerId: string, pictureId: string): Promise<string | null> => {
-      const picture = pictures.get(pictureId)
-      if (!picture) return null
+    IPC.getEbayPictureThumbnail,
+    async (_event, offerId: string, index: number): Promise<string | null> => {
       try {
-        const offer = await store.getOffer(offerId)
-        return await variantThumbnailDataUrl(
-          picture,
-          offer.pictureVariants[pictureId]?.crop ?? null
-        )
+        const spec = ebayPictures(await store.getOffer(offerId))[index]
+        const picture = spec && pictures.get(spec.pictureId)
+        if (!picture) return null
+        return await ebayPictureThumbnail(picture, spec)
       } catch (error) {
-        console.error('variant failed', picture.path, error)
+        console.error('eBay picture preview failed', offerId, index, error)
         return null
       }
     }

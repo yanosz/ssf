@@ -41,6 +41,8 @@ export function PictureGrid({
         const used = usedElsewhere.get(picture.id) ?? 0
         const variant = variants[picture.id]
         const duplicateOf = variant?.duplicateOf ? selected.indexOf(variant.duplicateOf) : -1
+        // the AI deselected it because a selected picture shows the same (Id 24)
+        const leftOut = position < 0 && duplicateOf >= 0
         return (
           <li
             key={picture.id}
@@ -57,6 +59,14 @@ export function PictureGrid({
                 title="Zeigt laut KI dasselbe wie das andere Bild"
               >
                 wie Bild {duplicateOf + 1}
+              </span>
+            )}
+            {leftOut && (
+              <span
+                className="badge badge-duplicate"
+                title="Von der KI abgewählt, weil es fast dasselbe zeigt. Anklicken, um es trotzdem zu verwenden."
+              >
+                abgewählt: wie Bild {duplicateOf + 1}
               </span>
             )}
             <span className="picture-caption">{formatDate(picture.takenAt)}</span>
