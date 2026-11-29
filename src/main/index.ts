@@ -1,4 +1,4 @@
-import { app, session, shell, BrowserWindow } from 'electron'
+import { app, screen, session, shell, BrowserWindow } from 'electron'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
@@ -6,13 +6,16 @@ import { loadConfig, saveConfig } from './config'
 import { applyDefaultEbayEnv, loadDotEnv } from './env'
 import { applyStoredSecrets } from './secrets'
 import { registerIpc, shutdownIpc } from './ipc'
+import { startBounds } from '@shared/windowBounds'
 
 async function createWindow(): Promise<void> {
   const { windowBounds } = await loadConfig()
+  // the display the window was on last time, otherwise the one I am working on right now
+  const display = windowBounds
+    ? screen.getDisplayMatching(windowBounds)
+    : screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
   const mainWindow = new BrowserWindow({
-    width: 960,
-    height: 800,
-    ...(windowBounds ?? {}),
+    ...startBounds(display.workArea, windowBounds),
     show: false,
     autoHideMenuBar: true,
     ...(process.platform === 'linux' ? { icon } : {}),

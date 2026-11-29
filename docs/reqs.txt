@@ -582,6 +582,11 @@ two pages with grouped content instead of making it scrollable. Applied 2026-10-
 Versand are two pages, Artikel (identification, title, bullets, description, correction) and
 Kategorie & Merkmale (eBay category, item specifics, size/weight estimate) are two pages.
 Checked for every new page, together with Id 25.
+Window size [changed 2026-11-29]: the window used to open at a fixed 960x800, the size of the
+Linux dev window, so pages scrolled on the Mac although the screen had room. Without a size I
+chose myself it now opens at the full usable height of its display and up to 1400 px wide; a
+window I resized is restored as before (src/shared/windowBounds.ts, tested). Not yet measured:
+whether every page fits the MacBook's built-in display at that size.
 
 Id: 29
 Type: use-case
