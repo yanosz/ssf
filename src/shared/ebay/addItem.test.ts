@@ -33,10 +33,11 @@ describe('listingInputFromOffer', () => {
     new Date(2026, 10, 6),
     '2026-11-27T10:00:00.000Z'
   )
-  it('maps shipping to Warensendung, Paket and pickup, cheap first', () => {
+  it('maps shipping to the cheapest low-cost option, the cheapest parcel and pickup', () => {
+    // box 35 x 28 x 12 cm, 0.4 kg: Hermes S (5,79) is cheaper than DHL Paket 2 kg (6,19)
     expect(input.shippingServices).toEqual([
       { service: 'DE_DPBuecherWarensendung', costEur: 2.7 },
-      { service: 'DE_DHLPaket', costEur: 6.19 },
+      { service: 'DE_HERMES_PAKET_NAT_SMALL', costEur: 5.79 },
       { service: 'DE_Pickup', costEur: 0 }
     ])
   })

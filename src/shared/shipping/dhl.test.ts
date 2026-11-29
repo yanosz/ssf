@@ -39,7 +39,7 @@ describe('tiers', () => {
     expect(cheapestTier(packed([50, 30, 15], [42, 22, 7]), 1.5, 'cheap')?.id).toBe('paeckchen-m')
     expect(cheapestTier(packed([50, 30, 15], [42, 22, 7]), 1.5, 'insured')?.id).toBe('paket-2')
     expect(cheapestTier(packed([50, 30, 15], [42, 22, 7]), 4, 'cheap')).toBeNull()
-    expect(cheapestTier(packed([50, 30, 15], [42, 22, 7]), 4, 'insured')?.id).toBe('paket-5')
+    expect(cheapestTier(packed([50, 30, 15], [42, 22, 7]), 4, 'insured')?.id).toBe('hermes-m')
     expect(cheapestTier(packed([130, 50, 50], [122, 42, 42]), 5, 'insured')).toBeNull()
   })
 })
@@ -51,12 +51,16 @@ describe('Hermes', () => {
     expect(fitsTier({ lengthCm: 61, widthCm: 40, heightCm: 20 }, 5, hermesM)).toBe(false)
     expect(fitsTier({ lengthCm: 60, widthCm: 40, heightCm: 20 }, 25.5, hermesM)).toBe(false)
   })
-  it('is proposed for heavy things, where it saves at least 2 EUR', () => {
+  it('is proposed whenever it is the cheapest, which grows with the weight', () => {
     // a circular saw in its box: 55 x 30 x 25 cm
     const saw = packed([55, 30, 25], [47, 22, 17])
-    expect(cheapestTier(saw, 4, 'insured')?.id).toBe('paket-5') // 7,69 vs 6,99: DHL stays
-    expect(cheapestTier(saw, 8, 'insured')?.id).toBe('hermes-m') // 10,49 vs 6,99
-    expect(cheapestTier(saw, 18, 'insured')?.id).toBe('hermes-m') // 18,99 vs 6,99
+    expect(cheapestTier(saw, 4, 'insured')?.id).toBe('hermes-m') // 6,99 vs 7,69
+    expect(cheapestTier(saw, 8, 'insured')?.id).toBe('hermes-m') // 6,99 vs 10,49
+    expect(cheapestTier(saw, 18, 'insured')?.id).toBe('hermes-m') // 6,99 vs 18,99
+    // small and light: Hermes S 5,79 beats DHL Paket 2 kg 6,19
+    expect(cheapestTier(packed([30, 20, 12], [22, 12, 4]), 1, 'insured')?.id).toBe('hermes-s')
+    // where DHL is cheaper it stays: a long flat 2 kg parcel
+    expect(cheapestTier(packed([60, 30, 15], [52, 22, 7]), 2, 'insured')?.id).toBe('paket-2')
     expect(cheapestTier(packed([100, 40, 20], [92, 32, 12]), 12, 'insured')?.id).toBe('hermes-l')
   })
   it('steps in where DHL has nothing', () => {
@@ -75,12 +79,13 @@ describe('Hermes', () => {
 
 describe('estimateShipping', () => {
   it('pads the item to a box and an envelope and maps both kinds', () => {
-    // the speed skating suit: 40 x 30 x 6 cm, 0.6 kg -> box 50 x 40 x 16 -> no cheap tier, Paket 5 kg
+    // the speed skating suit: 40 x 30 x 6 cm, 0.6 kg -> box 50 x 40 x 16 -> no cheap tier;
+    // Hermes M (6,99) is cheaper than DHL Paket 5 kg (7,69)
     const estimate = estimateShipping({ length: 40, width: 30, height: 6 }, 0.6)
     expect(estimate?.box).toEqual({ lengthCm: 50, widthCm: 40, heightCm: 16 })
     expect(estimate?.envelope).toEqual({ lengthCm: 42, widthCm: 32, heightCm: 8 })
     expect(estimate?.cheap).toBeNull()
-    expect(estimate?.insured?.id).toBe('paket-5')
+    expect(estimate?.insured?.id).toBe('hermes-m')
   })
   it('finds a Warensendung for a flat light item', () => {
     // a book-sized item 25 x 18 x 2 cm, 0.4 kg -> envelope 27 x 20 x 4 -> Warensendung 1 kg

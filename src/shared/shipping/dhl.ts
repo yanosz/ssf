@@ -5,13 +5,6 @@ import { HERMES_TIERS } from './hermesPrices'
 /** Every tier the app knows, DHL and Hermes. */
 export const SHIPPING_TIERS: ShippingTier[] = [...DHL_TIERS, ...HERMES_TIERS]
 
-/**
- * DHL is the default carrier: I pass a DHL drop-off anyway. Hermes is proposed by itself only
- * when it saves the buyer at least this much, or when no DHL tier fits. In practice that is
- * the heavy things: Hermes charges by size up to 25 kg, DHL by weight.
- */
-export const HERMES_MIN_SAVING_EUR = 2
-
 /** True when a box (length >= width >= height) and weight fit into the tier. */
 export function fitsTier(box: Dimensions, weightKg: number, tier: ShippingTier): boolean {
   const [maxL, maxW, maxH] = tier.maxCm
@@ -26,26 +19,20 @@ export function fitsTier(box: Dimensions, weightKg: number, tier: ShippingTier):
 }
 
 /**
- * The tier of a kind to propose for an item; null when nothing fits. Envelope tiers are checked
- * against the envelope (item + 2 cm), box tiers against the box (item + 10 cm). The cheapest
- * fitting DHL tier, unless Hermes is cheaper by at least HERMES_MIN_SAVING_EUR or DHL has none.
+ * The tier of a kind to propose for an item: the cheapest one it fits into, whatever the
+ * carrier (at the same price DHL, which is listed first); null when nothing fits. Envelope
+ * tiers are checked against the envelope (item + 2 cm), box tiers against the box (item + 10 cm).
  */
 export function cheapestTier(
   packed: { envelope: Dimensions; box: Dimensions },
   weightKg: number,
   kind: TierKind
 ): ShippingTier | null {
-  const cheapestOf = (carrier: ShippingTier['carrier']): ShippingTier | null =>
+  return (
     SHIPPING_TIERS.filter(
-      (tier) =>
-        tier.carrier === carrier &&
-        tier.kind === kind &&
-        fitsTier(packed[tier.packaging], weightKg, tier)
+      (tier) => tier.kind === kind && fitsTier(packed[tier.packaging], weightKg, tier)
     ).sort((a, b) => a.priceEur - b.priceEur)[0] ?? null
-  const dhl = cheapestOf('DHL')
-  const hermes = cheapestOf('Hermes')
-  if (!dhl || !hermes) return dhl ?? hermes
-  return dhl.priceEur - hermes.priceEur >= HERMES_MIN_SAVING_EUR ? hermes : dhl
+  )
 }
 
 export interface ShippingEstimate {

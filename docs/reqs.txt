@@ -210,10 +210,11 @@ Name: Shipping [decided]
   surcharge are left out. eBay services DE_HermesPackchen, DE_HERMES_PAKET_NAT_SMALL / _MEDIUM
   / _LARGE and DE_HermesPaket (XL), taken from GeteBayDetails on ebay.de and each accepted by
   VerifyAddItem, also next to a DHL service.
-  Proposal rule [assumed, to be confirmed by use]: DHL stays the default; Hermes is proposed
-  by itself only when it is at least 2 EUR cheaper for the buyer or no DHL tier fits. So a
-  4 kg parcel stays DHL Paket 5 kg (7,69 vs 6,99), an 8 kg one becomes Hermes M (10,49 vs
-  6,99), and a small heavy thing gets Hermes Päckchen where DHL has no Päckchen above 2 kg.
+  Proposal rule [decided 2026-11-29]: always the cheapest carrier. For each of the two
+  options the app proposes the cheapest tier the item fits into, DHL or Hermes (DHL at the
+  same price). A rule that kept DHL unless Hermes saved 2 EUR was tried first and rejected.
+  So a small 1 kg parcel is Hermes S (5,79 vs 6,19), the 8 kg saw Hermes M (6,99 vs 10,49),
+  and a long flat 2 kg parcel stays DHL Paket 2 kg (6,19 vs 6,99).
   Every Hermes tier can be picked by hand in the Versand step.
 - Shipping goes inline into the listing (Trading API ShippingDetails: DE_DHLPaket or the
   chosen tier at its price, plus DE_Pickup at 0 EUR) together with the per-listing handling
