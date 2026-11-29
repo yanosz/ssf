@@ -127,6 +127,24 @@ Name: Item identification and offer drafting [decided]
 - The AI also returns a confidence level and open questions (what it could not tell from the
   pictures); the Artikel step shows them so I know what to correct or add [decided 2026-10-28].
 - The Artikel step starts the identification by itself on first entry; no extra click.
+- Lengths that work on ebay.de [measured 2026-11-29; the AI proposes everything, so it has to
+  know them]:
+  - Title: limit 80. eBay's Verkäuferportal advises using the 80 characters with the terms
+    buyers search for; real listings do (200 active listings each for "Stichsäge", "LED
+    Lichtleiste", "Akkuschrauber Bosch": median 74 to 79 characters, 27 to 70 % at 78-80,
+    at most 14 % under 50). Result lists and phones cut a title after about 55 characters
+    (GS1 guide for eBay). So the AI aims at 65 to 80 characters: brand, kind of article and
+    model in the first 55, then the strongest true selling points (key data, accessories,
+    "OVP", "unbenutzt"), words separated by spaces only, no fillers and no hype ("top",
+    "wow"). This replaces "Titel: knapp" and is what "catchy" means on eBay: found and
+    clicked, not adjectives. A title the model made too long loses whole words, never half a
+    word (`fitTitle`, tested). Tried on both existing offers: the jigsaw title went from 66
+    to 80 characters and gained "3 Sägeblätter".
+  - Item specifics: 65 characters per value (see Id 11). eBay defines its own specifics per
+    category (get_item_aspects_for_category: 13 for jigsaws, only Marke required); the AI
+    still names specifics freely. Open: let it fill eBay's own list for the category.
+  - Description: phones show a summary, the first 250 characters eBay finds most relevant or
+    up to 800 of my own; the app's description is short and starts with the facts, which fits.
 - Listing text style [decided 2026-10-27]:
   - Auctions (title, description, item specifics) are in German.
   - Description is very brief and factual, no flourish, no marketing language.

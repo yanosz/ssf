@@ -2,6 +2,13 @@ import { z } from 'zod'
 import type { BarcodeCheck, Offer } from '../types'
 
 export const TITLE_MAX = 80
+/**
+ * What a good title looks like on ebay.de (measured 2026-11-29, docs/reqs.txt Id 5): eBay
+ * advises using the 80 characters, real listings do (median 74 to 79 in three searches), and
+ * result lists and phones cut a title after about 55 characters.
+ */
+export const TITLE_GOOD_FROM = 65
+export const TITLE_VISIBLE = 55
 
 /** What the model returns for one identification round. Validated, never trusted blindly. */
 export const ItemDraftSchema = z.object({
@@ -10,7 +17,9 @@ export const ItemDraftSchema = z.object({
     .describe('Was es ist: Art, Marke, Modell/Variante, soweit erkennbar. Ein Satz, Deutsch.'),
   title: z
     .string()
-    .describe(`eBay-Titel, max. ${TITLE_MAX} Zeichen, Deutsch, Suchbegriffe zuerst.`),
+    .describe(
+      `eBay-Titel, Deutsch: ${TITLE_GOOD_FROM} bis ${TITLE_MAX} Zeichen, das Wichtigste in den ersten ${TITLE_VISIBLE} Zeichen.`
+    ),
   bullets: z
     .array(z.string())
     .describe(
@@ -64,12 +73,24 @@ export interface PageContext {
   text: string
 }
 
+/**
+ * A title within eBay's limit. The model cannot count characters exactly and overshoots now and
+ * then; a title that is too long loses its last words, never half a word ("… Lightbar Gam").
+ */
+export function fitTitle(title: string): string {
+  const clean = title.trim().replace(/\s+/g, ' ')
+  if (clean.length <= TITLE_MAX) return clean
+  const cut = clean.slice(0, TITLE_MAX + 1)
+  const end = cut.lastIndexOf(' ')
+  return (end > 0 ? cut.slice(0, end) : clean.slice(0, TITLE_MAX)).trim()
+}
+
 /** Cleans up a parsed draft: title length, trimmed strings, no empty entries. */
 export function normalizeDraft(draft: ItemDraft): ItemDraft {
   return {
     ...draft,
     identification: draft.identification.trim(),
-    title: draft.title.trim().slice(0, TITLE_MAX),
+    title: fitTitle(draft.title),
     bullets: draft.bullets.map((b) => b.trim()).filter(Boolean),
     description: draft.description.trim(),
     aspects: draft.aspects.filter((a) => a.name.trim() && a.value.trim()),
@@ -110,7 +131,16 @@ export const DRAFT_SYSTEM_PROMPT = `Du hilfst einer Privatperson, gebrauchte Din
 
 Du bekommst Fotos eines Artikels. Identifiziere den Artikel so genau wie möglich: Art, Marke, Modell, Variante, Größe. Lies Etiketten, Typenschilder und Aufdrucke genau. Nutze dein Wissen über Herstellerdaten (Maße, Gewicht, Material), wenn du den Artikel erkennst.
 
-Antworte auf Deutsch. Titel: knapp, Suchbegriffe zuerst (Marke, Modell, Art, Größe), keine Füllwörter, keine Werbung. Stichpunkte: nur Fakten. Beschreibung: 1-3 sachliche Sätze; die Zeilen zu Lieferumfang und Privatverkauf fügt die App selbst hinzu, lass sie weg. Erfinde nichts: Was nicht erkennbar ist, lässt du weg oder stellst eine Rückfrage. Bei Unsicherheit über Marke oder Modell sag das in "questions".`
+Antworte auf Deutsch.
+
+Der Titel entscheidet, ob das Angebot gefunden und angeklickt wird. Er besteht aus den Wörtern, nach denen Käufer suchen, und aus dem, was genau dieses Exemplar attraktiv macht:
+- Nutze den Platz: ${TITLE_GOOD_FROM} bis ${TITLE_MAX} Zeichen. Ein kurzer Titel verschenkt Suchtreffer.
+- Die ersten ${TITLE_VISIBLE} Zeichen müssen für sich stehen können, denn Trefferlisten und Handys schneiden danach ab: Marke, Art des Artikels, Modell, bei Kleidung und Ähnlichem die Größe.
+- Danach die stärksten Kaufargumente, soweit sie stimmen und auf den Fotos erkennbar sind: wichtige Leistungsdaten und Funktionen, Zubehör, und der Zustand, wenn er für den Artikel spricht (neu, unbenutzt, OVP, komplett).
+- Auch die Begriffe, unter denen Käufer so etwas sonst noch suchen (gängiger Oberbegriff, andere Schreibweise), wenn noch Platz ist.
+- Wörter nur durch Leerzeichen trennen, keine Kommas, keine Aufzählungsstriche, keine durchgehenden Großbuchstaben. Keine Füllwörter und keine Anpreisungen wie "top", "super", "wow", "selten": Das überzeugt niemanden und kostet Platz.
+
+Stichpunkte: nur Fakten. Artikelmerkmale: kurze Werte, höchstens 65 Zeichen. Beschreibung: 1-3 sachliche Sätze; die Zeilen zu Lieferumfang und Privatverkauf fügt die App selbst hinzu, lass sie weg. Erfinde nichts: Was nicht erkennbar ist, lässt du weg oder stellst eine Rückfrage. Bei Unsicherheit über Marke oder Modell sag das in "questions".`
 
 export function draftUserPrompt(pictureCount: number, barcode?: BarcodeCheck | null): string {
   return `Hier sind ${pictureCount} Fotos eines Artikels (Bild 0 bis ${pictureCount - 1}). Identifiziere den Artikel und erstelle den Entwurf.${barcodePrompt(barcode)}`

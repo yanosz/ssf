@@ -5,6 +5,7 @@ import {
   TITLE_MAX,
   applyDraft,
   barcodePrompt,
+  fitTitle,
   draftUserPrompt,
   normalizeDraft,
   type ItemDraft
@@ -47,6 +48,23 @@ describe('normalizeDraft', () => {
   it('drops empty bullets and aspects', () => {
     expect(normalized.bullets).toEqual(['Marke: Skylar', 'Größe: XL'])
     expect(normalized.aspects).toEqual([{ name: 'Marke', value: 'Skylar' }])
+  })
+})
+
+describe('fitTitle', () => {
+  it('keeps a title within the limit and tidies its spaces', () => {
+    expect(fitTitle('  Workzone  Stichsäge 800 W ')).toBe('Workzone Stichsäge 800 W')
+  })
+  it('drops whole words from a title that is too long', () => {
+    const long =
+      'Casalux LED Lichtleiste 2er Set weiß RGBIC Musikmodus Fernbedienung Lightbar Gaming Deko'
+    expect(fitTitle(long)).toBe(
+      'Casalux LED Lichtleiste 2er Set weiß RGBIC Musikmodus Fernbedienung Lightbar'
+    )
+    // exactly 80 characters ending on a word stays whole
+    const exact = `${'a'.repeat(39)} ${'b'.repeat(40)}`
+    expect(fitTitle(`${exact} mehr`)).toBe(exact)
+    expect(fitTitle('x'.repeat(100))).toHaveLength(TITLE_MAX)
   })
 })
 
