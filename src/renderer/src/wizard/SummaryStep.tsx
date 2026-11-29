@@ -246,6 +246,12 @@ export function SummaryStep({ offer, onChange }: Props): React.JSX.Element {
             <li key={p}>{p}</li>
           ))}
         </ul>
+      ) : proposing ? (
+        // not ready yet: the pictures for eBay are still being composed (the button waits too)
+        <p className="notice busy">
+          <span className="spinner" aria-hidden="true" />
+          Fast fertig: Die KI stellt noch die Bilder für eBay zusammen …
+        </p>
       ) : (
         <p className="notice ok">Alles da. Das Angebot kann bei eBay angelegt werden.</p>
       )}
