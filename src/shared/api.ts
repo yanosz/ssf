@@ -60,6 +60,10 @@ export interface Api {
   /** eBay account (Id 10): login window, logout, status, one-time setup, my location. */
   ebayStatus(): Promise<EbayAuthStatus>
   ebayLogin(): Promise<EbayAuthStatus>
+  /** Opens eBay's consent page in the system browser (passkeys, password managers). */
+  ebayLoginInBrowser(): Promise<void>
+  /** Completes the browser login from the pasted address of eBay's confirmation page. */
+  ebayFinishBrowserLogin(pastedAddress: string): Promise<EbayAuthStatus>
   ebayLogout(): Promise<EbayAuthStatus>
   ebaySetup(): Promise<AppConfig>
   saveSeller(seller: AppConfig['seller']): Promise<AppConfig>
@@ -125,6 +129,8 @@ export const IPC = {
   rememberShipByDate: 'config:remember-ship-by-date',
   ebayStatus: 'ebay:status',
   ebayLogin: 'ebay:login',
+  ebayLoginInBrowser: 'ebay:login-browser',
+  ebayFinishBrowserLogin: 'ebay:login-browser-finish',
   ebayLogout: 'ebay:logout',
   ebaySetup: 'ebay:setup',
   saveSeller: 'config:save-seller',

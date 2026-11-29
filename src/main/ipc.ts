@@ -12,7 +12,7 @@ import { loadConfig, saveConfig } from './config'
 import { chooseCategory } from './ai/category'
 import { requestDraft } from './ai/draft'
 import { proposePriceWithAi } from './ai/price'
-import { authStatus, login, logout } from './ebay/auth'
+import { authStatus, finishBrowserLogin, login, loginInBrowser, logout } from './ebay/auth'
 import { searchComps } from './ebay/browse'
 import { createScheduledListing, discardListing, publishNow, refreshStatuses } from './ebay/listing'
 import { ensureSetup } from './ebay/setup'
@@ -199,6 +199,8 @@ export async function registerIpc(): Promise<void> {
   })
   ipcMain.handle(IPC.ebayStatus, () => authStatus())
   ipcMain.handle(IPC.ebayLogin, () => login())
+  ipcMain.handle(IPC.ebayLoginInBrowser, () => loginInBrowser())
+  ipcMain.handle(IPC.ebayFinishBrowserLogin, (_event, pasted: string) => finishBrowserLogin(pasted))
   ipcMain.handle(IPC.ebayLogout, async () => {
     await logout()
     return authStatus()

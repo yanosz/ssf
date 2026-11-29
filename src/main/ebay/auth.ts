@@ -1,6 +1,7 @@
-import { BrowserWindow, app, safeStorage } from 'electron'
+import { BrowserWindow, app, safeStorage, shell } from 'electron'
 import { promises as fs } from 'fs'
 import { join } from 'path'
+import { codeFromRedirect, pastedRedirectProblem } from '@shared/ebay/authCode'
 import { missingEbayKeysText } from '@shared/secrets'
 import { plainChromeUserAgent } from '@shared/userAgent'
 import type { EbayAuthStatus } from '@shared/types'
@@ -113,11 +114,8 @@ export async function logout(): Promise<void> {
   await fs.rm(tokenFile(), { force: true })
 }
 
-/**
- * Opens eBay's consent page in a login window. When eBay redirects to its accept page with
- * `code=...`, the code is exchanged and the window closes. Resolves with the new status.
- */
-export async function login(): Promise<EbayAuthStatus> {
+/** eBay's consent page for this app, on ebay.de. */
+function consentUrl(): { url: string; ruName: string } {
   const { id, ruName } = credentials()
   const url =
     `${HOSTS[tradingEnv()].auth}/oauth2/authorize?client_id=${encodeURIComponent(id)}` +
@@ -125,6 +123,30 @@ export async function login(): Promise<EbayAuthStatus> {
     // Without a locale eBay sends everybody to signin.ebay.com, the US site, in English; with it
     // the sign-in and consent pages are ebay.de's (checked with curl, 2026-11-29).
     '&locale=de-DE'
+  return { url, ruName }
+}
+
+/** Exchanges the authorization code (valid 5 minutes) for tokens and stores the refresh token. */
+async function completeLogin(code: string, ruName: string): Promise<EbayAuthStatus> {
+  const data = await tokenRequest({ grant_type: 'authorization_code', code, redirect_uri: ruName })
+  if (!data.refresh_token) throw new Error('eBay hat kein Refresh-Token geliefert.')
+  await writeStored({
+    env: tradingEnv(),
+    refreshToken: data.refresh_token,
+    refreshExpiresAt: new Date(
+      Date.now() + (data.refresh_token_expires_in ?? 0) * 1000
+    ).toISOString()
+  })
+  accessToken = { value: data.access_token, expiresAt: Date.now() + data.expires_in * 1000 }
+  return authStatus()
+}
+
+/**
+ * Opens eBay's consent page in a login window. When eBay redirects to its accept page with
+ * `code=...`, the code is exchanged and the window closes. Resolves with the new status.
+ */
+export async function login(): Promise<EbayAuthStatus> {
+  const { url, ruName } = consentUrl()
   const win = new BrowserWindow({
     width: 800,
     height: 760,
@@ -137,9 +159,9 @@ export async function login(): Promise<EbayAuthStatus> {
   win.webContents.setUserAgent(plainChromeUserAgent(win.webContents.getUserAgent()))
   const code = await new Promise<string | null>((resolve) => {
     const check = (_event: unknown, target: string): void => {
-      const found = /[?&]code=([^&]+)/.exec(target)
+      const found = codeFromRedirect(target)
       if (found) {
-        resolve(decodeURIComponent(found[1]))
+        resolve(found)
         win.close()
       }
     }
@@ -149,15 +171,22 @@ export async function login(): Promise<EbayAuthStatus> {
     win.loadURL(url)
   })
   if (!code) throw new Error('Anmeldung abgebrochen.')
-  const data = await tokenRequest({ grant_type: 'authorization_code', code, redirect_uri: ruName })
-  if (!data.refresh_token) throw new Error('eBay hat kein Refresh-Token geliefert.')
-  await writeStored({
-    env: tradingEnv(),
-    refreshToken: data.refresh_token,
-    refreshExpiresAt: new Date(
-      Date.now() + (data.refresh_token_expires_in ?? 0) * 1000
-    ).toISOString()
-  })
-  accessToken = { value: data.access_token, expiresAt: Date.now() + data.expires_in * 1000 }
-  return authStatus()
+  return completeLogin(code, ruName)
+}
+
+/**
+ * Login in the system browser, for passkeys and password managers: the embedded login window
+ * has neither (Electron offers no platform authenticator and no browser extensions). eBay ends
+ * on its own confirmation page, whose address carries the code; SSF cannot read another
+ * program's address bar, so I paste that address into Einstellungen (finishBrowserLogin).
+ */
+export async function loginInBrowser(): Promise<void> {
+  await shell.openExternal(consentUrl().url)
+}
+
+/** Completes the browser login from the pasted address of eBay's confirmation page. */
+export async function finishBrowserLogin(pasted: string): Promise<EbayAuthStatus> {
+  const code = codeFromRedirect(pasted)
+  if (!code) throw new Error(pastedRedirectProblem(pasted))
+  return completeLogin(code, credentials().ruName)
 }

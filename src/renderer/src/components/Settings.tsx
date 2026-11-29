@@ -42,6 +42,8 @@ const KEY_FIELDS = [
 export function Settings({ config, onChange }: Props): React.JSX.Element {
   const [status, setStatus] = useState<EbayAuthStatus | null>(null)
   const [busy, setBusy] = useState(false)
+  // login in the system browser (passkey): waiting for the pasted address of eBay's last page
+  const [browserLogin, setBrowserLogin] = useState(false)
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
   const [seller, setSeller] = useState(config.seller)
   const [ltUrl, setLtUrl] = useState(config.languageToolUrl ?? '')
@@ -259,6 +261,18 @@ export function Settings({ config, onChange }: Props): React.JSX.Element {
             Bei eBay anmelden…
           </button>
         )}
+        {status && !status.loggedIn && (
+          <button
+            disabled={busy}
+            title="Für Passkeys und Passwort-Manager: die Anmeldung läuft in deinem normalen Browser"
+            onClick={() => {
+              setBrowserLogin(true)
+              void run('Browser geöffnet', () => api.ebayLoginInBrowser())
+            }}
+          >
+            Im Browser anmelden (Passkey)…
+          </button>
+        )}
         <button
           disabled={busy || !status?.loggedIn}
           title="Legt einmalig Zahlungs- und Rücknahme-Richtlinien an"
@@ -267,6 +281,36 @@ export function Settings({ config, onChange }: Props): React.JSX.Element {
           {setupDone ? 'eBay eingerichtet ✓ (nochmal prüfen)' : 'eBay einrichten'}
         </button>
       </div>
+      {browserLogin && status && !status.loggedIn && (
+        <div className="notice busy browser-login">
+          <ol>
+            <li>Im Browser bei eBay anmelden (Passkey oder Passwort) und zustimmen.</li>
+            <li>
+              eBay zeigt danach eine Bestätigungsseite. Deren Adresse kopieren: ⌘L, dann ⌘C. Der
+              Code darin gilt 5 Minuten.
+            </li>
+            <li>
+              Hier einfügen (⌘V):{' '}
+              <input
+                autoFocus
+                placeholder="https://signin.ebay.de/…code=…"
+                value=""
+                onChange={(event) => {
+                  const pasted = event.target.value
+                  if (busy || !pasted.trim()) return
+                  void run('Anmelden', async () => {
+                    setStatus(await api.ebayFinishBrowserLogin(pasted))
+                    setBrowserLogin(false)
+                  })
+                }}
+              />
+            </li>
+          </ol>
+          <button className="link" disabled={busy} onClick={() => setBrowserLogin(false)}>
+            Abbrechen
+          </button>
+        </div>
+      )}
       <div className="row">
         <label>
           PLZ (Artikelstandort)

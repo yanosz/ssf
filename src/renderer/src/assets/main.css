@@ -805,3 +805,17 @@ button.danger {
     transform: rotate(360deg);
   }
 }
+
+/* Einstellungen: the three steps of the login in the system browser (Id 10) */
+.browser-login {
+  position: static;
+}
+
+.browser-login ol {
+  margin: 0 0 4px;
+  padding-left: 20px;
+}
+
+.browser-login input {
+  width: 320px;
+}

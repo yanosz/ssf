@@ -274,6 +274,16 @@ Name: eBay integration [decided 2026-10-27]
   "ebay-sell ... Electron", as a precaution against sign-in pages distrusting embedded
   browsers. The production RuName needs "OAuth Enabled" in the developer portal; without it
   the consent URL answered temporarily_unavailable (HTTP 500).
+- Login in the system browser [added 2026-11-29, for my eBay passkey]: "Im Browser anmelden
+  (Passkey)…" in Einstellungen opens the same consent page in the normal browser, where
+  passkeys and the password manager work. The embedded login window cannot do that: Electron
+  reports no platform authenticator and has no browser extensions (checked 2026-11-29). eBay
+  ends on its own confirmation page; SSF cannot read another program's address bar and the
+  redirect cannot point to localhost (see above), so I copy that page's address and paste it
+  into Einstellungen, which reads the code from it (src/shared/ebay/authCode.ts, tested) and
+  finishes the login. Three keystrokes, needed once per 18 months. A redirect page on my own
+  HTTPS server that hands the code to the app was considered and left out [KISS]. Not yet
+  tried with a real account.
 - Sandbox keys and RuName are in `.env` (2026-10-28). Verified: client-credentials token
   (HTTP 200) and the consent URL with the RuName redirects to the sandbox sign-in page (a wrong
   RuName returns invalid_request). The user login itself is done with
