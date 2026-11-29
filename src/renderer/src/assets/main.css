@@ -696,12 +696,7 @@ button.danger {
   box-shadow: none;
 }
 
-/* buttons on dark or accent surfaces keep their surface on hover (the default hover is light) */
-.picture-cell .optimize:hover:not(:disabled) {
-  background: rgba(0, 0, 0, 0.8);
-}
-
-.picture-cell .optimize.on:hover:not(:disabled),
+/* buttons on accent surfaces keep their surface on hover (the default hover is light) */
 .mini-calendar .day.selected:hover:not(:disabled) {
   background: var(--color-accent-hover);
 }
