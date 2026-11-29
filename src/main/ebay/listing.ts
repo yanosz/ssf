@@ -33,7 +33,8 @@ async function setupOrThrow(): Promise<{
       throw new Error(
         `Das eBay-Konto konnte nicht eingerichtet werden (Zahlungs- und Rücknahme-Richtlinie): ${
           error instanceof Error ? error.message : String(error)
-        }`
+        }`,
+        { cause: error }
       )
     }
   }
