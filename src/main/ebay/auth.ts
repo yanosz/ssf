@@ -2,6 +2,7 @@ import { BrowserWindow, app, safeStorage } from 'electron'
 import { promises as fs } from 'fs'
 import { join } from 'path'
 import { missingEbayKeysText } from '@shared/secrets'
+import { plainChromeUserAgent } from '@shared/userAgent'
 import type { EbayAuthStatus } from '@shared/types'
 import { tradingEnv } from './trading'
 import { writeFileAtomic } from '../atomicWrite'
@@ -120,7 +121,10 @@ export async function login(): Promise<EbayAuthStatus> {
   const { id, ruName } = credentials()
   const url =
     `${HOSTS[tradingEnv()].auth}/oauth2/authorize?client_id=${encodeURIComponent(id)}` +
-    `&response_type=code&redirect_uri=${encodeURIComponent(ruName)}&scope=${encodeURIComponent(SCOPES)}`
+    `&response_type=code&redirect_uri=${encodeURIComponent(ruName)}&scope=${encodeURIComponent(SCOPES)}` +
+    // Without a locale eBay sends everybody to signin.ebay.com, the US site, in English; with it
+    // the sign-in and consent pages are ebay.de's (checked with curl, 2026-11-29).
+    '&locale=de-DE'
   const win = new BrowserWindow({
     width: 800,
     height: 760,
@@ -128,6 +132,9 @@ export async function login(): Promise<EbayAuthStatus> {
     autoHideMenuBar: true,
     webPreferences: { partition: 'persist:ebay-login', sandbox: true }
   })
+  // Sign in as a plain Chrome: the default user agent names Electron and this app, which sign-in
+  // pages tend to treat as an embedded browser.
+  win.webContents.setUserAgent(plainChromeUserAgent(win.webContents.getUserAgent()))
   const code = await new Promise<string | null>((resolve) => {
     const check = (_event: unknown, target: string): void => {
       const found = /[?&]code=([^&]+)/.exec(target)

@@ -163,23 +163,27 @@ export function SummaryStep({ offer, onChange }: Props): React.JSX.Element {
                 </li>
               ))}
           </ul>
-          {editable && (
+          {editable && proposing && (
+            <p className="notice busy">
+              <span className="spinner" aria-hidden="true" />
+              Die KI stellt die Bilder für eBay zusammen … (etwa 10 Sekunden)
+            </p>
+          )}
+          {editable && !proposing && (
             <p className="muted picture-set-status">
-              {proposing
-                ? 'Die KI stellt die Bilder für eBay zusammen …'
-                : proposed
-                  ? `Vorschlag der KI: ${forEbay.length} ${forEbay.length === 1 ? 'Bild' : 'Bilder'}, zugeschnitten und aufrecht${
-                      set.leftOut.length > 0
-                        ? `; ${set.leftOut.length} fast gleiche${set.leftOut.length === 1 ? 's' : ''} weggelassen (blass, anklicken zum Verwenden)`
-                        : ''
-                    }.`
-                  : 'Deine Bilder, wie ausgewählt.'}{' '}
-              {!proposing && set !== null && current && (
+              {proposed
+                ? `Vorschlag der KI: ${forEbay.length} ${forEbay.length === 1 ? 'Bild' : 'Bilder'}, zugeschnitten und aufrecht${
+                    set.leftOut.length > 0
+                      ? `; ${set.leftOut.length} fast gleiche${set.leftOut.length === 1 ? 's' : ''} weggelassen (blass, anklicken zum Verwenden)`
+                      : ''
+                  }.`
+                : 'Deine Bilder, wie ausgewählt.'}{' '}
+              {set !== null && current && (
                 <button className="link" onClick={() => changeSet({ ...set, use: !set.use })}>
                   {set.use ? 'Meine Originale verwenden' : 'Vorschlag der KI verwenden'}
                 </button>
               )}{' '}
-              {!proposing && offer.pictureIds.length > 0 && (
+              {offer.pictureIds.length > 0 && (
                 <button className="link" onClick={() => void propose()}>
                   Neu vorschlagen
                 </button>
@@ -207,7 +211,12 @@ export function SummaryStep({ offer, onChange }: Props): React.JSX.Element {
       ) : (
         <p className="notice ok">Alles da. Das Angebot kann bei eBay angelegt werden.</p>
       )}
-      {busy && <p className="notice busy">{busy} …</p>}
+      {busy && (
+        <p className="notice busy">
+          <span className="spinner" aria-hidden="true" />
+          {busy} …
+        </p>
+      )}
       {error && <p className="notice error">{error}</p>}
       {offer.status === 'draft' || offer.status === 'discarded' ? (
         <div className="row">

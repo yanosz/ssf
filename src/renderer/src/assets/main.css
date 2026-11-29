@@ -786,3 +786,22 @@ button.danger {
   margin: 0 0 8px;
   font-size: 13px;
 }
+
+/* Progress: something is running and will finish by itself (Id 25, visibility of system status). */
+.spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 8px;
+  vertical-align: -2px;
+  border: 2px solid var(--ev-c-gray-3);
+  border-top-color: var(--color-accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

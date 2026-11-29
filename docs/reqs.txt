@@ -266,6 +266,14 @@ Name: eBay integration [decided 2026-10-27]
   safeStorage (keychain-backed on macOS); in development the tokens from .env.tokens are the
   fallback. Listing calls use the Trading API (XML, src/main/ebay/trading.ts); account setup,
   taxonomy, metadata and comps use the REST APIs.
+- Login on ebay.de [fixed 2026-11-29]: the consent URL carries `locale=de-DE`. Without it eBay
+  sends everybody to signin.ebay.com, the US site in English, where my ebay.de password was
+  rejected as incorrect. With it the sign-in and consent pages are signin.ebay.de /
+  auth2.ebay.de (checked with curl and in a hidden Electron window). The login window also
+  identifies itself as plain Chrome (src/shared/userAgent.ts, tested) instead of
+  "ebay-sell ... Electron", as a precaution against sign-in pages distrusting embedded
+  browsers. The production RuName needs "OAuth Enabled" in the developer portal; without it
+  the consent URL answered temporarily_unavailable (HTTP 500).
 - Sandbox keys and RuName are in `.env` (2026-10-28). Verified: client-credentials token
   (HTTP 200) and the consent URL with the RuName redirects to the sandbox sign-in page (a wrong
   RuName returns invalid_request). The user login itself is done with
@@ -628,6 +636,8 @@ two pages with grouped content instead of making it scrollable. Applied 2026-10-
 Versand are two pages, Artikel (identification, title, bullets, description, correction) and
 Kategorie & Merkmale (eBay category, item specifics, size/weight estimate) are two pages.
 Checked for every new page, together with Id 25.
+Progress [added 2026-11-29]: whatever takes seconds on the Zusammenfassung (the AI composing the
+pictures, uploading and creating the listing) shows a spinner next to its text.
 Window size [changed 2026-11-29]: Bilder, Artikel and Versand scrolled on the Mac although the
 screen had room; the window opened at 960x800, the size of the Linux dev window. The start size
 is now 1000x980, the size I dragged the window to on the Mac and found a good fit; a window I
