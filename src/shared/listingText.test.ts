@@ -17,4 +17,15 @@ describe('composeDescription', () => {
     const html = composeDescription({ bullets: [], description: '', conditionText: '' })
     expect(html).toBe(`<p>${SCOPE_LINE}</p>\n<p>${PRIVATE_SALE_LINE}</p>`)
   })
+  it('ends with the private-sale disclaimer in its exact wording, exactly once', () => {
+    const disclaimer = '<p>Der Artikel wird privat ohne Garantie oder Gewährleistung verkauft.</p>'
+    for (const offer of [
+      { bullets: [], description: '', conditionText: '' },
+      { bullets: ['Marke: Skylar'], description: 'Einteiler, gebraucht.', conditionText: 'Gut' }
+    ]) {
+      const html = composeDescription(offer)
+      expect(html.endsWith(disclaimer)).toBe(true)
+      expect(html.split(disclaimer)).toHaveLength(2)
+    }
+  })
 })

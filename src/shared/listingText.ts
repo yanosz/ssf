@@ -1,7 +1,8 @@
 import type { Offer } from './types'
 
+/** Exact wording decided on 2026-11-29 (Id 11); returns stay excluded by the return policy. */
 export const PRIVATE_SALE_LINE =
-  'Privatverkauf, keine Rücknahme, keine Garantie oder Gewährleistung.'
+  'Der Artikel wird privat ohne Garantie oder Gewährleistung verkauft.'
 export const SCOPE_LINE = 'Lieferumfang wie abgebildet.'
 
 function escapeHtml(text: string): string {

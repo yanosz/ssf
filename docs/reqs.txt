@@ -292,8 +292,11 @@ Id: 11
 Type: non-functional
 Name: Listing defaults [decided]
 
-- Private seller: "Privatverkauf, keine Rücknahme, keine Garantie oder Gewährleistung"
-  in every description; returns excluded in listing settings.
+- Private seller: every description ends with exactly this sentence: "Der Artikel wird privat
+  ohne Garantie oder Gewährleistung verkauft." [changed 2026-11-29, was "Privatverkauf, keine
+  Rücknahme, keine Garantie oder Gewährleistung"]. The sentence no longer says "keine
+  Rücknahme"; returns stay excluded through the listing's return policy "SSF keine Rücknahme"
+  (Id 10).
 - Pictures uploaded in eBay's required format (JPEG, max 12 per listing, min 500 px; a smaller
   picture stops the upload with a message naming the file).
 - Payment: eBay managed payments, no extra configuration.
