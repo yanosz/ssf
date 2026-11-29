@@ -201,6 +201,20 @@ Name: Shipping [decided]
   every January, when DHL changes prices. The step shows the estimated box, the cheapest
   fitting tier and lets me override the tier or switch shipping off; the AI's "worth it"
   verdict only preselects the checkbox.
+- Hermes [added 2026-11-29: "some, like this saw, are too heavy for attractive DHL rates"]:
+  Hermes sorts parcels by longest plus shortest side and charges the same up to 25 kg, DHL
+  charges by weight. Tiers in src/shared/shipping/hermesPrices.ts: Päckchen (37 cm, 5,19 EUR,
+  the low-cost option), S (50 cm, 5,79), M (80 cm, 6,99), L (120 cm, 10,99), each up to 25 kg,
+  and XL (150 cm, 31,5 kg, 28,99); online label, handed in at a PaketShop, delivered to the
+  door (myhermes.de, price list from 2026-03-02, checked 2026-11-29). XXL and the bulky-goods
+  surcharge are left out. eBay services DE_HermesPackchen, DE_HERMES_PAKET_NAT_SMALL / _MEDIUM
+  / _LARGE and DE_HermesPaket (XL), taken from GeteBayDetails on ebay.de and each accepted by
+  VerifyAddItem, also next to a DHL service.
+  Proposal rule [assumed, to be confirmed by use]: DHL stays the default; Hermes is proposed
+  by itself only when it is at least 2 EUR cheaper for the buyer or no DHL tier fits. So a
+  4 kg parcel stays DHL Paket 5 kg (7,69 vs 6,99), an 8 kg one becomes Hermes M (10,49 vs
+  6,99), and a small heavy thing gets Hermes Päckchen where DHL has no Päckchen above 2 kg.
+  Every Hermes tier can be picked by hand in the Versand step.
 - Shipping goes inline into the listing (Trading API ShippingDetails: DE_DHLPaket or the
   chosen tier at its price, plus DE_Pickup at 0 EUR) together with the per-listing handling
   time (Id 26); no shipping business policy. Verified with VerifyAddItem in the sandbox on

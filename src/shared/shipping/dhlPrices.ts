@@ -11,9 +11,13 @@
  */
 export type TierKind = 'cheap' | 'insured'
 
-export interface DhlTier {
+export type Carrier = 'DHL' | 'Hermes'
+
+/** One shipping product of a carrier with its limits and price. */
+export interface ShippingTier {
   id: string
   name: string
+  carrier: Carrier
   kind: TierKind
   /** eBay shipping service code for ebay.de (GeteBayDetails ShippingServiceDetails). */
   ebayService: string
@@ -22,15 +26,18 @@ export interface DhlTier {
   maxKg: number
   /** Maximum [length, width, height] in cm, longest first. */
   maxCm: [number, number, number]
+  /** Hermes measures a parcel by its longest plus its shortest side; absent for DHL. */
+  maxLongPlusShortCm?: number
   priceEur: number
 }
 
 export const DHL_PRICES_VALID_FROM = '2026-01-01'
 
-export const DHL_TIERS: DhlTier[] = [
+export const DHL_TIERS: ShippingTier[] = [
   {
     id: 'warensendung-1',
     name: 'Warensendung bis 1 kg',
+    carrier: 'DHL',
     kind: 'cheap',
     ebayService: 'DE_DPBuecherWarensendung',
     packaging: 'envelope',
@@ -41,6 +48,7 @@ export const DHL_TIERS: DhlTier[] = [
   {
     id: 'warensendung-2',
     name: 'Warensendung bis 2 kg',
+    carrier: 'DHL',
     kind: 'cheap',
     ebayService: 'DE_DPBuecherWarensendung',
     packaging: 'envelope',
@@ -51,6 +59,7 @@ export const DHL_TIERS: DhlTier[] = [
   {
     id: 'paeckchen-s',
     name: 'DHL Päckchen S',
+    carrier: 'DHL',
     kind: 'cheap',
     ebayService: 'DE_DHLPackchen',
     packaging: 'box',
@@ -61,6 +70,7 @@ export const DHL_TIERS: DhlTier[] = [
   {
     id: 'paeckchen-m',
     name: 'DHL Päckchen M',
+    carrier: 'DHL',
     kind: 'cheap',
     ebayService: 'DE_DHLPackchen',
     packaging: 'box',
@@ -71,6 +81,7 @@ export const DHL_TIERS: DhlTier[] = [
   {
     id: 'paket-2',
     name: 'DHL Paket 2 kg',
+    carrier: 'DHL',
     kind: 'insured',
     ebayService: 'DE_DHLPaket',
     packaging: 'box',
@@ -81,6 +92,7 @@ export const DHL_TIERS: DhlTier[] = [
   {
     id: 'paket-5',
     name: 'DHL Paket 5 kg',
+    carrier: 'DHL',
     kind: 'insured',
     ebayService: 'DE_DHLPaket',
     packaging: 'box',
@@ -91,6 +103,7 @@ export const DHL_TIERS: DhlTier[] = [
   {
     id: 'paket-10',
     name: 'DHL Paket 10 kg',
+    carrier: 'DHL',
     kind: 'insured',
     ebayService: 'DE_DHLPaket',
     packaging: 'box',
@@ -101,6 +114,7 @@ export const DHL_TIERS: DhlTier[] = [
   {
     id: 'paket-20',
     name: 'DHL Paket 20 kg',
+    carrier: 'DHL',
     kind: 'insured',
     ebayService: 'DE_DHLPaket',
     packaging: 'box',
@@ -111,6 +125,7 @@ export const DHL_TIERS: DhlTier[] = [
   {
     id: 'paket-31',
     name: 'DHL Paket 31,5 kg',
+    carrier: 'DHL',
     kind: 'insured',
     ebayService: 'DE_DHLPaket',
     packaging: 'box',

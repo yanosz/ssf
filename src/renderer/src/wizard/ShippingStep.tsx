@@ -1,5 +1,4 @@
-import { NO_TIER, estimateShipping, resolveTier } from '@shared/shipping/dhl'
-import { DHL_TIERS } from '@shared/shipping/dhlPrices'
+import { NO_TIER, SHIPPING_TIERS, estimateShipping, resolveTier } from '@shared/shipping/dhl'
 import {
   expectedAuctionEnd,
   handlingDaysFor,
@@ -78,8 +77,8 @@ export function ShippingStep({ offer, onChange }: Props): React.JSX.Element {
         return (
           <label key={kind}>
             {kind === 'cheap'
-              ? '1. Günstig, ohne Versicherung und Sendungsverfolgung'
-              : '2. Versichert mit Sendungsverfolgung (DHL Paket)'}
+              ? '1. Günstig (Warensendung, Päckchen)'
+              : '2. Paket, versichert mit Sendungsverfolgung (DHL oder Hermes)'}
             <select
               value={offer[field] ?? ''}
               onChange={(e) => onChange({ ...offer, [field]: e.target.value || null })}
@@ -90,9 +89,13 @@ export function ShippingStep({ offer, onChange }: Props): React.JSX.Element {
                   : 'automatisch: passt in keine Stufe, nicht anbieten'}
               </option>
               <option value={NO_TIER}>nicht anbieten</option>
-              {DHL_TIERS.filter((t) => t.kind === kind).map((t) => (
+              {SHIPPING_TIERS.filter((t) => t.kind === kind).map((t) => (
                 <option key={t.id} value={t.id}>
-                  {t.name} ({eur(t.priceEur)}, bis {t.maxKg} kg, max. {t.maxCm.join(' × ')} cm)
+                  {t.name} ({eur(t.priceEur)}, bis {t.maxKg} kg,{' '}
+                  {t.maxLongPlusShortCm !== undefined
+                    ? `längste + kürzeste Seite max. ${t.maxLongPlusShortCm} cm`
+                    : `max. ${t.maxCm.join(' × ')} cm`}
+                  )
                 </option>
               ))}
             </select>

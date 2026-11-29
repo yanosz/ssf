@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { NO_TIER, cheapestTier, estimateShipping, fitsTier, resolveTier } from './dhl'
+import {
+  NO_TIER,
+  SHIPPING_TIERS,
+  cheapestTier,
+  estimateShipping,
+  fitsTier,
+  resolveTier,
+  tierById
+} from './dhl'
 import { DHL_TIERS } from './dhlPrices'
 
 const packed = (
@@ -33,6 +41,35 @@ describe('tiers', () => {
     expect(cheapestTier(packed([50, 30, 15], [42, 22, 7]), 4, 'cheap')).toBeNull()
     expect(cheapestTier(packed([50, 30, 15], [42, 22, 7]), 4, 'insured')?.id).toBe('paket-5')
     expect(cheapestTier(packed([130, 50, 50], [122, 42, 42]), 5, 'insured')).toBeNull()
+  })
+})
+
+describe('Hermes', () => {
+  const hermesM = SHIPPING_TIERS.find((t) => t.id === 'hermes-m')!
+  it('measures by longest plus shortest side and carries up to 25 kg', () => {
+    expect(fitsTier({ lengthCm: 60, widthCm: 40, heightCm: 20 }, 25, hermesM)).toBe(true)
+    expect(fitsTier({ lengthCm: 61, widthCm: 40, heightCm: 20 }, 5, hermesM)).toBe(false)
+    expect(fitsTier({ lengthCm: 60, widthCm: 40, heightCm: 20 }, 25.5, hermesM)).toBe(false)
+  })
+  it('is proposed for heavy things, where it saves at least 2 EUR', () => {
+    // a circular saw in its box: 55 x 30 x 25 cm
+    const saw = packed([55, 30, 25], [47, 22, 17])
+    expect(cheapestTier(saw, 4, 'insured')?.id).toBe('paket-5') // 7,69 vs 6,99: DHL stays
+    expect(cheapestTier(saw, 8, 'insured')?.id).toBe('hermes-m') // 10,49 vs 6,99
+    expect(cheapestTier(saw, 18, 'insured')?.id).toBe('hermes-m') // 18,99 vs 6,99
+    expect(cheapestTier(packed([100, 40, 20], [92, 32, 12]), 12, 'insured')?.id).toBe('hermes-l')
+  })
+  it('steps in where DHL has nothing', () => {
+    // small but heavy: no DHL Päckchen above 2 kg
+    expect(cheapestTier(packed([25, 20, 12], [17, 12, 4]), 4, 'cheap')?.id).toBe('hermes-paeckchen')
+    // longer than a DHL Paket allows
+    expect(cheapestTier(packed([130, 20, 15], [122, 12, 7]), 6, 'insured')?.id).toBe('hermes-xl')
+    // too heavy for Hermes: DHL
+    expect(cheapestTier(packed([55, 30, 25], [47, 22, 17]), 28, 'insured')?.id).toBe('paket-31')
+  })
+  it('can be chosen by hand like any tier', () => {
+    expect(tierById('hermes-s')?.ebayService).toBe('DE_HERMES_PAKET_NAT_SMALL')
+    expect(new Set(SHIPPING_TIERS.map((t) => t.id)).size).toBe(SHIPPING_TIERS.length)
   })
 })
 
