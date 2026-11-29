@@ -747,3 +747,30 @@ Name: One window, one instance [decided 2026-11-29]
 - Only one instance runs. Starting SSF a second time brings the running window to the front
   instead. Two instances wrote the same settings and offer files, which is the likely cause of
   the lost settings on 2026-11-29 (Id 12).
+
+Id: 31
+Type: use-case
+Name: Barcode on a picture: read the EAN and look it up [decided 2026-11-29]
+
+If one of the selected pictures shows a readable product barcode, the app uses it: the number
+identifies the product far better than a photo of its box.
+
+- Read locally, nothing installed and nothing uploaded: Chromium's BarcodeDetector, which on
+  macOS uses the system's Vision framework. It exists only inside a page, so a hidden window
+  with an empty local page does the reading (src/main/platform/barcode.ts). On Linux the engine
+  has no detector and the step finds nothing. Homebrew tools and an npm barcode library were
+  not needed.
+- Only real product numbers count: EAN-13, EAN-8, UPC-A or GTIN-14 with a correct check digit
+  (src/shared/ean.ts, tested). The first picture with one wins.
+- Looked up on the internet at eBay: the Browse API search for the number on ebay.de, up to
+  five listings with title and price (the app's existing application token, no new service).
+  Checked with curl (docs/spikes/ebay-ean-lookup.sh): the `gtin` filter and two free product
+  databases found nothing for an ALDI own-brand article, the plain search found two listings.
+- When: before the identification round in the Artikel step, once per selection of pictures;
+  the result is stored in the offer. The AI gets the number and the listings found as context
+  (the photos win where they show something else, e.g. another colour). The EAN goes into the
+  item specifics whatever the AI returns, and the Artikel step shows what was read.
+- No barcode, an unreadable one or a failed lookup changes nothing: the round runs as before.
+- Verified 2026-11-29 on the five Casalux pictures: EAN 4061459079890 read from two of them at
+  2000 px (about 0.3 s per picture; it still read at 1024 px), two listings found on ebay.de.
+  Not yet seen: the round with this context in the running app.

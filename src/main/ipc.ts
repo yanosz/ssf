@@ -21,6 +21,9 @@ import { applyDraft, type PageContext } from '@shared/ai/draft'
 import { leafName, mergeCategories } from '@shared/ebay/categories'
 import { NO_TIER, estimateShipping, resolveTier } from '@shared/shipping/dhl'
 import { downscaleForAi } from './pictures/downscale'
+import { loadUpright } from './pictures/upright'
+import { readProductBarcodes } from './platform/barcode'
+import { isProductNumber } from '@shared/ean'
 import {
   closeResearch,
   currentPageContext,
@@ -346,14 +349,48 @@ async function runPictureProposal(id: string): Promise<Offer> {
   })
 }
 
+/**
+ * Looks for a product barcode on the offer's pictures and looks the number up on eBay (Id 31).
+ * Done once per selection; the result travels with the offer. A failure only means no barcode.
+ */
+async function withBarcodeCheck(offer: Offer): Promise<Offer> {
+  const checkedFor = [...offer.pictureIds].sort().join(',')
+  if (offer.barcodeCheck?.checkedFor === checkedFor) return offer
+  try {
+    for (const pictureId of offer.pictureIds) {
+      const picture = pictures.get(pictureId)
+      if (!picture) continue
+      const jpeg = (await loadUpright(picture, BARCODE_READ_SIDE)).toJPEG(85)
+      const ean = (await readProductBarcodes(jpeg)).find(isProductNumber)
+      if (!ean) continue
+      // listings that mention the number; no hit is an answer too, an error is not worth failing for
+      const matches = await searchComps(ean, 5).catch(() => [])
+      return { ...offer, barcodeCheck: { checkedFor, ean, pictureId, matches } }
+    }
+    return { ...offer, barcodeCheck: { checkedFor, ean: null, pictureId: null, matches: [] } }
+  } catch (error) {
+    console.error('barcode check failed', error)
+    return offer
+  }
+}
+
+/** Longest side at which pictures are searched for barcodes: read fine at 1024 px in the test. */
+const BARCODE_READ_SIDE = 2000
+
 /** One AI round for an offer, with the per-offer cost cap (Id 23) checked first. */
 async function runDraftRound(
   id: string,
   input: { feedback: string } | { page: PageContext } | null
 ): Promise<Offer> {
-  const offer = await store.getOffer(id)
-  const images = await picturesForAi(offer)
-  const { draft, usage } = await requestDraft(images, offer.drafts, input)
+  const stored = await store.getOffer(id)
+  const images = await picturesForAi(stored)
+  const offer = await withBarcodeCheck(stored)
+  const { draft, usage } = await requestDraft(
+    images,
+    offer.drafts,
+    input,
+    offer.barcodeCheck ?? null
+  )
   const round = {
     createdAt: new Date().toISOString(),
     feedback: input && 'feedback' in input ? input.feedback : null,

@@ -12,6 +12,7 @@ import {
   type PageContext
 } from '@shared/ai/draft'
 import type { TokenUsage } from '@shared/ai/cost'
+import type { BarcodeCheck } from '@shared/types'
 
 const MODEL = 'claude-opus-5-5'
 
@@ -36,14 +37,15 @@ export function imageBlocks(imagesBase64: string[]): Anthropic.ImageBlockParam[]
 export async function requestDraft(
   imagesBase64: string[],
   previousRounds: DraftRound[],
-  input: { feedback: string } | { page: PageContext } | null
+  input: { feedback: string } | { page: PageContext } | null,
+  barcode: BarcodeCheck | null = null
 ): Promise<{ draft: ItemDraft; usage: TokenUsage }> {
   const messages: Anthropic.MessageParam[] = [
     {
       role: 'user',
       content: [
         ...imageBlocks(imagesBase64),
-        { type: 'text', text: draftUserPrompt(imagesBase64.length) }
+        { type: 'text', text: draftUserPrompt(imagesBase64.length, barcode) }
       ]
     }
   ]

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { Offer } from '../types'
+import type { BarcodeCheck, Offer } from '../types'
 
 export const TITLE_MAX = 80
 
@@ -84,6 +84,12 @@ export function normalizeDraft(draft: ItemDraft): ItemDraft {
  */
 export function applyDraft(offer: Offer, round: DraftRound): Offer {
   const { draft } = round
+  // the product number read off the barcode goes into the listing, whatever the AI returned
+  const ean = offer.barcodeCheck?.ean
+  const aspects =
+    ean && !draft.aspects.some((aspect) => aspect.name.trim().toLowerCase() === 'ean')
+      ? [...draft.aspects, { name: 'EAN', value: ean }]
+      : draft.aspects
   return {
     ...offer,
     identification: draft.identification,
@@ -91,7 +97,7 @@ export function applyDraft(offer: Offer, round: DraftRound): Offer {
     bullets: draft.bullets,
     description: draft.description,
     categoryPath: draft.categoryPath,
-    aspects: draft.aspects,
+    aspects,
     dimensionsCm: draft.dimensionsCm,
     weightKg: draft.weightKg,
     drafts: [...offer.drafts, round]
@@ -104,8 +110,22 @@ Du bekommst Fotos eines Artikels. Identifiziere den Artikel so genau wie möglic
 
 Antworte auf Deutsch. Titel: knapp, Suchbegriffe zuerst (Marke, Modell, Art, Größe), keine Füllwörter, keine Werbung. Stichpunkte: nur Fakten. Beschreibung: 1-3 sachliche Sätze; die Zeilen zu Lieferumfang und Privatverkauf fügt die App selbst hinzu, lass sie weg. Erfinde nichts: Was nicht erkennbar ist, lässt du weg oder stellst eine Rückfrage. Bei Unsicherheit über Marke oder Modell sag das in "questions".`
 
-export function draftUserPrompt(pictureCount: number): string {
-  return `Hier sind ${pictureCount} Fotos eines Artikels (Bild 0 bis ${pictureCount - 1}). Identifiziere den Artikel und erstelle den Entwurf.`
+export function draftUserPrompt(pictureCount: number, barcode?: BarcodeCheck | null): string {
+  return `Hier sind ${pictureCount} Fotos eines Artikels (Bild 0 bis ${pictureCount - 1}). Identifiziere den Artikel und erstelle den Entwurf.${barcodePrompt(barcode)}`
+}
+
+/** What the barcode on the pictures says about the article (Id 31); empty without a barcode. */
+export function barcodePrompt(barcode?: BarcodeCheck | null): string {
+  if (!barcode?.ean) return ''
+  const found =
+    barcode.matches.length > 0
+      ? `Aktuelle Angebote auf ebay.de, die diese Nummer nennen:\n${barcode.matches
+          .map((match) => `- ${match.title} (${match.priceEur.toFixed(2)} EUR)`)
+          .join(
+            '\n'
+          )}\nDas ist sehr wahrscheinlich dasselbe Produkt: Nutze es für Identifikation, Titel und Merkmale.`
+      : 'Auf ebay.de nennt gerade kein Angebot diese Nummer.'
+  return `\n\nAuf einem der Fotos wurde ein Strichcode gelesen: EAN ${barcode.ean}. ${found} Die EAN trägt die App selbst als Merkmal ein. Was auf den Fotos zu sehen ist, hat Vorrang, etwa eine andere Farbe oder Variante.`
 }
 
 export function pagePrompt(page: PageContext): string {

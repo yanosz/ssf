@@ -56,6 +56,21 @@ export interface Comp {
   condition: string | null
 }
 
+/**
+ * Result of looking for a product barcode on the selected pictures (Id 31): read locally, then
+ * looked up on eBay.
+ */
+export interface BarcodeCheck {
+  /** Ids of the selected pictures (sorted, joined) that were checked; another selection is checked again. */
+  checkedFor: string
+  /** The product number (EAN/UPC), null if no picture carries a readable one. */
+  ean: string | null
+  /** The picture it was read from. */
+  pictureId: string | null
+  /** Active ebay.de listings that mention this number. */
+  matches: Comp[]
+}
+
 /** The AI's price proposal (Id 7): market value and a start price that sells fast. */
 export interface PriceProposal {
   marketValueEur: number
@@ -118,6 +133,8 @@ export interface Offer {
   updatedAt: string
   /** Selected pictures in display order (hero picture first). */
   pictureIds: string[]
+  /** What the barcode check of the selected pictures found (Id 31); absent until it ran. */
+  barcodeCheck?: BarcodeCheck | null
   /** The AI's proposal for the eBay pictures; absent until the Zusammenfassung asked for one. */
   ebaySet?: EbaySet | null
   /** Editable item fields; filled from the AI draft, then edited by me. */

@@ -84,6 +84,17 @@ export function ItemStep({ offer, onChange }: Props): React.JSX.Element {
           <span className="muted">({CONFIDENCE_LABEL[lastRound.draft.confidence]})</span>
         </p>
       )}
+      {offer.barcodeCheck?.ean && (
+        <p className="muted">
+          Strichcode gelesen: EAN {offer.barcodeCheck.ean},{' '}
+          {offer.barcodeCheck.matches.length === 0
+            ? 'bei eBay nennt sie gerade kein Angebot'
+            : `${offer.barcodeCheck.matches.length} ${
+                offer.barcodeCheck.matches.length === 1 ? 'Angebot' : 'Angebote'
+              } bei eBay damit gefunden`}
+          . Die EAN steht bei den Merkmalen.
+        </p>
+      )}
       {lastRound && lastRound.draft.questions.length > 0 && (
         <ul className="questions">
           {lastRound.draft.questions.map((q) => (

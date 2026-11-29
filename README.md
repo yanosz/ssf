@@ -37,13 +37,14 @@ pnpm check      # lint + typecheck + test
 pnpm build:mac  # package for macOS
 ```
 
-Wizard steps: Bilder (select pictures, click order = picture order; "Optimieren" per picture
-makes a square eBay variant cut around the article) -> Artikel (the AI
+Wizard steps: Bilder (select pictures generously, click order = picture order) -> Artikel (the
+app reads a product barcode off the pictures if there is one and looks the EAN up on eBay; the AI
 identifies the item and drafts title, bullet points, description, category and item specifics;
 correct it with free-text feedback, or look the item up in the research window and hand the
-product page to the AI) -> Kategorie & Merkmale -> Zustand -> Preis -> Versand -> Zusammenfassung ("Bei eBay anlegen"
-creates the listing scheduled 21 days ahead; review it on eBay, then "Jetzt online stellen" or
-"Verwerfen").
+product page to the AI) -> Kategorie & Merkmale -> Zustand -> Preis -> Versand ->
+Zusammenfassung (the AI proposes the set of pictures for eBay: cut to the article, upright,
+without look-alikes; "Bei eBay anlegen" creates the listing scheduled 21 days ahead; review it
+on eBay, then "Jetzt online stellen" or "Verwerfen").
 
 `test-pictures/` holds real photos of a tricky item for trying the identification step: point
 the picture folder at it in Einstellungen. It is a Skylar speed skating suit (Eisschnelllauf),

@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import type { Offer } from '../types'
-import { ItemDraftSchema, TITLE_MAX, applyDraft, normalizeDraft, type ItemDraft } from './draft'
+import {
+  ItemDraftSchema,
+  TITLE_MAX,
+  applyDraft,
+  barcodePrompt,
+  draftUserPrompt,
+  normalizeDraft,
+  type ItemDraft
+} from './draft'
 
 const draft: ItemDraft = {
   identification: ' Skylar Schwimmanzug XL ',
@@ -53,5 +61,34 @@ describe('applyDraft', () => {
     expect(applied.drafts).toEqual([round])
     expect(applied.pictureIds).toEqual(['a', 'b', 'c'])
     expect(applied.ebaySet).toBe(ebaySet)
+  })
+})
+
+describe('barcode', () => {
+  const match = { title: 'CASALUX LED-Lichtleiste 2er', priceEur: 14.99, url: 'u', condition: null }
+  const check = { checkedFor: 'a,b', ean: '4061459079890', pictureId: 'b', matches: [match] }
+  const round = { createdAt: 't', feedback: null, pageUrl: null, draft: normalizeDraft(draft) }
+
+  it('tells the AI the number and what eBay lists under it', () => {
+    const text = draftUserPrompt(2, check)
+    expect(text).toContain('EAN 4061459079890')
+    expect(text).toContain('- CASALUX LED-Lichtleiste 2er (14.99 EUR)')
+    expect(barcodePrompt({ ...check, matches: [] })).toContain('kein Angebot')
+  })
+  it('says nothing without a barcode', () => {
+    expect(barcodePrompt(null)).toBe('')
+    expect(barcodePrompt({ ...check, ean: null })).toBe('')
+    expect(draftUserPrompt(2)).not.toContain('Strichcode')
+  })
+  it('adds the EAN as an item specific unless the AI already did', () => {
+    const offer = { pictureIds: ['a', 'b'], drafts: [], barcodeCheck: check } as unknown as Offer
+    expect(applyDraft(offer, round).aspects).toEqual([
+      { name: 'Marke', value: 'Skylar' },
+      { name: 'EAN', value: '4061459079890' }
+    ])
+    const own = { ...round, draft: { ...round.draft, aspects: [{ name: 'ean', value: '123' }] } }
+    expect(applyDraft(offer, own).aspects).toEqual([{ name: 'ean', value: '123' }])
+    const none = { pictureIds: ['a'], drafts: [] } as unknown as Offer
+    expect(applyDraft(none, round).aspects).toEqual([{ name: 'Marke', value: 'Skylar' }])
   })
 })

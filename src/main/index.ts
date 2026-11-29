@@ -66,7 +66,8 @@ async function createWindow(): Promise<void> {
 const firstInstance = app.requestSingleInstanceLock()
 if (!firstInstance) app.quit()
 app.on('second-instance', () => {
-  const [window] = BrowserWindow.getAllWindows()
+  // the visible one: the barcode reader (Id 31) is a hidden window
+  const window = BrowserWindow.getAllWindows().find((candidate) => candidate.isVisible())
   if (!window) return
   if (window.isMinimized()) window.restore()
   window.focus()
