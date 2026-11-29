@@ -4,7 +4,7 @@ import { listingProblems, scheduledStart } from '@shared/listingChecks'
 import { composeDescription } from '@shared/listingText'
 import { removeFromSet, takeBackIn } from '@shared/ai/pictures'
 import { ebayPictures, isCurrentSet } from '@shared/pictureVariant'
-import { estimateShipping, resolveTier } from '@shared/shipping/dhl'
+import { offeredTiers } from '@shared/shipping/dhl'
 import { handlingDaysFor, parseIsoDate } from '@shared/shipping/handling'
 import type { ConditionOption, EbaySet, Offer } from '@shared/types'
 import { api } from '../api'
@@ -89,11 +89,7 @@ export function SummaryStep({ offer, onChange }: Props): React.JSX.Element {
   const problems = listingProblems(offer)
   const conditionName =
     conditions.find((c) => c.id === offer.conditionId)?.name ?? offer.conditionId
-  const estimate = estimateShipping(offer.dimensionsCm, offer.weightKg)
-  const tiers = [
-    resolveTier(offer.shippingCheapTierId, estimate, 'cheap'),
-    resolveTier(offer.shippingInsuredTierId, estimate, 'insured')
-  ].filter((t): t is NonNullable<typeof t> => t !== null)
+  const tiers = offeredTiers(offer)
   const handlingDays = offer.shipByDate
     ? handlingDaysFor(now, parseIsoDate(offer.shipByDate))
     : null

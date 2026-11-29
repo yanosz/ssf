@@ -210,12 +210,16 @@ Name: Shipping [decided]
   surcharge are left out. eBay services DE_HermesPackchen, DE_HERMES_PAKET_NAT_SMALL / _MEDIUM
   / _LARGE and DE_HermesPaket (XL), taken from GeteBayDetails on ebay.de and each accepted by
   VerifyAddItem, also next to a DHL service.
-  Proposal rule [decided 2026-11-29]: always the cheapest carrier. For each of the two
-  options the app proposes the cheapest tier the item fits into, DHL or Hermes (DHL at the
-  same price). A rule that kept DHL unless Hermes saved 2 EUR was tried first and rejected.
-  So a small 1 kg parcel is Hermes S (5,79 vs 6,19), the 8 kg saw Hermes M (6,99 vs 10,49),
-  and a long flat 2 kg parcel stays DHL Paket 2 kg (6,19 vs 6,99).
-  Every Hermes tier can be picked by hand in the Versand step.
+  Both carriers, the buyer chooses [decided 2026-11-29; replaces "two shipping options" above
+  and two rules tried the same day: DHL unless Hermes saves 2 EUR, then always the cheapest
+  carrier]: a listing carries up to three shipping options besides pickup: 1. the cheapest
+  low-cost option (Warensendung, DHL or Hermes Päckchen), 2. the cheapest fitting DHL Paket,
+  3. the cheapest fitting Hermes Paket. Each can be set to another tier or switched off in
+  the Versand step. In the listing they are ordered cheapest first, pickup last. For the 8 kg
+  saw (box 55 x 30 x 25 cm): Hermes M 6,99 and DHL Paket 10 kg 10,49. eBay accepts three
+  shipping services plus pickup (VerifyAddItem, production, 2026-11-29).
+  `offeredTiers(offer)` in src/shared/shipping/dhl.ts (tested) is the one list the listing,
+  the Versand step, the Zusammenfassung and the price proposal use.
 - Shipping goes inline into the listing (Trading API ShippingDetails: DE_DHLPaket or the
   chosen tier at its price, plus DE_Pickup at 0 EUR) together with the per-listing handling
   time (Id 26); no shipping business policy. Verified with VerifyAddItem in the sandbox on

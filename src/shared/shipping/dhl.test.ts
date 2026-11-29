@@ -5,7 +5,9 @@ import {
   cheapestTier,
   estimateShipping,
   fitsTier,
+  offeredTiers,
   resolveTier,
+  slotTiers,
   tierById
 } from './dhl'
 import { DHL_TIERS } from './dhlPrices'
@@ -79,13 +81,14 @@ describe('Hermes', () => {
 
 describe('estimateShipping', () => {
   it('pads the item to a box and an envelope and maps both kinds', () => {
-    // the speed skating suit: 40 x 30 x 6 cm, 0.6 kg -> box 50 x 40 x 16 -> no cheap tier;
-    // Hermes M (6,99) is cheaper than DHL Paket 5 kg (7,69)
+    // the speed skating suit: 40 x 30 x 6 cm, 0.6 kg -> box 50 x 40 x 16 -> no cheap tier,
+    // DHL Paket 5 kg (7,69) and Hermes M (6,99)
     const estimate = estimateShipping({ length: 40, width: 30, height: 6 }, 0.6)
     expect(estimate?.box).toEqual({ lengthCm: 50, widthCm: 40, heightCm: 16 })
     expect(estimate?.envelope).toEqual({ lengthCm: 42, widthCm: 32, heightCm: 8 })
     expect(estimate?.cheap).toBeNull()
-    expect(estimate?.insured?.id).toBe('hermes-m')
+    expect(estimate?.dhl?.id).toBe('paket-5')
+    expect(estimate?.hermes?.id).toBe('hermes-m')
   })
   it('finds a Warensendung for a flat light item', () => {
     // a book-sized item 25 x 18 x 2 cm, 0.4 kg -> envelope 27 x 20 x 4 -> Warensendung 1 kg
@@ -105,6 +108,58 @@ describe('resolveTier', () => {
     expect(resolveTier(null, estimate, 'cheap')?.id).toBe('warensendung-1')
     expect(resolveTier('paeckchen-m', estimate, 'cheap')?.id).toBe('paeckchen-m')
     expect(resolveTier(NO_TIER, estimate, 'cheap')).toBeNull()
-    expect(resolveTier(null, null, 'insured')).toBeNull()
+    expect(resolveTier(null, null, 'dhl')).toBeNull()
+    expect(resolveTier(undefined, estimate, 'hermes')?.id).toBe('hermes-s')
+  })
+})
+
+describe('offeredTiers', () => {
+  const saw = { dimensionsCm: { length: 45, width: 20, height: 15 }, weightKg: 8 }
+  const auto = { shippingCheapTierId: null, shippingInsuredTierId: null }
+  it('offers a DHL and a Hermes parcel side by side, cheapest first', () => {
+    // box 55 x 30 x 25 cm, 8 kg: no low-cost option, DHL Paket 10 kg, Hermes M
+    expect(offeredTiers({ ...saw, ...auto }).map((t) => t.id)).toEqual(['hermes-m', 'paket-10'])
+    // a light flat thing gets all three
+    const book = { dimensionsCm: { length: 25, width: 18, height: 2 }, weightKg: 0.4 }
+    expect(offeredTiers({ ...book, ...auto }).map((t) => t.id)).toEqual([
+      'warensendung-1',
+      'hermes-s',
+      'paket-2'
+    ])
+  })
+  it('follows my choices per slot', () => {
+    expect(
+      offeredTiers({ ...saw, ...auto, shippingHermesTierId: NO_TIER }).map((t) => t.id)
+    ).toEqual(['paket-10'])
+    expect(
+      offeredTiers({
+        ...saw,
+        shippingCheapTierId: NO_TIER,
+        shippingInsuredTierId: 'paket-20',
+        shippingHermesTierId: 'hermes-l'
+      }).map((t) => t.id)
+    ).toEqual(['hermes-l', 'paket-20'])
+  })
+  it('lists a tier once, also when an older offer names a Hermes tier in the DHL slot', () => {
+    expect(
+      offeredTiers({ ...saw, shippingCheapTierId: null, shippingInsuredTierId: 'hermes-m' }).map(
+        (t) => t.id
+      )
+    ).toEqual(['hermes-m'])
+  })
+  it('is empty without sizes and without choices', () => {
+    expect(offeredTiers({ dimensionsCm: null, weightKg: null, ...auto })).toEqual([])
+  })
+})
+
+describe('slotTiers', () => {
+  it('splits the tiers into the three slots without overlap', () => {
+    const ids = (['cheap', 'dhl', 'hermes'] as const).map((slot) =>
+      slotTiers(slot).map((t) => t.id)
+    )
+    expect(ids[1].every((id) => id.startsWith('paket-'))).toBe(true)
+    expect(ids[2]).toEqual(['hermes-s', 'hermes-m', 'hermes-l', 'hermes-xl'])
+    expect(ids[0]).toContain('hermes-paeckchen')
+    expect(ids.flat()).toHaveLength(SHIPPING_TIERS.length)
   })
 })

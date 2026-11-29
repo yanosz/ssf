@@ -1,5 +1,5 @@
 import { composeDescription } from '../listingText'
-import { estimateShipping, resolveTier } from '../shipping/dhl'
+import { offeredTiers } from '../shipping/dhl'
 import { EBAY_PICKUP_SERVICE } from '../shipping/dhlPrices'
 import { handlingDaysFor, parseIsoDate } from '../shipping/handling'
 import type { Offer } from '../types'
@@ -43,11 +43,7 @@ export function listingInputFromOffer(
   if (!offer.ebayCategory || !offer.conditionId || offer.startPriceEur === null) {
     throw new Error('Angebot unvollständig: Kategorie, Zustand und Startpreis sind nötig.')
   }
-  const estimate = estimateShipping(offer.dimensionsCm, offer.weightKg)
-  const tiers = [
-    resolveTier(offer.shippingCheapTierId, estimate, 'cheap'),
-    resolveTier(offer.shippingInsuredTierId, estimate, 'insured')
-  ].filter((t): t is NonNullable<typeof t> => t !== null)
+  const tiers = offeredTiers(offer)
   return {
     title: offer.title.trim().slice(0, 80),
     descriptionHtml: composeDescription(offer),

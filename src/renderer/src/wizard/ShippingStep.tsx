@@ -1,4 +1,11 @@
-import { NO_TIER, SHIPPING_TIERS, estimateShipping, resolveTier } from '@shared/shipping/dhl'
+import {
+  NO_TIER,
+  SHIPPING_SLOTS,
+  SLOT_FIELD,
+  estimateShipping,
+  offeredTiers,
+  slotTiers
+} from '@shared/shipping/dhl'
 import {
   expectedAuctionEnd,
   handlingDaysFor,
@@ -13,6 +20,12 @@ interface Props {
   offer: Offer
   onChange: (offer: Offer) => void
 }
+
+const SLOT_LABEL = {
+  cheap: '1. Günstig (Warensendung, Päckchen)',
+  dhl: '2. DHL Paket, versichert mit Sendungsverfolgung',
+  hermes: '3. Hermes Paket, versichert mit Sendungsverfolgung'
+} as const
 
 function eur(value: number): string {
   return `${value.toFixed(2).replace('.', ',')} €`
@@ -31,8 +44,7 @@ export function ShippingStep({ offer, onChange }: Props): React.JSX.Element {
     ? handlingDaysFor(today, parseIsoDate(offer.shipByDate))
     : null
   const estimate = estimateShipping(offer.dimensionsCm, offer.weightKg)
-  const cheapTier = resolveTier(offer.shippingCheapTierId, estimate, 'cheap')
-  const insuredTier = resolveTier(offer.shippingInsuredTierId, estimate, 'insured')
+  const offered = offeredTiers(offer)
   const proposal = offer.priceProposal
 
   return (
@@ -71,14 +83,12 @@ export function ShippingStep({ offer, onChange }: Props): React.JSX.Element {
           ? `Karton ca. ${estimate.box.lengthCm} × ${estimate.box.widthCm} × ${estimate.box.heightCm} cm (Artikelmaße plus 10 cm je Seite).`
           : 'Maße oder Gewicht unbekannt, Versandarten bitte von Hand wählen.'}
       </p>
-      {(['cheap', 'insured'] as const).map((kind) => {
-        const field = kind === 'cheap' ? 'shippingCheapTierId' : 'shippingInsuredTierId'
-        const auto = estimate?.[kind] ?? null
+      {SHIPPING_SLOTS.map((slot) => {
+        const field = SLOT_FIELD[slot]
+        const auto = estimate?.[slot] ?? null
         return (
-          <label key={kind}>
-            {kind === 'cheap'
-              ? '1. Günstig (Warensendung, Päckchen)'
-              : '2. Paket, versichert mit Sendungsverfolgung (DHL oder Hermes)'}
+          <label key={slot}>
+            {SLOT_LABEL[slot]}
             <select
               value={offer[field] ?? ''}
               onChange={(e) => onChange({ ...offer, [field]: e.target.value || null })}
@@ -89,7 +99,7 @@ export function ShippingStep({ offer, onChange }: Props): React.JSX.Element {
                   : 'automatisch: passt in keine Stufe, nicht anbieten'}
               </option>
               <option value={NO_TIER}>nicht anbieten</option>
-              {SHIPPING_TIERS.filter((t) => t.kind === kind).map((t) => (
+              {slotTiers(slot).map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.name} ({eur(t.priceEur)}, bis {t.maxKg} kg,{' '}
                   {t.maxLongPlusShortCm !== undefined
@@ -103,9 +113,8 @@ export function ShippingStep({ offer, onChange }: Props): React.JSX.Element {
         )
       })}
       <p>
-        {cheapTier || insuredTier
-          ? `Im Angebot: ${[cheapTier, insuredTier]
-              .filter((t): t is NonNullable<typeof t> => t !== null)
+        {offered.length > 0
+          ? `Im Angebot, der Käufer wählt: ${offered
               .map((t) => `${t.name} ${eur(t.priceEur)}`)
               .join(', ')} und Abholung.`
           : 'Im Angebot: nur Abholung.'}

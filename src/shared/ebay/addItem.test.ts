@@ -33,11 +33,12 @@ describe('listingInputFromOffer', () => {
     new Date(2026, 10, 6),
     '2026-11-27T10:00:00.000Z'
   )
-  it('maps shipping to the cheapest low-cost option, the cheapest parcel and pickup', () => {
-    // box 35 x 28 x 12 cm, 0.4 kg: Hermes S (5,79) is cheaper than DHL Paket 2 kg (6,19)
+  it('maps shipping to the low-cost option, a Hermes and a DHL parcel and pickup, cheapest first', () => {
+    // box 35 x 28 x 12 cm, 0.4 kg
     expect(input.shippingServices).toEqual([
       { service: 'DE_DPBuecherWarensendung', costEur: 2.7 },
       { service: 'DE_HERMES_PAKET_NAT_SMALL', costEur: 5.79 },
+      { service: 'DE_DHLPaket', costEur: 6.19 },
       { service: 'DE_Pickup', costEur: 0 }
     ])
   })
@@ -69,7 +70,7 @@ describe('buildAddItemXml', () => {
     expect(xml).not.toContain('<ScheduleTime>')
     expect(xml).toContain('<ConditionDescription>Kleiner Fleck</ConditionDescription>')
     expect(xml).toContain(
-      '<ShippingServicePriority>3</ShippingServicePriority><ShippingService>DE_Pickup</ShippingService><ShippingServiceCost>0.00</ShippingServiceCost>'
+      '<ShippingServicePriority>4</ShippingServicePriority><ShippingService>DE_Pickup</ShippingService><ShippingServiceCost>0.00</ShippingServiceCost>'
     )
     expect(xml).toContain('<Description>&lt;ul&gt;')
   })

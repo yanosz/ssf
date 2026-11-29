@@ -1,5 +1,6 @@
 import { ENVELOPE_PADDING_CM, boxSizeFor, type Dimensions } from './boxSize'
-import { DHL_TIERS, type ShippingTier, type TierKind } from './dhlPrices'
+import type { Offer } from '../types'
+import { DHL_TIERS, type Carrier, type ShippingTier, type TierKind } from './dhlPrices'
 import { HERMES_TIERS } from './hermesPrices'
 
 /** Every tier the app knows, DHL and Hermes. */
@@ -19,34 +20,63 @@ export function fitsTier(box: Dimensions, weightKg: number, tier: ShippingTier):
 }
 
 /**
- * The tier of a kind to propose for an item: the cheapest one it fits into, whatever the
- * carrier (at the same price DHL, which is listed first); null when nothing fits. Envelope
- * tiers are checked against the envelope (item + 2 cm), box tiers against the box (item + 10 cm).
+ * The cheapest tier of a kind the item fits into, optionally of one carrier only (at the same
+ * price DHL, which is listed first); null when nothing fits. Envelope tiers are checked against
+ * the envelope (item + 2 cm), box tiers against the box (item + 10 cm).
  */
 export function cheapestTier(
   packed: { envelope: Dimensions; box: Dimensions },
   weightKg: number,
-  kind: TierKind
+  kind: TierKind,
+  carrier?: Carrier
 ): ShippingTier | null {
   return (
     SHIPPING_TIERS.filter(
-      (tier) => tier.kind === kind && fitsTier(packed[tier.packaging], weightKg, tier)
+      (tier) =>
+        tier.kind === kind &&
+        (carrier === undefined || tier.carrier === carrier) &&
+        fitsTier(packed[tier.packaging], weightKg, tier)
     ).sort((a, b) => a.priceEur - b.priceEur)[0] ?? null
+  )
+}
+
+/**
+ * The shipping options a listing can carry besides pickup (Id 8): one low-cost option and a
+ * parcel of each carrier, so the buyer chooses between DHL and Hermes.
+ */
+export type ShippingSlot = 'cheap' | 'dhl' | 'hermes'
+export const SHIPPING_SLOTS: ShippingSlot[] = ['cheap', 'dhl', 'hermes']
+
+/** The offer field that holds my choice for a slot. */
+export const SLOT_FIELD = {
+  cheap: 'shippingCheapTierId',
+  dhl: 'shippingInsuredTierId',
+  hermes: 'shippingHermesTierId'
+} as const
+
+/** The tiers that can be chosen for a slot. */
+export function slotTiers(slot: ShippingSlot): ShippingTier[] {
+  return SHIPPING_TIERS.filter((tier) =>
+    slot === 'cheap'
+      ? tier.kind === 'cheap'
+      : tier.kind === 'insured' && tier.carrier === (slot === 'dhl' ? 'DHL' : 'Hermes')
   )
 }
 
 export interface ShippingEstimate {
   box: Dimensions
   envelope: Dimensions
-  /** Proposed low-cost option (Warensendung, Päckchen) or null. */
+  /** Cheapest low-cost option (Warensendung, Päckchen; any carrier) or null. */
   cheap: ShippingTier | null
-  /** Proposed parcel with tracking and 500 EUR liability (DHL or Hermes) or null. */
-  insured: ShippingTier | null
+  /** Cheapest DHL Paket (tracking, 500 EUR liability) or null. */
+  dhl: ShippingTier | null
+  /** Cheapest Hermes Paket (tracking, 500 EUR liability) or null. */
+  hermes: ShippingTier | null
 }
 
 /**
  * Shipping estimate for an item (Id 8): box = item + padding, mapped to the cheapest tier of
- * each kind. Returns null when size or weight are unknown; then I pick tiers by hand.
+ * each slot. Returns null when size or weight are unknown; then I pick tiers by hand.
  */
 export function estimateShipping(
   item: { length: number; width: number; height: number } | null,
@@ -59,7 +89,8 @@ export function estimateShipping(
     return {
       ...packed,
       cheap: cheapestTier(packed, weightKg, 'cheap'),
-      insured: cheapestTier(packed, weightKg, 'insured')
+      dhl: cheapestTier(packed, weightKg, 'insured', 'DHL'),
+      hermes: cheapestTier(packed, weightKg, 'insured', 'Hermes')
     }
   } catch {
     return null
@@ -74,14 +105,37 @@ export function tierById(id: string | null): ShippingTier | null {
 export const NO_TIER = 'none'
 
 /**
- * The tier to use for a kind: my explicit choice (id or 'none'), else the automatic estimate.
+ * The tier to use for a slot: my explicit choice (id or 'none'), else the automatic estimate.
  */
 export function resolveTier(
-  choice: string | null,
+  choice: string | null | undefined,
   estimate: ShippingEstimate | null,
-  kind: TierKind
+  slot: ShippingSlot
 ): ShippingTier | null {
   if (choice === NO_TIER) return null
   if (choice) return tierById(choice)
-  return estimate ? estimate[kind] : null
+  return estimate ? estimate[slot] : null
+}
+
+/**
+ * The shipping options an offer carries besides pickup, cheapest first: what the listing gets
+ * and what the buyer chooses from. Each tier once, even if two slots name the same one.
+ */
+export function offeredTiers(
+  offer: Pick<
+    Offer,
+    | 'dimensionsCm'
+    | 'weightKg'
+    | 'shippingCheapTierId'
+    | 'shippingInsuredTierId'
+    | 'shippingHermesTierId'
+  >
+): ShippingTier[] {
+  const estimate = estimateShipping(offer.dimensionsCm, offer.weightKg)
+  const tiers = new Map<string, ShippingTier>()
+  for (const slot of SHIPPING_SLOTS) {
+    const tier = resolveTier(offer[SLOT_FIELD[slot]], estimate, slot)
+    if (tier) tiers.set(tier.id, tier)
+  }
+  return [...tiers.values()].sort((a, b) => a.priceEur - b.priceEur)
 }

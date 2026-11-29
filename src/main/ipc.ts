@@ -19,7 +19,7 @@ import { ensureSetup } from './ebay/setup'
 import { AI_COST_CAP_USD, costUsd, formatUsd } from '@shared/ai/cost'
 import { applyDraft, type PageContext } from '@shared/ai/draft'
 import { leafName, mergeCategories } from '@shared/ebay/categories'
-import { NO_TIER, estimateShipping, resolveTier } from '@shared/shipping/dhl'
+import { NO_TIER, offeredTiers } from '@shared/shipping/dhl'
 import { downscaleForAi } from './pictures/downscale'
 import { loadUpright } from './pictures/upright'
 import { readProductBarcodes } from './platform/barcode'
@@ -270,10 +270,7 @@ export async function registerIpc(): Promise<void> {
           (c) => c.id === offer.conditionId
         )?.name ?? null)
       : null
-    const estimate = estimateShipping(offer.dimensionsCm, offer.weightKg)
-    const cheapest =
-      resolveTier(offer.shippingCheapTierId, estimate, 'cheap') ??
-      resolveTier(offer.shippingInsuredTierId, estimate, 'insured')
+    const cheapest = offeredTiers(offer)[0] ?? null
     const { proposal, usage } = await proposePriceWithAi(
       offer,
       conditionName,
@@ -290,6 +287,7 @@ export async function registerIpc(): Promise<void> {
       buyNowPriceEur: offer.buyNowPriceEur ?? proposal.buyNowPriceEur,
       shippingCheapTierId: offer.shippingCheapTierId ?? (noShipping ? NO_TIER : null),
       shippingInsuredTierId: offer.shippingInsuredTierId ?? (noShipping ? NO_TIER : null),
+      shippingHermesTierId: offer.shippingHermesTierId ?? (noShipping ? NO_TIER : null),
       aiCostUsd: offer.aiCostUsd + costUsd(usage)
     })
   })

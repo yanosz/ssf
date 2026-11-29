@@ -165,11 +165,13 @@ export interface Offer {
   /** The day I plan to hand the parcel to DHL (ISO date); drives eBay's handling time (Id 26). */
   shipByDate: string | null
   /**
-   * Shipping options besides pickup (Id 8): the cheap uninsured one and the insured DHL Paket.
-   * null = automatic (cheapest fitting tier), a tier id = my choice, 'none' = not offered.
+   * Shipping options besides pickup (Id 8): the low-cost one, a DHL Paket and a Hermes Paket;
+   * the buyer chooses. null = automatic (cheapest fitting tier), a tier id = my choice,
+   * 'none' = not offered. The Hermes field is absent in offers from before Hermes.
    */
   shippingCheapTierId: string | null
   shippingInsuredTierId: string | null
+  shippingHermesTierId?: string | null
   ebay: EbayListing
   /** Accumulated AI spend for this offer in USD, capped by AI_COST_CAP_USD (Id 23). */
   aiCostUsd: number
