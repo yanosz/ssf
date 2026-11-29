@@ -3,9 +3,11 @@ import {
   ebayPictures,
   isCurrentSet,
   isUsableCrop,
+  joinParts,
   originalPicture,
   overlap,
-  variantRect
+  variantRect,
+  type EbayPicture
 } from './pictureVariant'
 
 describe('isUsableCrop', () => {
@@ -84,8 +86,54 @@ describe('ebayPictures', () => {
     expect(isCurrentSet(set, ['a'])).toBe(false)
     expect(isCurrentSet(null, [])).toBe(false)
   })
-  it('caps at 12', () => {
-    const many = Array.from({ length: 15 }, (_, i) => `p${i}`)
-    expect(ebayPictures({ pictureIds: many })).toHaveLength(12)
+  it('caps at the 24 pictures eBay takes', () => {
+    const many = Array.from({ length: 30 }, (_, i) => `p${i}`)
+    expect(ebayPictures({ pictureIds: many })).toHaveLength(24)
+  })
+})
+
+describe('joinParts', () => {
+  const pic = (pictureId: string, part?: string, detail: string | null = null): EbayPicture => ({
+    ...originalPicture(pictureId),
+    detail,
+    ...(part ? { part } : {})
+  })
+  const shape = (set: EbayPicture[]): string[] =>
+    set.map((p) => [p.pictureId, ...(p.beside ?? []).map((b) => b.pictureId)].join('+'))
+
+  it('leaves a set that fits exactly as it is', () => {
+    const set = [pic('all'), pic('box', 'Auto'), pic('car', 'Auto')]
+    expect(joinParts(set, 3)).toEqual(set)
+    expect(joinParts(set)).toEqual(set)
+  })
+  it('joins pictures of the same part until the set fits, from the end', () => {
+    const set = [
+      pic('all'),
+      pic('box1', 'Auto 1'),
+      pic('car1', 'Auto 1'),
+      pic('box2', 'Auto 2'),
+      pic('car2', 'Auto 2'),
+      pic('rails')
+    ]
+    expect(shape(joinParts(set, 5))).toEqual(['all', 'box1', 'car1', 'box2+car2', 'rails'])
+    expect(shape(joinParts(set, 4))).toEqual(['all', 'box1+car1', 'box2+car2', 'rails'])
+    // nothing more to join: the rest is up to the limit of the list
+    expect(shape(joinParts(set, 2))).toEqual(['all', 'box1+car1', 'box2+car2', 'rails'])
+    expect(set[3].beside).toBeUndefined()
+  })
+  it('never joins into the title picture and never a cut-out', () => {
+    const set = [
+      pic('box', 'Auto'),
+      pic('car', 'Auto'),
+      pic('side', 'Auto'),
+      pic('car', 'Auto', 'Typenschild')
+    ]
+    expect(shape(joinParts(set, 1))).toEqual(['box', 'car+side', 'car'])
+  })
+  it('puts at most four pictures into one image', () => {
+    const set = [pic('all'), ...Array.from({ length: 6 }, (_, i) => pic(`a${i}`, 'Schienen'))]
+    expect(shape(joinParts(set, 2))).toEqual(['all', 'a0+a1', 'a2+a3+a4+a5'])
+    expect(shape(joinParts(set, 4))).toEqual(['all', 'a0+a1', 'a2+a3', 'a4+a5'])
+    expect(shape(joinParts(set, 5))).toEqual(['all', 'a0', 'a1', 'a2+a3', 'a4+a5'])
   })
 })

@@ -12,7 +12,7 @@ import {
 } from '@shared/kleinanzeigen'
 import { ebayPictures } from '@shared/pictureVariant'
 import type { Offer, Picture } from '@shared/types'
-import { renderEbayPicture } from './pictures/variants'
+import { renderEbayImage } from './pictures/variants'
 import * as store from './store'
 
 /**
@@ -34,10 +34,8 @@ async function pictureFiles(offer: Offer, pictures: Map<string, Picture>): Promi
   await fs.mkdir(dir, { recursive: true })
   const files: string[] = []
   for (const [index, spec] of ebayPictures(offer).slice(0, KA_PICTURES_MAX).entries()) {
-    const picture = pictures.get(spec.pictureId)
-    if (!picture) throw new Error('Ein Bild ist nicht mehr im Ordner.')
     const file = join(dir, `${String(index + 1).padStart(2, '0')}.jpg`)
-    await fs.writeFile(file, await renderEbayPicture(picture, spec))
+    await fs.writeFile(file, await renderEbayImage(spec, pictures))
     files.push(file)
   }
   return files

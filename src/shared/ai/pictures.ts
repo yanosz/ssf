@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { isUsableCrop, overlap, type CropBox, type EbayPicture } from '../pictureVariant'
+import { isUsableCrop, joinParts, overlap, type CropBox, type EbayPicture } from '../pictureVariant'
 import type { EbaySet, Rotation } from '../types'
 
 const Box = z.object({ x: z.number(), y: z.number(), width: z.number(), height: z.number() })
@@ -38,6 +38,11 @@ export const PictureSetSchema = z.object({
           .nullable()
           .describe(
             'Index des besseren Bildes, wenn dieses Bild praktisch dasselbe zeigt. Sonst null.'
+          ),
+        part: z
+          .string()
+          .describe(
+            'Nur bei einem Angebot aus mehreren Teilen: welches Teil das Bild zeigt, 1-4 Wörter. Bilder desselben Teils (Verpackung, Inhalt, andere Seite) bekommen exakt dieselbe Bezeichnung. Leer, wenn das Bild mehrere Teile zeigt oder das Angebot ein einzelner Artikel ist.'
           )
       })
     )
@@ -86,7 +91,8 @@ Für jedes Bild in pictures:
 - crop = das Rechteck um den ganzen Artikel (Anteile der Bildbreite und -höhe, 0 bis 1), so eng, dass der Artikel das Bild füllt und Umgebung wie Schreibtisch, Boden, Schrank oder Hände wegfällt. Der Artikel muss vollständig drin bleiben: Das ist kein Detailausschnitt, sondern das ganze Motiv des Fotos ohne Drumherum. Lange Artikel bekommen ein langes Rechteck. Die Koordinaten beziehen sich auf das Bild, wie du es bekommst, also vor dem Drehen. null, wenn der Artikel das Bild ohnehin füllt.
 - rotate = um wie viel Grad im Uhrzeigersinn das Bild gedreht werden muss, damit der Artikel aufrecht steht und Schrift lesbar ist. Fotos von oben auf einen Tisch stehen oft auf dem Kopf oder liegen quer, weil das Handy flach gehalten wurde. Orientiere dich an Schrift und Logos, sonst an der natürlichen Lage des Artikels.
 - light und colorCast = dein Urteil über Belichtung und Farbstich. Die App korrigiert danach behutsam Helligkeit, Kontrast und Weißabgleich; wie stark, misst sie selbst. Melde nur, was ein Käufer als Mangel des Fotos wahrnehmen würde; die echten Farben des Artikels sollen erhalten bleiben.
-- duplicateOf = Index des besseren Bildes, wenn zwei Bilder praktisch dasselbe zeigen (gleiche Seite des Artikels, ähnliche Perspektive, kein zusätzliches Detail erkennbar); das bessere Bild ist das schärfere, besser beleuchtete, vollständigere. Die App lässt Doppelte weg. Verschiedene Seiten oder deutlich andere Perspektiven sind keine Doppelten.
+- duplicateOf = Index des besseren Bildes, wenn zwei Bilder praktisch dasselbe zeigen (gleiche Seite des Artikels, ähnliche Perspektive, kein zusätzliches Detail erkennbar); das bessere Bild ist das schärfere, besser beleuchtete, vollständigere. Die App lässt Doppelte weg. Verschiedene Seiten oder deutlich andere Perspektiven sind keine Doppelten, ebenso wenig die Verpackung eines Teils und sein Inhalt.
+- part = nur wenn mehrere Dinge zusammen verkauft werden (Set, Konvolut, Gerät mit Zubehör): welches Teil das Bild zeigt, in 1-4 Wörtern, etwa "Auto Ferrari rot" oder "Schienen-Erweiterung". Finde heraus, welche Bilder zusammengehören: Zeigt ein Bild die Verpackung und ein anderes den Inhalt desselben Teils, oder zeigen mehrere Bilder dasselbe Teil von verschiedenen Seiten, dann bekommen sie exakt dieselbe Bezeichnung. Sind es mehr Bilder, als eBay annimmt, legt die App Bilder mit derselben Bezeichnung nebeneinander in ein Bild; vergib eine gemeinsame Bezeichnung deshalb nur, wenn die Bilder wirklich dasselbe Teil zeigen. Leer (""), wenn das Bild mehrere Teile oder alles zusammen zeigt, und immer bei einem einzelnen Artikel.
 
 hero: Das Titelbild ist das wichtigste Bild. Es soll den Artikel groß und ohne Umgebung zeigen, auf den ersten Blick erkennbar und einladend. Meist leistet das schon der Zuschnitt des ersten Bildes; dann ist hero null. Zeigt aber kein Foto den Artikel so (viel Schreibtisch oder anderes im Bild, der Artikel klein, der interessante Teil nur ein kleiner Bereich), dann komponiere das Titelbild selbst: Wähle das Foto und den Ausschnitt, der am meisten Lust auf den Artikel macht. Das darf ein herangezoomter Teil sein, etwa die Produktabbildung auf einer Verpackung oder die schönste Partie des Artikels; den ganzen Artikel sieht der Käufer dann im nächsten Bild. Der Ausschnitt muss sich deutlich vom normalen Zuschnitt desselben Fotos unterscheiden, sonst lass hero weg.
 
@@ -117,7 +123,8 @@ export function normalizeProposal(raw: PictureProposal, pictureCount: number): P
       light: p?.light ?? 'ok',
       colorCast: p?.colorCast ?? 'none',
       duplicateOf:
-        duplicateOf !== null && duplicateOf !== index && inRange(duplicateOf) ? duplicateOf : null
+        duplicateOf !== null && duplicateOf !== index && inRange(duplicateOf) ? duplicateOf : null,
+      part: (p?.part ?? '').trim()
     }
   })
   return {
@@ -148,7 +155,8 @@ export function withoutDuplicates(pictures: PictureProposal['pictures']): number
  * The set of eBay pictures from a normalised proposal for the selected pictures (the proposal's
  * indices refer to `pictureIds`): composed title picture first, then the pictures that stay,
  * then the close-ups. A cut-out that shows practically what its source picture already shows is
- * dropped, so the pictures differ. Duplicates go to `leftOut` with the reason.
+ * dropped, so the pictures differ. Duplicates go to `leftOut` with the reason. If that is more
+ * than eBay takes, pictures of the same part of a bundle are joined into one image (joinParts).
  */
 export function buildEbaySet(pictureIds: readonly string[], proposal: PictureProposal): EbaySet {
   const whole = new Map<number, EbayPicture>()
@@ -159,7 +167,8 @@ export function buildEbaySet(pictureIds: readonly string[], proposal: PicturePro
       crop: p.crop,
       rotate: Number(p.rotate) as Rotation,
       tone: { light: p.light, colorCast: p.colorCast },
-      detail: null
+      detail: null,
+      ...(p.part ? { part: p.part } : {})
     })
   }
   const kept = withoutDuplicates(proposal.pictures)
@@ -173,7 +182,11 @@ export function buildEbaySet(pictureIds: readonly string[], proposal: PicturePro
   const details = proposal.details
     .map((d) => cutOut(d.index, d.crop, d.label))
     .filter((d): d is EbayPicture => d !== null)
-  const pictures = [...(hero ? [hero] : []), ...kept.map((i) => whole.get(i)!), ...details]
+  const pictures = joinParts([
+    ...(hero ? [hero] : []),
+    ...kept.map((i) => whole.get(i)!),
+    ...details
+  ])
   const leftOut = proposal.pictures
     .filter((p) => !kept.includes(p.index))
     .map((p) => {

@@ -1,3 +1,4 @@
+import { EBAY_MAX_PICTURES, wantedEbayPictures } from './pictureVariant'
 import { addDays } from './shipping/handling'
 import type { Offer } from './types'
 
@@ -20,7 +21,13 @@ export function minBuyNow(startPriceEur: number): number {
 export function listingProblems(offer: Offer): string[] {
   const problems: string[] = []
   if (offer.pictureIds.length === 0) problems.push('Keine Bilder ausgewählt.')
-  if (offer.pictureIds.length > 12) problems.push('Mehr als 12 Bilder; eBay erlaubt höchstens 12.')
+  // Counted is what would go to eBay: in a bundle the proposed set joins pictures of one part.
+  const pictureCount = wantedEbayPictures(offer).length
+  if (pictureCount > EBAY_MAX_PICTURES) {
+    problems.push(
+      `${pictureCount} Bilder; eBay nimmt höchstens ${EBAY_MAX_PICTURES}. Nimm oben im Bildersatz welche heraus.`
+    )
+  }
   if (!offer.title.trim()) problems.push('Kein Titel.')
   if (offer.title.length > 80) problems.push('Titel länger als 80 Zeichen.')
   if (!offer.ebayCategory) problems.push('Keine eBay-Kategorie gewählt.')

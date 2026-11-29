@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { listingProblems, minBuyNow, scheduledStart } from './listingChecks'
+import { originalPicture } from './pictureVariant'
 import { isoDate, parseIsoDate } from './shipping/handling'
 import type { Offer } from './types'
 
@@ -27,6 +28,20 @@ describe('listingProblems', () => {
     })
     expect(problems).toHaveLength(5)
     expect(problems[0]).toBe('Keine Bilder ausgewählt.')
+  })
+  it('counts the pictures that would go to eBay, not the ones selected', () => {
+    const pictureIds = Array.from({ length: 30 }, (_, i) => `p${i}`)
+    expect(listingProblems({ ...ready, pictureIds })).toEqual([
+      '30 Bilder; eBay nimmt höchstens 24. Nimm oben im Bildersatz welche heraus.'
+    ])
+    expect(listingProblems({ ...ready, pictureIds: pictureIds.slice(0, 24) })).toEqual([])
+    // a proposed set that joined pictures of the same part fits
+    const pictures = pictureIds.slice(0, 20).map(originalPicture)
+    const ebaySet = { basedOn: [...pictureIds].sort(), pictures, leftOut: [], use: true }
+    expect(listingProblems({ ...ready, pictureIds, ebaySet })).toEqual([])
+    expect(
+      listingProblems({ ...ready, pictureIds, ebaySet: { ...ebaySet, use: false } })
+    ).toHaveLength(1)
   })
   it('enforces the Sofort-Kaufen rule', () => {
     expect(listingProblems({ ...ready, buyNowPriceEur: 25 })).toEqual([

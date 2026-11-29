@@ -171,7 +171,7 @@ export async function registerIpc(): Promise<void> {
       const picture = pictures.get(spec.pictureId)
       if (!picture) return null
       try {
-        return await ebayPictureThumbnail(picture, spec)
+        return await ebayPictureThumbnail(spec, pictures)
       } catch (error) {
         console.error('eBay picture preview failed', picture.path, error)
         return null

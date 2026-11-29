@@ -10,7 +10,7 @@ import { scheduledStart } from '@shared/listingChecks'
 import type { Offer, Picture } from '@shared/types'
 import { loadConfig } from '../config'
 import { ebayPictures } from '@shared/pictureVariant'
-import { renderEbayPicture, imageSize } from '../pictures/variants'
+import { renderEbayImage, imageSize } from '../pictures/variants'
 import * as store from '../store'
 import { userAccessToken } from './auth'
 import { tradingCall, tradingEnv, uploadPicture } from './trading'
@@ -38,13 +38,11 @@ async function uploadPictures(
 ): Promise<string[]> {
   const urls: string[] = []
   for (const [index, spec] of ebayPictures(offer).entries()) {
-    const picture = pictures.get(spec.pictureId)
-    if (!picture) throw new Error('Ein Bild ist nicht mehr im Ordner.')
-    const jpeg = await renderEbayPicture(picture, spec)
+    const jpeg = await renderEbayImage(spec, pictures)
     const { width, height } = imageSize(jpeg)
     if (Math.max(width, height) < 500) {
       throw new Error(
-        `Bild „${picture.fileName}“ ist zu klein für eBay (${width} × ${height} px, mindestens 500 px).`
+        `Bild „${pictures.get(spec.pictureId)?.fileName}“ ist zu klein für eBay (${width} × ${height} px, mindestens 500 px).`
       )
     }
     urls.push(await uploadPicture(jpeg, `${offer.id}-${index}`, token))

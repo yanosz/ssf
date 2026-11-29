@@ -67,8 +67,13 @@ export function variantRect(
   }
 }
 
-/** eBay takes at most 12 pictures per listing (Id 11). */
-export const EBAY_MAX_PICTURES = 12
+/**
+ * eBay takes at most 24 pictures per listing (Id 11): its validation accepted 24 and refused 25
+ * ("mehr Bilder als die zulässige Anzahl") on 2026-11-29.
+ */
+export const EBAY_MAX_PICTURES = 24
+/** How many pictures of one part go into one joined image: more and each gets too small. */
+export const JOINED_MAX = 4
 
 /** One picture as it goes to eBay. */
 export interface EbayPicture {
@@ -80,6 +85,48 @@ export interface EbayPicture {
   tone: PictureTone
   /** Set for a picture cut out of another one: what it shows ("Titelbild", "Typenschild"). */
   detail: string | null
+  /**
+   * In a bundle: which part the picture shows, in the AI's words; the picture of a part's
+   * packaging and the one of its content carry the same. Absent or '' for a single article.
+   */
+  part?: string
+  /**
+   * Further pictures of the same part, shown beside this one in a single image. Only there when
+   * the set would not fit into eBay's picture limit otherwise (Id 24).
+   */
+  beside?: EbayPicture[]
+}
+
+/**
+ * A set that fits into `max` pictures where it can: while there are too many, pictures showing
+ * the same part of a bundle are joined into one image. Small images first (two pictures before
+ * three or four), and from the end of the set, so the first pictures stay as they are longest.
+ * Never the first picture (it is the title picture), never a cut-out, at most JOINED_MAX
+ * pictures per image. A set that fits is returned unchanged.
+ */
+export function joinParts(pictures: EbayPicture[], max = EBAY_MAX_PICTURES): EbayPicture[] {
+  const set = [...pictures]
+  const members = (p: EbayPicture): number => 1 + (p.beside?.length ?? 0)
+  const joinable = (p: EbayPicture): boolean => p.detail === null && !!p.part
+  while (set.length > max) {
+    let best: { from: number; to: number; size: number } | null = null
+    for (let from = set.length - 1; from > 1; from--) {
+      if (!joinable(set[from])) continue
+      // the nearest earlier picture of the same part, so the pictures keep their order
+      for (let to = from - 1; to > 0; to--) {
+        const size = members(set[to]) + members(set[from])
+        if (!joinable(set[to]) || set[to].part !== set[from].part || size > JOINED_MAX) continue
+        if (!best || size < best.size) best = { from, to, size }
+        break
+      }
+    }
+    if (!best) break
+    const { beside, ...single } = set[best.from]
+    const target = set[best.to]
+    set[best.to] = { ...target, beside: [...(target.beside ?? []), single, ...(beside ?? [])] }
+    set.splice(best.from, 1)
+  }
+  return set
 }
 
 /** How much two boxes cover the same area: 0 (apart) to 1 (identical). */
@@ -107,15 +154,21 @@ export function isCurrentSet(
 }
 
 /**
- * What goes to eBay, in order, at most 12: the AI's proposed set while it fits the selection
- * and I did not switch to the originals; otherwise the selected pictures as they are. The
- * Zusammenfassung and the upload both use this one list, so I see exactly what the buyer will.
+ * The pictures meant for eBay, however many: the AI's proposed set while it fits the selection
+ * and I did not switch to the originals; otherwise the selected pictures as they are.
+ */
+export function wantedEbayPictures(offer: Pick<Offer, 'pictureIds' | 'ebaySet'>): EbayPicture[] {
+  const set = offer.ebaySet
+  return set && set.use && set.pictures.length > 0 && isCurrentSet(set, offer.pictureIds)
+    ? set.pictures
+    : offer.pictureIds.map(originalPicture)
+}
+
+/**
+ * What goes to eBay, in order, at most as many as eBay takes. The Zusammenfassung and the
+ * upload both use this one list, so I see exactly what the buyer will. More than that is named
+ * as a problem before the listing can be created (listingProblems).
  */
 export function ebayPictures(offer: Pick<Offer, 'pictureIds' | 'ebaySet'>): EbayPicture[] {
-  const set = offer.ebaySet
-  const list =
-    set && set.use && set.pictures.length > 0 && isCurrentSet(set, offer.pictureIds)
-      ? set.pictures
-      : offer.pictureIds.map(originalPicture)
-  return list.slice(0, EBAY_MAX_PICTURES)
+  return wantedEbayPictures(offer).slice(0, EBAY_MAX_PICTURES)
 }

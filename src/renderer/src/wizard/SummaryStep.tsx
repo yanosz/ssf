@@ -8,7 +8,7 @@ import {
 } from '@shared/kleinanzeigen'
 import { composeDescription } from '@shared/listingText'
 import { removeFromSet, takeBackIn } from '@shared/ai/pictures'
-import { ebayPictures, isCurrentSet } from '@shared/pictureVariant'
+import { EBAY_MAX_PICTURES, ebayPictures, isCurrentSet } from '@shared/pictureVariant'
 import { offeredTiers } from '@shared/shipping/dhl'
 import { handlingDaysFor, parseIsoDate } from '@shared/shipping/handling'
 import type { ConditionOption, EbaySet, Offer } from '@shared/types'
@@ -114,6 +114,8 @@ export function SummaryStep({ offer, onChange }: Props): React.JSX.Element {
   const changeSet = (next: EbaySet): void => onChange({ ...offer, ebaySet: next })
   const forEbay = ebayPictures(offer)
   const proposed = set !== null && current && set.use && set.pictures.length > 0
+  // a bundle with more pictures than eBay takes: pictures of the same part share an image
+  const joined = proposed ? forEbay.filter((spec) => spec.beside && spec.beside.length > 0) : []
 
   const now = new Date()
   const problems = listingProblems(offer)
@@ -165,6 +167,11 @@ export function SummaryStep({ offer, onChange }: Props): React.JSX.Element {
               <li key={JSON.stringify(spec)} className={i === 0 ? 'hero' : ''}>
                 <EbayPictureThumbnail spec={spec} />
                 {spec.detail !== null && <span className="picture-caption">{spec.detail}</span>}
+                {spec.detail === null && spec.beside && spec.beside.length > 0 && (
+                  <span className="picture-caption">
+                    {spec.part} ({spec.beside.length + 1} Fotos)
+                  </span>
+                )}
                 {proposed && editable && forEbay.length > 1 && (
                   <button
                     className="remove"
@@ -202,6 +209,10 @@ export function SummaryStep({ offer, onChange }: Props): React.JSX.Element {
                 ? `Vorschlag der KI: ${forEbay.length} ${forEbay.length === 1 ? 'Bild' : 'Bilder'}, zugeschnitten und aufrecht${
                     set.leftOut.length > 0
                       ? `; ${set.leftOut.length} fast gleiche${set.leftOut.length === 1 ? 's' : ''} weggelassen (blass, anklicken zum Verwenden)`
+                      : ''
+                  }${
+                    joined.length > 0
+                      ? `; eBay nimmt höchstens ${EBAY_MAX_PICTURES} Bilder, deshalb ${joined.length === 1 ? 'zeigt 1 Bild' : `zeigen ${joined.length} Bilder`} mehrere Fotos desselben Teils nebeneinander`
                       : ''
                   }.`
                 : 'Deine Bilder, wie ausgewählt.'}{' '}

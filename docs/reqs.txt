@@ -360,7 +360,7 @@ Name: Listing defaults [decided]
   ohne Garantie oder Gewährleistung verkauft." [changed 2026-11-29, was "Privatverkauf, keine
   Rücknahme, keine Garantie oder Gewährleistung"]. The sentence no longer says "keine
   Rücknahme"; returns stay excluded in the listing itself ("no returns", Id 10).
-- Pictures uploaded in eBay's required format (JPEG, max 12 per listing, min 500 px; a smaller
+- Pictures uploaded in eBay's required format (JPEG, max 24 per listing [2026-11-29, was 12: eBay's validation takes 24 and refuses 25], min 500 px; a smaller
   picture stops the upload with a message naming the file).
   Upload path [changed 2026-11-29]: in production the pictures go through the Media API
   (createImageFromFile, apim.ebay.com, user token; the hosted URL is valid 30 days unused).
@@ -607,7 +607,23 @@ coherent set. (3) Now: the optimisation sits in the last step and proposes one s
   changed selection makes the proposal stale and the next visit asks again.
 - `ebayPictures(offer)` (src/shared/pictureVariant.ts, tested) is the one list the page and the
   upload use: the proposed set while it fits the selection and is switched on, otherwise the
-  selected pictures as they are; at most 12.
+  selected pictures as they are; at most 24, which is what eBay takes.
+- A bundle with more pictures than that [decided 2026-11-29]: the AI names for every picture
+  which part of the bundle it shows and gives pictures of the same part (its packaging, its
+  content, another side) the same name. If and only if the set is larger than eBay's limit,
+  the app joins pictures of the same part into one image, side by side, each complete and
+  undistorted: pairs first, at most four per image, from the end of the set, never the title
+  picture and never a close-up, and only as many as needed (src/shared/pictureVariant.ts
+  `joinParts`, src/shared/pictureCollage.ts, tested). A set that fits stays one picture per
+  photo. The Zusammenfassung says how many images are joined and labels them with the part.
+  I asked for this at "more than 12"; 12 was the app's limit by mistake, eBay's is 24.
+  A joined image is up to 2400 px on its longest side (a single picture: 1600), so each part
+  keeps its detail. An offer whose set is still too large cannot be created; the
+  Zusammenfassung says so and I take pictures out.
+  Verified 2026-11-29: 16 pictures of three different things (glasses, jigsaw, LED bars) sent
+  as a made-up bundle; the AI gave every picture the right one of three part names, and the
+  joined image (two pictures of the jigsaw's box) came out complete and upright. Not yet seen:
+  a real bundle with more than 24 pictures, and the page in the running app.
 - The cut keeps the box's shape plus 5 % margin (a square cut beheaded a long box), longest
   side 1600 px, no side below eBay's 500 px where the original allows, JPEG 85. eBay fits any
   shape into its square frame. Originals are never touched (Id 4).

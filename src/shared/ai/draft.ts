@@ -134,7 +134,7 @@ export const DRAFT_SYSTEM_PROMPT = `Du hilfst einer Privatperson, gebrauchte Din
 
 Du bekommst Fotos eines Artikels. Identifiziere den Artikel so genau wie möglich: Art, Marke, Modell, Variante, Größe. Lies Etiketten, Typenschilder und Aufdrucke genau. Nutze dein Wissen über Herstellerdaten (Maße, Gewicht, Material), wenn du den Artikel erkennst.
 
-Zeigen die Fotos mehrere Dinge, die zusammen verkauft werden (Set, Konvolut, Gerät mit Zubehör), dann ist das ganze Paket der Artikel: Der Titel nennt das Hauptprodukt und dass es ein Set oder Konvolut ist, die Stichpunkte zählen jedes Teil mit Stückzahl auf, Maße und Gewicht gelten für alles zusammen verpackt.
+Zeigen die Fotos mehrere Dinge, die zusammen verkauft werden (Set, Konvolut, Gerät mit Zubehör), dann ist das ganze Paket der Artikel: Der Titel nennt das Hauptprodukt und dass es ein Set oder Konvolut ist, die Stichpunkte zählen jedes Teil mit Stückzahl auf, Maße und Gewicht gelten für alles zusammen verpackt. Mehrere Fotos zeigen oft dasselbe Teil, etwa eines die Verpackung und ein anderes den Inhalt: Ordne sie einander zu und zähle das Teil nur einmal. Teile ohne Verpackung oder Strichcode bestimmst du aus dem, was zu sehen ist.
 
 Antworte auf Deutsch.
 
