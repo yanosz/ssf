@@ -27,12 +27,22 @@ async function createWindow(): Promise<void> {
     mainWindow.show()
   })
 
-  // Remember size and position (Id 28: the pages are laid out for the window I use).
-  mainWindow.on('close', () => {
-    void loadConfig().then((config) =>
-      saveConfig({ ...config, windowBounds: mainWindow.getNormalBounds() })
-    )
+  // Remember size and position (Id 28: the pages are laid out for the window I use). The close
+  // waits for the save, because closing the window ends the app (Id 30).
+  let boundsSaved = false
+  mainWindow.on('close', (event) => {
+    if (boundsSaved) return
+    event.preventDefault()
+    boundsSaved = true
+    const windowBounds = mainWindow.getNormalBounds()
+    void loadConfig()
+      .then((config) => saveConfig({ ...config, windowBounds }))
+      .catch((error) => console.error('window bounds not saved', error))
+      .finally(() => mainWindow.close())
   })
+  // SSF is one window: closing it ends the app, also on macOS, together with the login and
+  // research windows, the upload server and the folder watcher (Id 30).
+  mainWindow.on('closed', () => app.quit())
 
   mainWindow.webContents.setWindowOpenHandler((details) => {
     shell.openExternal(details.url)
@@ -51,7 +61,20 @@ async function createWindow(): Promise<void> {
 // This method will be called when Electron has finished
 // initialization and is ready to create browser windows.
 // Some APIs can only be used after this event occurs.
+// One instance only (Id 30): a second one would serve the same offers and settings files and
+// fight over the upload port. Starting SSF again brings the running window to the front.
+const firstInstance = app.requestSingleInstanceLock()
+if (!firstInstance) app.quit()
+app.on('second-instance', () => {
+  const [window] = BrowserWindow.getAllWindows()
+  if (!window) return
+  if (window.isMinimized()) window.restore()
+  window.focus()
+})
+
 app.whenReady().then(async () => {
+  // a second instance is on its way out; it must not open the files or the upload port
+  if (!firstInstance) return
   // Set app user model id for windows
   electronApp.setAppUserModelId('tech.luehr.ebay-sell')
 
@@ -69,24 +92,11 @@ app.whenReady().then(async () => {
   session.defaultSession.setSpellCheckerLanguages(['de-DE'])
   await registerIpc()
   await createWindow()
-
-  app.on('activate', function () {
-    // On macOS it's common to re-create a window in the app when the
-    // dock icon is clicked and there are no other windows open.
-    if (BrowserWindow.getAllWindows().length === 0) void createWindow()
-  })
 })
 
-// Quit when all windows are closed, except on macOS. There, it's common
-// for applications and their menu bar to stay active until the user quits
-// explicitly with Cmd + Q.
 app.on('will-quit', () => shutdownIpc())
 
-app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') {
-    app.quit()
-  }
-})
+app.on('window-all-closed', () => app.quit())
 
 // In this file you can include the rest of your app's specific main process
 // code. You can also put them in separate files and require them here.

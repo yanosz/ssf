@@ -710,3 +710,15 @@ Open, to verify with the real iPhone:
   first start, and whether it comes back after every rebuild of the unsigned app.
 - Whether the page saved to the home screen keeps working (opens in Safari) and the upload
   speed on the home Wi-Fi (expected 1-2 s per picture).
+
+Id: 30
+Type: non-functional
+Name: One window, one instance [decided 2026-11-29]
+
+- Closing the window ends the app, also on macOS [changed 2026-11-29, was the Mac convention of
+  staying alive without a window]. SSF is a single window; a process left behind kept the
+  upload port and the folder watcher, and starting SSF again then ran a second copy next to it.
+  The window bounds are saved before the app ends; the login and research windows close with it.
+- Only one instance runs. Starting SSF a second time brings the running window to the front
+  instead. Two instances wrote the same settings and offer files, which is the likely cause of
+  the lost settings on 2026-11-29 (Id 12).
