@@ -295,6 +295,9 @@ Name: eBay integration [decided 2026-10-27]
   location = my address), Taxonomy API (category id, required aspects), Metadata API (allowed
   conditions), Browse API (price comps, active listings only), picture upload API to be chosen
   in a spike.
+- The one-time setup also runs by itself with the first listing [changed 2026-11-29]: after
+  the first production login "Bei eBay anlegen" stopped with "eBay ist noch nicht eingerichtet"
+  although Einstellungen looked fine. The button in Einstellungen stays for checking.
 - One-time setup runs from the app (Einstellungen, "eBay einrichten"): opt-in to business
   policies, payment policy "SSF Zahlung", return policy "SSF keine Rücknahme" (found again by
   name, so it is idempotent); ids stored in the config. Shipping goes inline per listing (Id 8),

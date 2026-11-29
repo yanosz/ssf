@@ -8,6 +8,7 @@ import { ebayPictures } from '@shared/pictureVariant'
 import { renderEbayPicture, imageSize } from '../pictures/variants'
 import * as store from '../store'
 import { userAccessToken } from './auth'
+import { ensureSetup } from './setup'
 import { tradingCall, tradingEnv, uploadPicture } from './trading'
 
 function itemUrl(itemId: string): string {
@@ -22,10 +23,21 @@ async function setupOrThrow(): Promise<{
   paymentPolicyId: string
   returnPolicyId: string
 }> {
-  const config = await loadConfig()
+  // The one-time account setup (Id 10) runs by itself with the first listing; having to find
+  // "eBay einrichten" in Einstellungen first was a dead end. It does nothing once it is done.
+  let config = await loadConfig()
   if (!config.ebaySetup || config.ebaySetup.env !== tradingEnv()) {
-    throw new Error('eBay ist noch nicht eingerichtet (Einstellungen > eBay einrichten).')
+    try {
+      config = await ensureSetup()
+    } catch (error) {
+      throw new Error(
+        `Das eBay-Konto konnte nicht eingerichtet werden (Zahlungs- und Rücknahme-Richtlinie): ${
+          error instanceof Error ? error.message : String(error)
+        }`
+      )
+    }
   }
+  if (!config.ebaySetup) throw new Error('Das eBay-Konto ist nicht eingerichtet.')
   if (!config.seller.postalCode || !config.seller.city) {
     throw new Error('Postleitzahl und Ort fehlen (Einstellungen).')
   }
