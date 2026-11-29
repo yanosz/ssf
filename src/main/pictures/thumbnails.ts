@@ -1,11 +1,10 @@
-import { app, nativeImage } from 'electron'
+import { app } from 'electron'
 import { promises as fs } from 'fs'
 import { join } from 'path'
-import { isHeic } from '@shared/pictures'
 import type { Picture } from '@shared/types'
-import { convertHeicToJpeg } from '../platform/heic'
+import { loadUpright } from './upright'
 
-const THUMB_WIDTH = 400
+const THUMB_SIDE = 400
 const JPEG_QUALITY = 80
 
 function cacheDir(): string {
@@ -16,26 +15,22 @@ function toDataUrl(jpeg: Buffer): string {
   return `data:image/jpeg;base64,${jpeg.toString('base64')}`
 }
 
-/** Returns a cached JPEG thumbnail as data URL, generating it on first use. */
+/** Returns a cached JPEG thumbnail (upright) as data URL, generating it on first use. */
 export async function getThumbnailDataUrl(picture: Picture): Promise<string | null> {
   const dir = cacheDir()
   await fs.mkdir(dir, { recursive: true })
-  const cacheFile = join(dir, `${picture.id}-${Date.parse(picture.modifiedAt)}.jpg`)
+  // "u": upright; thumbnails cached before that were stored as the camera sensor saw them
+  const cacheFile = join(dir, `${picture.id}-${Date.parse(picture.modifiedAt)}-u.jpg`)
   try {
     return toDataUrl(await fs.readFile(cacheFile))
   } catch {
     // not cached yet
   }
-
-  let source = picture.path
-  if (isHeic(picture.fileName)) {
-    const converted = join(dir, `${picture.id}-full.jpg`)
-    if (!(await convertHeicToJpeg(picture.path, converted))) return null
-    source = converted
+  try {
+    const jpeg = (await loadUpright(picture, THUMB_SIDE)).toJPEG(JPEG_QUALITY)
+    await fs.writeFile(cacheFile, jpeg)
+    return toDataUrl(jpeg)
+  } catch {
+    return null
   }
-  const image = nativeImage.createFromPath(source)
-  if (image.isEmpty()) return null
-  const jpeg = image.resize({ width: THUMB_WIDTH }).toJPEG(JPEG_QUALITY)
-  await fs.writeFile(cacheFile, jpeg)
-  return toDataUrl(jpeg)
 }

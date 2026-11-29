@@ -87,9 +87,17 @@ Name: Picture intake [decided]
   minutes in the first test; the app cannot speed that up (measured again 2026-11-28: about
   3.5 minutes, which led to the phone upload, Id 29). Phone uploads keep their arrival time
   (file date) for the order, so they always show at the top.
-- The picture pane shows the newest 200 pictures plus the offer's selected ones; "Ältere Bilder
-  anzeigen" adds 200 more. A whole camera roll would otherwise render (and convert) thousands of
-  thumbnails at once.
+- The picture pane shows the newest 20 pictures plus the offer's selected ones; "Ältere Bilder
+  anzeigen" adds 20 more [changed 2026-11-29, was 200: making 200 previews at once froze the
+  window for a long time in the first real offer, and an offer uses the handful taken last].
+  Previews of HEIC pictures are converted at preview size, not at the full 12 megapixels
+  (20 new previews: about half a second).
+- Upright pictures [fixed 2026-11-29]: an iPhone stores what the sensor saw and notes the
+  rotation in the EXIF orientation tag, which Electron's nativeImage ignores; portrait pictures
+  lay on their side in the app, for the AI and on eBay. Every picture is now turned by its tag
+  before anything else happens (src/main/pictures/upright.ts, pixel logic in
+  src/shared/pictureOrientation.ts, tested). Crop boxes of offers identified before this fix
+  refer to the unturned pictures; a new identification round replaces them.
 
 Id: 5
 Type: use-case

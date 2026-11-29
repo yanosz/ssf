@@ -2,34 +2,15 @@ import { app, nativeImage } from 'electron'
 import { createHash } from 'crypto'
 import { promises as fs } from 'fs'
 import { join } from 'path'
-import { isHeic } from '@shared/pictures'
 import { VARIANT_MAX_SIDE, variantRect, type CropBox } from '@shared/pictureVariant'
 import type { Picture, PictureVariant } from '@shared/types'
-import { convertHeicToJpeg } from '../platform/heic'
+import { fitInto, loadUpright } from './upright'
 
 const JPEG_QUALITY = 85
 const THUMB_WIDTH = 400
 
 function variantsDir(): string {
   return join(app.getPath('userData'), 'variants')
-}
-
-async function loadFull(picture: Picture): Promise<Electron.NativeImage> {
-  let source = picture.path
-  if (isHeic(picture.fileName)) {
-    const dir = join(app.getPath('userData'), 'thumbs')
-    await fs.mkdir(dir, { recursive: true })
-    const converted = join(dir, `${picture.id}-full.jpg`)
-    if (!(await convertHeicToJpeg(picture.path, converted))) {
-      throw new Error(
-        `HEIC kann auf dieser Plattform nicht konvertiert werden: ${picture.fileName}`
-      )
-    }
-    source = converted
-  }
-  const image = nativeImage.createFromPath(source)
-  if (image.isEmpty()) throw new Error(`Bild nicht lesbar: ${picture.fileName}`)
-  return image
 }
 
 /**
@@ -49,7 +30,7 @@ export async function renderVariant(picture: Picture, crop: CropBox | null): Pro
   } catch {
     // not cached yet
   }
-  const image = await loadFull(picture)
+  const image = await loadUpright(picture)
   const { width, height } = image.getSize()
   const rect = variantRect(width, height, crop)
   let out = image.crop(rect)
@@ -78,15 +59,9 @@ export async function renderUpload(
   variant: PictureVariant | null
 ): Promise<Buffer> {
   if (variant?.enabled) return renderVariant(picture, variant.crop)
-  const image = await loadFull(picture)
-  const { width, height } = image.getSize()
-  const scaled =
-    Math.max(width, height) <= VARIANT_MAX_SIDE
-      ? image
-      : width >= height
-        ? image.resize({ width: VARIANT_MAX_SIDE })
-        : image.resize({ height: VARIANT_MAX_SIDE })
-  return scaled.toJPEG(JPEG_QUALITY)
+  return fitInto(await loadUpright(picture, VARIANT_MAX_SIDE), VARIANT_MAX_SIDE).toJPEG(
+    JPEG_QUALITY
+  )
 }
 
 /** Pixel size of a JPEG buffer. */

@@ -23,8 +23,11 @@ export function shouldScanDirectory(dirName: string): boolean {
   return !['derivatives', 'thumbnails', 'thumbs', 'cache', 'caches', 'resources'].includes(lower)
 }
 
-/** How many pictures the picture pane shows before "Ältere anzeigen" (a camera roll has thousands). */
-export const PICTURE_PAGE_SIZE = 200
+/**
+ * How many pictures the picture pane shows before "Ältere Bilder anzeigen". An offer uses the
+ * handful taken last; 200 at once froze the window while their previews were made.
+ */
+export const PICTURE_PAGE_SIZE = 20
 
 /**
  * The newest `limit` pictures plus every selected one, in the given (newest first) order, so a
