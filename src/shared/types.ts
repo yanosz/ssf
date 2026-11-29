@@ -69,6 +69,11 @@ export interface BarcodeCheck {
   pictureId: string | null
   /** Active ebay.de listings that mention this number. */
   matches: Comp[]
+  /**
+   * Further product numbers on the pictures. With any, the offer is a bundle of several
+   * products and none of the numbers stands for all of it.
+   */
+  more?: { ean: string; pictureId: string; matches: Comp[] }[]
 }
 
 /** The AI's price proposal (Id 7): market value and a start price that sells fast. */

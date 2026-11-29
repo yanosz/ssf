@@ -109,4 +109,38 @@ describe('barcode', () => {
     const none = { pictureIds: ['a'], drafts: [] } as unknown as Offer
     expect(applyDraft(none, round).aspects).toEqual([{ name: 'Marke', value: 'Skylar' }])
   })
+  it('treats several numbers as a bundle: each part named, no EAN for the listing', () => {
+    const car = { title: 'Carrera GO Auto 64012', priceEur: 12, url: 'u', condition: null }
+    const bundle = {
+      ...check,
+      more: [
+        { ean: '4007486640122', pictureId: 'a', matches: [car] },
+        { ean: '4007486612037', pictureId: 'c', matches: [] }
+      ]
+    }
+    const text = barcodePrompt(bundle)
+    expect(text).toContain('3 verschiedene Strichcodes')
+    expect(text).toContain('- EAN 4061459079890: auf ebay.de z. B. "CASALUX LED-Lichtleiste 2er"')
+    expect(text).toContain(
+      '- EAN 4007486640122: auf ebay.de z. B. "Carrera GO Auto 64012" (12.00 EUR)'
+    )
+    expect(text).toContain('- EAN 4007486612037: auf ebay.de nennt gerade kein Angebot')
+    expect(text).toContain('Trage keine EAN als Merkmal ein')
+    const offer = {
+      pictureIds: ['a', 'b', 'c'],
+      drafts: [],
+      barcodeCheck: bundle
+    } as unknown as Offer
+    expect(applyDraft(offer, round).aspects).toEqual([{ name: 'Marke', value: 'Skylar' }])
+    const own = {
+      ...round,
+      draft: {
+        ...round.draft,
+        aspects: [...round.draft.aspects, { name: 'EAN', value: '4007486640122' }]
+      }
+    }
+    expect(applyDraft(offer, own).aspects).toEqual([{ name: 'Marke', value: 'Skylar' }])
+    // an empty list of further numbers is the single product again
+    expect(barcodePrompt({ ...check, more: [] })).toContain('Auf einem der Fotos')
+  })
 })

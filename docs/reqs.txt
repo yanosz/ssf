@@ -819,10 +819,19 @@ identifies the product far better than a photo of its box.
   has no detector and the step finds nothing. Homebrew tools and an npm barcode library were
   not needed.
 - Only real product numbers count: EAN-13, EAN-8, UPC-A or GTIN-14 with a correct check digit
-  (src/shared/ean.ts, tested). The first picture with one wins.
+  (src/shared/ean.ts, tested). With one number on the pictures it is the article's EAN.
   Numbers a shop makes up for itself do not count (GS1 prefixes 02, 04, 20-29; EAN-8 with a
   leading 2) [2026-11-29]: the box of the DFB glasses carried 23162655, and on eBay the same
   digits are a Citroen part number. Such a number is neither looked up nor sent as EAN.
+- A bundle (several products sold together, e.g. a slot car set with extra cars)
+  [decided 2026-11-29]: every picture is read, and each different number is looked up (at most
+  8). With more than one number the AI is told that several products are sold together and what
+  eBay lists under each number, so it can name every part; the listing gets no EAN, because none
+  of the numbers stands for the whole bundle. Independent of barcodes the AI is told to treat
+  several things on the pictures as one article: main product and "Set/Konvolut" in the title,
+  every part with its count in the bullet points, size and weight for all of it packed together.
+  Tested: the prompt text and the EAN rule (src/shared/ai/draft.test.ts). Not yet tried on real
+  pictures of a bundle or with the AI (the Anthropic usage limit was reached that day).
 - Looked up on the internet at eBay: the Browse API search for the number on ebay.de, up to
   five listings with title and price (the app's existing application token, no new service).
   Checked with curl (docs/spikes/ebay-ean-lookup.sh): the `gtin` filter and two free product

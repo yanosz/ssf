@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { AI_COST_CAP_USD, formatUsd } from '@shared/ai/cost'
-import { TITLE_MAX } from '@shared/ai/draft'
+import { TITLE_MAX, isBundle } from '@shared/ai/draft'
 import type { ResearchState } from '@shared/api'
 import type { Offer } from '@shared/types'
 import { api } from '../api'
@@ -84,7 +84,16 @@ export function ItemStep({ offer, onChange }: Props): React.JSX.Element {
           <span className="muted">({CONFIDENCE_LABEL[lastRound.draft.confidence]})</span>
         </p>
       )}
-      {offer.barcodeCheck?.ean && (
+      {offer.barcodeCheck?.ean && isBundle(offer.barcodeCheck) && (
+        <p className="muted">
+          {(offer.barcodeCheck.more?.length ?? 0) + 1} Strichcodes gelesen (EAN{' '}
+          {[offer.barcodeCheck.ean, ...(offer.barcodeCheck.more ?? []).map((m) => m.ean)].join(
+            ', '
+          )}
+          ): mehrere Produkte zusammen, deshalb steht keine EAN bei den Merkmalen.
+        </p>
+      )}
+      {offer.barcodeCheck?.ean && !isBundle(offer.barcodeCheck) && (
         <p className="muted">
           Strichcode gelesen: EAN {offer.barcodeCheck.ean},{' '}
           {offer.barcodeCheck.matches.length === 0

@@ -107,10 +107,13 @@ export function normalizeDraft(draft: ItemDraft): ItemDraft {
  */
 export function applyDraft(offer: Offer, round: DraftRound): Offer {
   const { draft } = round
-  // the product number read off the barcode goes into the listing, whatever the AI returned
+  const isEan = (aspect: { name: string }): boolean => aspect.name.trim().toLowerCase() === 'ean'
+  // The product number read off the barcode goes into the listing, whatever the AI returned.
+  // A bundle of several products gets none: no number stands for all of it.
   const ean = offer.barcodeCheck?.ean
-  const aspects =
-    ean && !draft.aspects.some((aspect) => aspect.name.trim().toLowerCase() === 'ean')
+  const aspects = isBundle(offer.barcodeCheck)
+    ? draft.aspects.filter((aspect) => !isEan(aspect))
+    : ean && !draft.aspects.some(isEan)
       ? [...draft.aspects, { name: 'EAN', value: ean }]
       : draft.aspects
   return {
@@ -131,6 +134,8 @@ export const DRAFT_SYSTEM_PROMPT = `Du hilfst einer Privatperson, gebrauchte Din
 
 Du bekommst Fotos eines Artikels. Identifiziere den Artikel so genau wie möglich: Art, Marke, Modell, Variante, Größe. Lies Etiketten, Typenschilder und Aufdrucke genau. Nutze dein Wissen über Herstellerdaten (Maße, Gewicht, Material), wenn du den Artikel erkennst.
 
+Zeigen die Fotos mehrere Dinge, die zusammen verkauft werden (Set, Konvolut, Gerät mit Zubehör), dann ist das ganze Paket der Artikel: Der Titel nennt das Hauptprodukt und dass es ein Set oder Konvolut ist, die Stichpunkte zählen jedes Teil mit Stückzahl auf, Maße und Gewicht gelten für alles zusammen verpackt.
+
 Antworte auf Deutsch.
 
 Der Titel entscheidet, ob das Angebot gefunden und angeklickt wird. Er besteht aus den Wörtern, nach denen Käufer suchen, und aus dem, was genau dieses Exemplar attraktiv macht:
@@ -146,9 +151,29 @@ export function draftUserPrompt(pictureCount: number, barcode?: BarcodeCheck | n
   return `Hier sind ${pictureCount} Fotos eines Artikels (Bild 0 bis ${pictureCount - 1}). Identifiziere den Artikel und erstelle den Entwurf.${barcodePrompt(barcode)}`
 }
 
+/** Several product numbers on the pictures: several products sold together (Id 31). */
+export function isBundle(barcode?: BarcodeCheck | null): boolean {
+  return !!barcode?.ean && (barcode.more?.length ?? 0) > 0
+}
+
 /** What the barcode on the pictures says about the article (Id 31); empty without a barcode. */
 export function barcodePrompt(barcode?: BarcodeCheck | null): string {
   if (!barcode?.ean) return ''
+  if (isBundle(barcode)) {
+    const parts = [{ ean: barcode.ean, matches: barcode.matches }, ...(barcode.more ?? [])]
+    return `\n\nAuf den Fotos wurden ${parts.length} verschiedene Strichcodes gelesen. Es werden also mehrere Produkte zusammen verkauft:\n${parts
+      .map(
+        (part) =>
+          `- EAN ${part.ean}: ${
+            part.matches.length > 0
+              ? `auf ebay.de z. B. "${part.matches[0].title}" (${part.matches[0].priceEur.toFixed(2)} EUR)`
+              : 'auf ebay.de nennt gerade kein Angebot diese Nummer'
+          }`
+      )
+      .join(
+        '\n'
+      )}\nNutze das, um jedes Teil genau zu benennen. Trage keine EAN als Merkmal ein: Keine der Nummern steht für das ganze Paket. Was auf den Fotos zu sehen ist, hat Vorrang.`
+  }
   const found =
     barcode.matches.length > 0
       ? `Aktuelle Angebote auf ebay.de, die diese Nummer nennen:\n${barcode.matches

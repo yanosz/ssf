@@ -1,6 +1,7 @@
 import { BrowserWindow, app, dialog, ipcMain, shell } from 'electron'
 import { IPC } from '@shared/api'
 import type {
+  Comp,
   AppConfig,
   DurationDays,
   EbayCategory,
@@ -359,17 +360,26 @@ async function withBarcodeCheck(offer: Offer): Promise<Offer> {
     return offer
   }
   try {
+    // every picture is read: a bundle carries a number per product, each on another picture
+    const found = new Map<string, string>()
     for (const pictureId of offer.pictureIds) {
       const picture = pictures.get(pictureId)
       if (!picture) continue
       const jpeg = (await loadUpright(picture, BARCODE_READ_SIDE)).toJPEG(85)
-      const ean = (await readProductBarcodes(jpeg)).find(isProductNumber)
-      if (!ean) continue
-      // listings that mention the number; no hit is an answer too, an error is not worth failing for
-      const matches = await searchComps(ean, 5).catch(() => [])
-      return { ...offer, barcodeCheck: { checkedFor, ean, pictureId, matches } }
+      for (const code of (await readProductBarcodes(jpeg)).filter(isProductNumber)) {
+        if (!found.has(code)) found.set(code, pictureId)
+      }
     }
-    return { ...offer, barcodeCheck: { checkedFor, ean: null, pictureId: null, matches: [] } }
+    const codes: { ean: string; pictureId: string; matches: Comp[] }[] = []
+    for (const [ean, pictureId] of [...found].slice(0, BARCODES_MAX)) {
+      // listings that mention the number; no hit is an answer too, an error is not worth failing for
+      codes.push({ ean, pictureId, matches: await searchComps(ean, 5).catch((): Comp[] => []) })
+    }
+    const [first, ...more] = codes
+    if (!first) {
+      return { ...offer, barcodeCheck: { checkedFor, ean: null, pictureId: null, matches: [] } }
+    }
+    return { ...offer, barcodeCheck: { checkedFor, ...first, more } }
   } catch (error) {
     console.error('barcode check failed', error)
     return offer
@@ -378,6 +388,8 @@ async function withBarcodeCheck(offer: Offer): Promise<Offer> {
 
 /** Longest side at which pictures are searched for barcodes: read fine at 1024 px in the test. */
 const BARCODE_READ_SIDE = 2000
+/** Product numbers looked up per offer; a bundle with more parts is described by its pictures. */
+const BARCODES_MAX = 8
 
 /** One AI round for an offer, with the per-offer cost cap (Id 23) checked first. */
 async function runDraftRound(
