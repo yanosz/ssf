@@ -4,6 +4,7 @@ import { join } from 'path'
 import { missingEbayKeysText } from '@shared/secrets'
 import type { EbayAuthStatus } from '@shared/types'
 import { tradingEnv } from './trading'
+import { writeFileAtomic } from '../atomicWrite'
 
 /**
  * eBay user login (Id 10): OAuth authorization code flow in an Electron login window; the code
@@ -61,7 +62,7 @@ async function writeStored(tokens: StoredTokens): Promise<void> {
     ? safeStorage.encryptString(json)
     : Buffer.from(json, 'utf8')
   await fs.mkdir(app.getPath('userData'), { recursive: true })
-  await fs.writeFile(tokenFile(), data)
+  await writeFileAtomic(tokenFile(), data)
 }
 
 async function tokenRequest(body: Record<string, string>): Promise<{

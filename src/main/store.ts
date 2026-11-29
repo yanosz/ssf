@@ -3,6 +3,7 @@ import { randomUUID } from 'crypto'
 import { promises as fs } from 'fs'
 import { join } from 'path'
 import type { Offer } from '@shared/types'
+import { writeFileAtomic } from './atomicWrite'
 
 /** Offers live as one JSON file each in <userData>/offers. */
 function offersDir(): string {
@@ -77,8 +78,7 @@ export async function createOffer(
 
 export async function saveOffer(offer: Offer): Promise<Offer> {
   const saved = { ...offer, updatedAt: new Date().toISOString() }
-  await fs.mkdir(offersDir(), { recursive: true })
-  await fs.writeFile(offerFile(saved.id), JSON.stringify(saved, null, 2))
+  await writeFileAtomic(offerFile(saved.id), JSON.stringify(saved, null, 2))
   return saved
 }
 

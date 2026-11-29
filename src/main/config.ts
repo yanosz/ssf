@@ -1,7 +1,8 @@
 import { app } from 'electron'
 import { promises as fs } from 'fs'
-import { dirname, join } from 'path'
+import { join } from 'path'
 import type { AppConfig } from '@shared/types'
+import { writeFileAtomic } from './atomicWrite'
 
 const DEFAULT_CONFIG: AppConfig = {
   pictureFolder: null,
@@ -19,16 +20,21 @@ function configFile(): string {
 }
 
 export async function loadConfig(): Promise<AppConfig> {
+  const file = configFile()
   try {
-    const raw = JSON.parse(await fs.readFile(configFile(), 'utf8')) as Partial<AppConfig>
+    const raw = JSON.parse(await fs.readFile(file, 'utf8')) as Partial<AppConfig>
     return { ...DEFAULT_CONFIG, ...raw }
-  } catch {
+  } catch (error) {
+    // No file yet is the normal first start. A file that cannot be read is kept as a copy
+    // before defaults can be saved over it, so the settings are not silently gone.
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+      console.error('config unreadable, starting from defaults', error)
+      await fs.copyFile(file, `${file}.broken`).catch(() => undefined)
+    }
     return { ...DEFAULT_CONFIG }
   }
 }
 
 export async function saveConfig(config: AppConfig): Promise<void> {
-  const file = configFile()
-  await fs.mkdir(dirname(file), { recursive: true })
-  await fs.writeFile(file, JSON.stringify(config, null, 2))
+  await writeFileAtomic(configFile(), JSON.stringify(config, null, 2))
 }

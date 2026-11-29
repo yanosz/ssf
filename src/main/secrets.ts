@@ -2,6 +2,7 @@ import { app, safeStorage } from 'electron'
 import { promises as fs } from 'fs'
 import { join } from 'path'
 import type { SecretsStatus } from '@shared/types'
+import { writeFileAtomic } from './atomicWrite'
 
 /**
  * API keys for the packaged app (Id 15): entered in Einstellungen, stored encrypted with
@@ -82,6 +83,6 @@ export async function saveSecrets(
     ? safeStorage.encryptString(json)
     : Buffer.from(json, 'utf8')
   await fs.mkdir(app.getPath('userData'), { recursive: true })
-  await fs.writeFile(file(), data)
+  await writeFileAtomic(file(), data)
   return secretsStatus()
 }

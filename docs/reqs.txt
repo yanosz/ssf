@@ -306,6 +306,12 @@ Name: Local state [decided]
 - Entities: Picture (path, hash, taken-at, used-in-offers), Offer (wizard data, AI proposals,
   my edits, eBay draft id/url), Status (draft, handed over, sold, cancelled).
 - Wizard can be resumed from any step; offer history is visible in a simple list.
+- Files are written atomically [fixed 2026-11-29]: settings, offers, keys and eBay tokens go
+  into a temporary file that is renamed over the old one (src/main/atomicWrite.ts). Before
+  that a write emptied the file first; on 2026-11-29 the settings came back empty after the
+  app was closed and were saved as defaults, losing the picture folder and the seller address.
+  A settings file that cannot be read is kept as config.json.broken instead of being
+  overwritten silently.
 
 Id: 13
 Type: non-functional
