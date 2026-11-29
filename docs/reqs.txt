@@ -835,3 +835,28 @@ identifies the product far better than a photo of its box.
 - Verified 2026-11-29 on the five Casalux pictures: EAN 4061459079890 read from two of them at
   2000 px (about 0.3 s per picture; it still read at 1024 px), two listings found on ebay.de.
   Not yet seen: the round with this context in the running app.
+
+Id: 32
+Type: use-case
+Name: Kleinanzeigen as a second place to sell (spike done, feature not built) [2026-11-29]
+
+For things that cannot be shipped: Kleinanzeigen is local, so an ad there is pickup only
+("Nur Abholung"), always [decided 2026-11-29].
+
+- No official API for private sellers (searched 2026-11-29). The way in is Kleinanzeigen's own
+  form "Anzeige aufgeben" in an app window with my login: the app fills it, I check it and
+  click "Anzeige aufgeben" myself. The app never submits.
+- Spike 2026-11-29 (docs/spikes/kleinanzeigen-form.md), on the real site with my account:
+  the site loads in an Electron window with a plain Chrome user agent, the login in that
+  window works, no captcha or block up to the filled form. Title, description, price, three pictures,
+  suggested category, condition, "Nur Abholung" and price type "VB" were all set by the app and
+  the form showed no error. Not tested: the submit itself, and whether a passkey works in
+  the window.
+- Differences to an eBay listing the feature has to handle: title at most 65 characters (eBay:
+  80), description plain text up to 4000 characters (no HTML), a fixed price or "VB" instead
+  of a start price, up to 20 pictures, the category comes from Kleinanzeigen's own suggestion
+  for the title, PLZ and name come from the account.
+- Not at the same time as a running eBay auction for the same thing: an auction with bids
+  cannot simply be withdrawn.
+- Open: Kleinanzeigen's terms of use on automated access were not read yet; read them before
+  building.
