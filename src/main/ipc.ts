@@ -351,7 +351,11 @@ async function runPictureProposal(id: string): Promise<Offer> {
  */
 async function withBarcodeCheck(offer: Offer): Promise<Offer> {
   const checkedFor = [...offer.pictureIds].sort().join(',')
-  if (offer.barcodeCheck?.checkedFor === checkedFor) return offer
+  const known = offer.barcodeCheck
+  // read again when an older version kept a number that is no product number
+  if (known?.checkedFor === checkedFor && (known.ean === null || isProductNumber(known.ean))) {
+    return offer
+  }
   try {
     for (const pictureId of offer.pictureIds) {
       const picture = pictures.get(pictureId)

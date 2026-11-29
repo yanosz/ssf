@@ -17,4 +17,12 @@ describe('isProductNumber', () => {
     expect(isProductNumber('40614590A9890')).toBe(false)
     expect(isProductNumber('')).toBe(false)
   })
+  it('rejects numbers a shop made up for itself', () => {
+    // on the box of the DFB glasses; on eBay the same digits are a Citroën part number
+    expect(isProductNumber('23162655')).toBe(false)
+    expect(isProductNumber('2000000000008')).toBe(false)
+    expect(isProductNumber('0212345678909')).toBe(false)
+    expect(isProductNumber('212345678909')).toBe(false) // UPC-A, the same number
+    expect(isProductNumber('0412345678903')).toBe(false)
+  })
 })

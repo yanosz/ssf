@@ -131,4 +131,26 @@ describe('aspectValues', () => {
       '<NameValueList><Name>Besonderheiten</Name><Value>Laser</Value><Value>Arbeitslicht</Value><Value>Pendelhub</Value><Value>variable Drehzahl</Value><Value>werkzeugloser Sägeblattwechsel</Value></NameValueList>'
     )
   })
+  it("leaves out an EAN that is only a shop's own article number", () => {
+    const xml = (ean: string): string =>
+      buildAddItemXml(
+        'VerifyAddItem',
+        listingInputFromOffer(
+          {
+            ...offer,
+            aspects: [
+              { name: 'Marke', value: 'DFB' },
+              { name: 'EAN', value: ean }
+            ]
+          } as unknown as Offer,
+          ['https://img/1.jpg'],
+          setup,
+          new Date(2026, 10, 6),
+          null
+        )
+      )
+    expect(xml('4061459079890')).toContain('<Name>EAN</Name><Value>4061459079890</Value>')
+    expect(xml('23162655')).not.toContain('EAN')
+    expect(xml('23162655')).toContain('<Name>Marke</Name>')
+  })
 })

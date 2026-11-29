@@ -1,3 +1,4 @@
+import { isProductNumber } from '../ean'
 import { composeDescription } from '../listingText'
 import { offeredTiers } from '../shipping/dhl'
 import { EBAY_PICKUP_SERVICE } from '../shipping/dhlPrices'
@@ -114,6 +115,8 @@ export function buildItemXml(input: ListingInput): string {
     `<PictureDetails>${input.pictureUrls.map((u) => tag('PictureURL', u)).join('')}</PictureDetails>`,
     input.aspects.length > 0
       ? `<ItemSpecifics>${input.aspects
+          // an EAN that is no product number (a shop's own article number) would name a wrong item
+          .filter((a) => a.name.trim().toLowerCase() !== 'ean' || isProductNumber(a.value.trim()))
           .map(
             (a) =>
               `<NameValueList>${tag('Name', a.name.trim().slice(0, ASPECT_MAX))}${aspectValues(
