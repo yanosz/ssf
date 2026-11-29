@@ -727,6 +727,9 @@ Kategorie & Merkmale (eBay category, item specifics, size/weight estimate) are t
 Checked for every new page, together with Id 25.
 Progress [added 2026-11-29]: whatever takes seconds on the Zusammenfassung (the AI composing the
 pictures, uploading and creating the listing) shows a spinner next to its text.
+One status line [2026-11-29]: the Zusammenfassung has a single status line. It shows what is
+happening right now, else what went wrong, else what is missing, else "Alles da"; never two at
+once ("Alles da" had stood next to a running spinner, twice).
 Window size [changed 2026-11-29]: Bilder, Artikel and Versand scrolled on the Mac although the
 screen had room; the window opened at 960x800, the size of the Linux dev window. The start size
 is now 1000x980, the size I dragged the window to on the Mac and found a good fit; a window I

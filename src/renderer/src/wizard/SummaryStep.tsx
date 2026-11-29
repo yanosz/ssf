@@ -127,6 +127,30 @@ export function SummaryStep({ offer, onChange }: Props): React.JSX.Element {
     ? handlingDaysFor(now, parseIsoDate(offer.shipByDate))
     : null
 
+  // One status line for the whole page: what is happening right now, else what went wrong,
+  // else what is missing, else that the offer is ready. Never two of them at once.
+  const working = (text: string): React.JSX.Element => (
+    <p className="notice busy">
+      <span className="spinner" aria-hidden="true" />
+      {text}
+    </p>
+  )
+  const status = busy ? (
+    working(`${busy} …`)
+  ) : error ? (
+    <p className="notice error">{error}</p>
+  ) : !editable ? null : proposing ? (
+    working('Die KI stellt die Bilder für eBay zusammen … (etwa 10 Sekunden)')
+  ) : problems.length > 0 ? (
+    <ul className="notice error problems">
+      {problems.map((p) => (
+        <li key={p}>{p}</li>
+      ))}
+    </ul>
+  ) : (
+    <p className="notice ok">Alles da. Das Angebot kann bei eBay angelegt werden.</p>
+  )
+
   return (
     <section className="item-step summary">
       <h2>Zusammenfassung</h2>
@@ -197,12 +221,6 @@ export function SummaryStep({ offer, onChange }: Props): React.JSX.Element {
                 </li>
               ))}
           </ul>
-          {editable && proposing && (
-            <p className="notice busy">
-              <span className="spinner" aria-hidden="true" />
-              Die KI stellt die Bilder für eBay zusammen … (etwa 10 Sekunden)
-            </p>
-          )}
           {editable && !proposing && (
             <p className="muted picture-set-status">
               {proposed
@@ -240,28 +258,7 @@ export function SummaryStep({ offer, onChange }: Props): React.JSX.Element {
           />
         </div>
       </div>
-      {problems.length > 0 ? (
-        <ul className="notice error problems">
-          {problems.map((p) => (
-            <li key={p}>{p}</li>
-          ))}
-        </ul>
-      ) : proposing ? (
-        // not ready yet: the pictures for eBay are still being composed (the button waits too)
-        <p className="notice busy">
-          <span className="spinner" aria-hidden="true" />
-          Fast fertig: Die KI stellt noch die Bilder für eBay zusammen …
-        </p>
-      ) : (
-        <p className="notice ok">Alles da. Das Angebot kann bei eBay angelegt werden.</p>
-      )}
-      {busy && (
-        <p className="notice busy">
-          <span className="spinner" aria-hidden="true" />
-          {busy} …
-        </p>
-      )}
-      {error && <p className="notice error">{error}</p>}
+      {status}
       {offer.status === 'draft' || offer.status === 'discarded' ? (
         <div className="row">
           <button
