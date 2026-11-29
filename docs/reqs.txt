@@ -346,6 +346,14 @@ Name: Listing defaults [decided]
   The Trading call UploadSiteHostedPictures, verified in the sandbox on 2026-10-28, answers
   HTTP 404 "Resource not found" for my real account in every request layout, while the same
   token passes GetUser. The sandbox keeps the Trading call.
+- Item specifics longer than eBay allows [fixed 2026-11-29]: eBay rejects a value over 65
+  characters (error 21919308); the jigsaw offer failed on "Besonderheiten: Laser,
+  Arbeitslicht, Pendelhub, variable Drehzahl, werkzeugloser Sägeblattwechsel" (81). Such a
+  value is a list, and eBay takes several values per specific, so the app splits it at commas
+  and semicolons when it builds the listing; a single part that is still too long is cut at a
+  word (src/shared/ebay/addItem.ts `aspectValues`, tested). What I see and edit in the app
+  stays as it is. The AI is also told to keep values short. Verified with VerifyAddItem on
+  that offer.
 - First production check [2026-11-29]: with the Casalux offer (four pictures, start 5 EUR,
   Sofort-Kaufen 15 EUR, scheduled) VerifyAddItem passes with two warnings (payouts may be
   held; "Verkaufsprovision erlassen"). It reports InsertionFee 0.50 EUR, unchanged without

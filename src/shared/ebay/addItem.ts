@@ -68,6 +68,30 @@ export function listingInputFromOffer(
 
 const money = (eur: number): string => eur.toFixed(2)
 
+/** eBay rejects an item specific whose name or value is longer than this (error 21919308). */
+export const ASPECT_MAX = 65
+
+/**
+ * The value(s) eBay gets for one item specific. A value within the limit goes as it is. A longer
+ * one is usually a list ("Laser, Arbeitslicht, Pendelhub, …"): eBay takes several values per
+ * specific, so it is split at commas and semicolons. A single part that is still too long is cut
+ * at the last word that fits.
+ */
+export function aspectValues(value: string): string[] {
+  const whole = value.trim()
+  if (whole.length <= ASPECT_MAX) return whole ? [whole] : []
+  const values: string[] = []
+  for (const part of whole.split(/\s*[,;]\s*/)) {
+    let text = part.trim()
+    if (text.length > ASPECT_MAX) {
+      const cut = text.slice(0, ASPECT_MAX + 1)
+      text = cut.slice(0, cut.lastIndexOf(' ') > 0 ? cut.lastIndexOf(' ') : ASPECT_MAX).trim()
+    }
+    if (text && !values.includes(text)) values.push(text)
+  }
+  return values
+}
+
 /** The `<Item>` block shared by VerifyAddItem and AddItem. */
 export function buildItemXml(input: ListingInput): string {
   return [
@@ -94,7 +118,12 @@ export function buildItemXml(input: ListingInput): string {
     input.aspects.length > 0
       ? `<ItemSpecifics>${input.aspects
           .map(
-            (a) => `<NameValueList>${tag('Name', a.name)}${tag('Value', a.value)}</NameValueList>`
+            (a) =>
+              `<NameValueList>${tag('Name', a.name.trim().slice(0, ASPECT_MAX))}${aspectValues(
+                a.value
+              )
+                .map((value) => tag('Value', value))
+                .join('')}</NameValueList>`
           )
           .join('')}</ItemSpecifics>`
       : '',

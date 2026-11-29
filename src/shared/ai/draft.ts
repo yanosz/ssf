@@ -29,7 +29,9 @@ export const ItemDraftSchema = z.object({
     ),
   aspects: z
     .array(z.object({ name: z.string(), value: z.string() }))
-    .describe('eBay-Artikelmerkmale, z.B. Marke, Modell, Größe, Farbe, Material.'),
+    .describe(
+      'eBay-Artikelmerkmale, z.B. Marke, Modell, Größe, Farbe, Material. Jeder Wert kurz, höchstens 65 Zeichen; mehrere Eigenschaften mit Komma trennen.'
+    ),
   dimensionsCm: z
     .object({ length: z.number(), width: z.number(), height: z.number() })
     .nullable()

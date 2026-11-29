@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Offer } from '../types'
-import { buildAddItemXml, buildEndItemXml, listingInputFromOffer } from './addItem'
+import { aspectValues, buildAddItemXml, buildEndItemXml, listingInputFromOffer } from './addItem'
 
 const offer = {
   title: 'Skylar Anzug <XL>',
@@ -84,6 +84,46 @@ describe('buildAddItemXml', () => {
   it('builds EndItem', () => {
     expect(buildEndItemXml('123')).toContain(
       '<ItemID>123</ItemID><EndingReason>NotAvailable</EndingReason>'
+    )
+  })
+})
+
+describe('aspectValues', () => {
+  const long = 'Laser, Arbeitslicht, Pendelhub, variable Drehzahl, werkzeugloser Sägeblattwechsel'
+  it("keeps a value within eBay's 65 characters as it is, commas included", () => {
+    expect(aspectValues('RGB, Warmweiß')).toEqual(['RGB, Warmweiß'])
+    expect(aspectValues('  LED  ')).toEqual(['LED'])
+    expect(aspectValues(' ')).toEqual([])
+  })
+  it('splits a longer list into several values', () => {
+    expect(aspectValues(long)).toEqual([
+      'Laser',
+      'Arbeitslicht',
+      'Pendelhub',
+      'variable Drehzahl',
+      'werkzeugloser Sägeblattwechsel'
+    ])
+    expect(aspectValues(`${long}; Laser`)).toHaveLength(5)
+  })
+  it('cuts a single over-long value at a word', () => {
+    const sentence =
+      'Sehr leistungsstarke Stichsäge mit vielen praktischen Funktionen für anspruchsvolle Heimwerker'
+    const [value] = aspectValues(sentence)
+    expect(value.length).toBeLessThanOrEqual(65)
+    expect(sentence.startsWith(value)).toBe(true)
+    expect(value.endsWith(' ')).toBe(false)
+    expect(aspectValues('x'.repeat(80))).toEqual(['x'.repeat(65)])
+  })
+  it('goes into the listing as several values of one item specific', () => {
+    const input = listingInputFromOffer(
+      { ...offer, aspects: [{ name: 'Besonderheiten', value: long }] } as unknown as Offer,
+      ['https://img/1.jpg'],
+      setup,
+      new Date(2026, 10, 6),
+      null
+    )
+    expect(buildAddItemXml('VerifyAddItem', input)).toContain(
+      '<NameValueList><Name>Besonderheiten</Name><Value>Laser</Value><Value>Arbeitslicht</Value><Value>Pendelhub</Value><Value>variable Drehzahl</Value><Value>werkzeugloser Sägeblattwechsel</Value></NameValueList>'
     )
   })
 })
