@@ -10,7 +10,6 @@ const DEFAULT_CONFIG: AppConfig = {
   lastShipByDate: null,
   languageToolUrl: null,
   seller: { postalCode: '', city: '' },
-  ebaySetup: null,
   windowBounds: null,
   phoneUploadToken: null
 }

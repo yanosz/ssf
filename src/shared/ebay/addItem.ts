@@ -22,14 +22,12 @@ export interface ListingInput {
   aspects: { name: string; value: string }[]
   shippingServices: { service: string; costEur: number }[]
   location: { postalCode: string; city: string }
-  policies: { paymentPolicyId: string; returnPolicyId: string }
 }
 
+/** Where the item is: PLZ and Ort from Einstellungen. */
 export interface SellerSetup {
   postalCode: string
   city: string
-  paymentPolicyId: string
-  returnPolicyId: string
 }
 
 /** Maps an offer to the listing input; `now` decides the handling time (Id 26). */
@@ -61,8 +59,7 @@ export function listingInputFromOffer(
       ...tiers.map((t) => ({ service: t.ebayService, costEur: t.priceEur })),
       { service: EBAY_PICKUP_SERVICE, costEur: 0 }
     ],
-    location: { postalCode: setup.postalCode, city: setup.city },
-    policies: { paymentPolicyId: setup.paymentPolicyId, returnPolicyId: setup.returnPolicyId }
+    location: { postalCode: setup.postalCode, city: setup.city }
   }
 }
 
@@ -127,7 +124,9 @@ export function buildItemXml(input: ListingInput): string {
           )
           .join('')}</ItemSpecifics>`
       : '',
-    `<SellerProfiles><SellerPaymentProfile>${tag('PaymentProfileID', input.policies.paymentPolicyId)}</SellerPaymentProfile><SellerReturnProfile>${tag('ReturnProfileID', input.policies.returnPolicyId)}</SellerReturnProfile></SellerProfiles>`,
+    // Private sale, no returns (Id 11), written into the listing itself. No business policies
+    // (Rahmenbedingungen): payment is eBay's own handling and needs no field.
+    '<ReturnPolicy><ReturnsAcceptedOption>ReturnsNotAccepted</ReturnsAcceptedOption></ReturnPolicy>',
     `<ShippingDetails>${tag('ShippingType', 'Flat')}${input.shippingServices
       .map(
         (s, i) =>

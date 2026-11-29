@@ -15,7 +15,6 @@ import { proposePriceWithAi } from './ai/price'
 import { authStatus, finishBrowserLogin, login, loginInBrowser, logout } from './ebay/auth'
 import { searchComps } from './ebay/browse'
 import { createScheduledListing, discardListing, publishNow, refreshStatuses } from './ebay/listing'
-import { ensureSetup } from './ebay/setup'
 import { AI_COST_CAP_USD, costUsd, formatUsd } from '@shared/ai/cost'
 import { applyDraft, type PageContext } from '@shared/ai/draft'
 import { leafName, mergeCategories } from '@shared/ebay/categories'
@@ -208,7 +207,6 @@ export async function registerIpc(): Promise<void> {
     await logout()
     return authStatus()
   })
-  ipcMain.handle(IPC.ebaySetup, () => ensureSetup())
   ipcMain.handle(
     IPC.saveSeller,
     async (_event, seller: AppConfig['seller']): Promise<AppConfig> => {

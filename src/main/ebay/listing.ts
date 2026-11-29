@@ -1,5 +1,10 @@
 import { shell } from 'electron'
-import { buildAddItemXml, buildEndItemXml, listingInputFromOffer } from '@shared/ebay/addItem'
+import {
+  buildAddItemXml,
+  buildEndItemXml,
+  listingInputFromOffer,
+  type SellerSetup
+} from '@shared/ebay/addItem'
 import { errorText } from '@shared/ebay/xml'
 import { scheduledStart } from '@shared/listingChecks'
 import type { Offer, Picture } from '@shared/types'
@@ -8,7 +13,6 @@ import { ebayPictures } from '@shared/pictureVariant'
 import { renderEbayPicture, imageSize } from '../pictures/variants'
 import * as store from '../store'
 import { userAccessToken } from './auth'
-import { ensureSetup } from './setup'
 import { tradingCall, tradingEnv, uploadPicture } from './trading'
 
 function itemUrl(itemId: string): string {
@@ -17,32 +21,13 @@ function itemUrl(itemId: string): string {
     : `https://www.sandbox.ebay.de/itm/${itemId}`
 }
 
-async function setupOrThrow(): Promise<{
-  postalCode: string
-  city: string
-  paymentPolicyId: string
-  returnPolicyId: string
-}> {
-  // The one-time account setup (Id 10) runs by itself with the first listing; having to find
-  // "eBay einrichten" in Einstellungen first was a dead end. It does nothing once it is done.
-  let config = await loadConfig()
-  if (!config.ebaySetup || config.ebaySetup.env !== tradingEnv()) {
-    try {
-      config = await ensureSetup()
-    } catch (error) {
-      throw new Error(
-        `Das eBay-Konto konnte nicht eingerichtet werden (Zahlungs- und Rücknahme-Richtlinie): ${
-          error instanceof Error ? error.message : String(error)
-        }`,
-        { cause: error }
-      )
-    }
-  }
-  if (!config.ebaySetup) throw new Error('Das eBay-Konto ist nicht eingerichtet.')
-  if (!config.seller.postalCode || !config.seller.city) {
+/** PLZ and Ort from Einstellungen; a listing cannot do without them. */
+async function sellerOrThrow(): Promise<SellerSetup> {
+  const { seller } = await loadConfig()
+  if (!seller.postalCode || !seller.city) {
     throw new Error('Postleitzahl und Ort fehlen (Einstellungen).')
   }
-  return { ...config.seller, ...config.ebaySetup }
+  return seller
 }
 
 /** Uploads the offer's pictures as ebayPictures lists them and returns eBay-hosted URLs. */
@@ -76,7 +61,7 @@ export async function createScheduledListing(
   pictures: Map<string, Picture>
 ): Promise<Offer> {
   const offer = await store.getOffer(offerId)
-  const setup = await setupOrThrow()
+  const setup = await sellerOrThrow()
   const token = await userAccessToken()
   const now = new Date()
   const start = scheduledStart(now)
@@ -111,7 +96,7 @@ export async function createScheduledListing(
 export async function publishNow(offerId: string): Promise<Offer> {
   const offer = await store.getOffer(offerId)
   if (!offer.ebay.itemId) throw new Error('Kein geplantes Angebot bei eBay.')
-  const setup = await setupOrThrow()
+  const setup = await sellerOrThrow()
   const token = await userAccessToken()
   const ended = await tradingCall('EndItem', buildEndItemXml(offer.ebay.itemId), token)
   if (ended.ack === 'Failure')

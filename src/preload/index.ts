@@ -54,7 +54,6 @@ const api: Api = {
   ebayLoginInBrowser: () => ipcRenderer.invoke(IPC.ebayLoginInBrowser),
   ebayFinishBrowserLogin: (pasted) => ipcRenderer.invoke(IPC.ebayFinishBrowserLogin, pasted),
   ebayLogout: () => ipcRenderer.invoke(IPC.ebayLogout),
-  ebaySetup: () => ipcRenderer.invoke(IPC.ebaySetup),
   saveSeller: (seller) => ipcRenderer.invoke(IPC.saveSeller, seller),
   createListing: (offerId) => ipcRenderer.invoke(IPC.createListing, offerId),
   publishNow: (offerId) => ipcRenderer.invoke(IPC.publishNow, offerId),

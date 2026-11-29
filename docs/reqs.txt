@@ -332,16 +332,20 @@ Name: eBay integration [decided 2026-10-27]
   location = my address), Taxonomy API (category id, required aspects), Metadata API (allowed
   conditions), Browse API (price comps, active listings only), picture upload API to be chosen
   in a spike.
-- The one-time setup needs no click [changed 2026-11-29]: it runs right after a login and, if
-  that failed, again with the first listing. The separate "eBay einrichten" button is gone; it
-  was a leftover from developing against the sandbox, and after the first production login
-  "Bei eBay anlegen" stopped with "eBay ist noch nicht eingerichtet" although Einstellungen
-  looked fine. Einstellungen shows the state next to the login ("Konto eingerichtet").
-- One-time setup runs from the app (Einstellungen, "eBay einrichten"): opt-in to business
-  policies, payment policy "SSF Zahlung", return policy "SSF keine Rücknahme" (found again by
-  name, so it is idempotent); ids stored in the config. Shipping goes inline per listing (Id 8),
-  so no shipping policy and no inventory location: the listing carries my PLZ and Ort from
-  Einstellungen [decided 2026-10-28, built the same day].
+- No business policies, no account setup [changed 2026-11-29; replaces the one-time setup
+  with the policies "SSF Zahlung" and "SSF keine Rücknahme"]: a listing says "no returns"
+  itself (Trading API ReturnPolicy, ReturnsNotAccepted); payment is eBay's own handling and
+  needs no field; shipping is inline as before (Id 8); the listing carries my PLZ and Ort
+  from Einstellungen. Why: the policies were a leftover of the first design (the Inventory
+  API needs them, AddItem does not), they showed up on ebay.de as "SSF Zahlung" under
+  Zahlungsbedingungen, and with the account in eBay's Rahmenbedingungen programme eBay turned
+  the inline shipping of every listing into a policy of its own ("Pauschal:
+  DE_DPBuecherWarensendung EUR 2,70, 1"). The account left the programme again on 2026-11-29
+  (Account API program/opt_out, with my approval). Checked right after: the two existing
+  listings stayed active with "no returns" and still name the old policies; a new listing
+  without policies passes VerifyAddItem without the Rahmenbedingungen warning. The setup code,
+  its button and the stored policy ids are gone. The three policies still exist on the eBay
+  account, unused by new listings.
 - Verified in the sandbox on 2026-10-28: full flow from login to a published scheduled auction
   (docs/spikes/ebay-api.md).
 - The Sell Listing API (item drafts) is a limited-release partner API and not available; do not
@@ -355,8 +359,7 @@ Name: Listing defaults [decided]
 - Private seller: every description ends with exactly this sentence: "Der Artikel wird privat
   ohne Garantie oder Gewährleistung verkauft." [changed 2026-11-29, was "Privatverkauf, keine
   Rücknahme, keine Garantie oder Gewährleistung"]. The sentence no longer says "keine
-  Rücknahme"; returns stay excluded through the listing's return policy "SSF keine Rücknahme"
-  (Id 10).
+  Rücknahme"; returns stay excluded in the listing itself ("no returns", Id 10).
 - Pictures uploaded in eBay's required format (JPEG, max 12 per listing, min 500 px; a smaller
   picture stops the upload with a message naming the file).
   Upload path [changed 2026-11-29]: in production the pictures go through the Media API

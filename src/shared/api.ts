@@ -65,7 +65,6 @@ export interface Api {
   /** Completes the browser login from the pasted address of eBay's confirmation page. */
   ebayFinishBrowserLogin(pastedAddress: string): Promise<EbayAuthStatus>
   ebayLogout(): Promise<EbayAuthStatus>
-  ebaySetup(): Promise<AppConfig>
   saveSeller(seller: AppConfig['seller']): Promise<AppConfig>
   /** Listing (Id 9): create scheduled, put online now, discard. Each returns the saved offer. */
   createListing(offerId: string): Promise<Offer>
@@ -132,7 +131,6 @@ export const IPC = {
   ebayLoginInBrowser: 'ebay:login-browser',
   ebayFinishBrowserLogin: 'ebay:login-browser-finish',
   ebayLogout: 'ebay:logout',
-  ebaySetup: 'ebay:setup',
   saveSeller: 'config:save-seller',
   createListing: 'offers:create-listing',
   publishNow: 'offers:publish-now',

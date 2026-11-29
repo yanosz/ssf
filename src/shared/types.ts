@@ -103,13 +103,6 @@ export interface EbayAuthStatus {
   refreshExpiresAt: string | null
 }
 
-/** Result of the one-time account setup (Id 10), stored in the config. */
-export interface EbaySetup {
-  env: 'sandbox' | 'production'
-  paymentPolicyId: string
-  returnPolicyId: string
-}
-
 /** Which API keys are set and where they come from (Id 15). */
 export type SecretsStatus = Record<
   | 'ANTHROPIC_API_KEY'
@@ -198,7 +191,6 @@ export interface AppConfig {
   languageToolUrl: string | null
   /** My location for the listing (Item.Location / PostalCode). */
   seller: { postalCode: string; city: string }
-  ebaySetup: EbaySetup | null
   /** Last window size and position, restored on start. */
   windowBounds: { x: number; y: number; width: number; height: number } | null
   /**

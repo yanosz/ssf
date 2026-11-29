@@ -82,19 +82,6 @@ export function Settings({ config, onChange }: Props): React.JSX.Element {
     }
   }
 
-  // Logging in is all I do: the one-time account setup (Id 10) follows by itself. If it fails,
-  // the login still stands and the message says what eBay refused.
-  const loggedIn = async (next: EbayAuthStatus): Promise<string | void> => {
-    setStatus(next)
-    try {
-      onChange(await api.ebaySetup())
-    } catch (e) {
-      return `angemeldet, aber das eBay-Konto konnte noch nicht eingerichtet werden (${
-        e instanceof Error ? e.message : String(e)
-      }). SSF versucht es beim Anlegen des ersten Angebots erneut`
-    }
-  }
-
   // Asked for at the top while something required is missing, tucked away at the bottom after.
   const missing = secrets && status ? missingKeys(secrets, status.env) : []
   const sandboxMissing = missing.filter((key) => key.startsWith('EBAY_SANDBOX'))
@@ -187,7 +174,6 @@ export function Settings({ config, onChange }: Props): React.JSX.Element {
   )
 
   const envLabel = status?.env === 'production' ? 'ebay.de (echt)' : 'eBay Sandbox (Test)'
-  const setupDone = config.ebaySetup && config.ebaySetup.env === status?.env
 
   return (
     <section className="item-step">
@@ -256,13 +242,6 @@ export function Settings({ config, onChange }: Props): React.JSX.Element {
             (gültig bis {new Date(status.refreshExpiresAt).toLocaleDateString('de-DE')})
           </span>
         )}
-        {status?.loggedIn && (
-          <span className="muted">
-            {setupDone
-              ? '; Konto eingerichtet ✓'
-              : '; das Konto richtet SSF mit dem ersten Angebot ein'}
-          </span>
-        )}
       </p>
       <div className="row">
         {status?.loggedIn ? (
@@ -276,7 +255,7 @@ export function Settings({ config, onChange }: Props): React.JSX.Element {
           <button
             className="primary"
             disabled={busy}
-            onClick={() => run('Anmelden', async () => loggedIn(await api.ebayLogin()))}
+            onClick={() => run('Anmelden', async () => setStatus(await api.ebayLogin()))}
           >
             Bei eBay anmelden…
           </button>
@@ -312,9 +291,8 @@ export function Settings({ config, onChange }: Props): React.JSX.Element {
                   const pasted = event.target.value
                   if (busy || !pasted.trim()) return
                   void run('Anmelden', async () => {
-                    const result = await loggedIn(await api.ebayFinishBrowserLogin(pasted))
+                    setStatus(await api.ebayFinishBrowserLogin(pasted))
                     setBrowserLogin(false)
-                    return result
                   })
                 }}
               />

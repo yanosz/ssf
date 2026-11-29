@@ -23,7 +23,7 @@ const offer = {
   shippingInsuredTierId: null
 } as unknown as Offer
 
-const setup = { postalCode: '10115', city: 'Berlin', paymentPolicyId: '1', returnPolicyId: '2' }
+const setup = { postalCode: '10115', city: 'Berlin' }
 
 describe('listingInputFromOffer', () => {
   const input = listingInputFromOffer(
@@ -73,6 +73,11 @@ describe('buildAddItemXml', () => {
       '<ShippingServicePriority>4</ShippingServicePriority><ShippingService>DE_Pickup</ShippingService><ShippingServiceCost>0.00</ShippingServiceCost>'
     )
     expect(xml).toContain('<Description>&lt;ul&gt;')
+    // no returns is part of the listing; no business policies are referenced
+    expect(xml).toContain(
+      '<ReturnPolicy><ReturnsAcceptedOption>ReturnsNotAccepted</ReturnsAcceptedOption></ReturnPolicy>'
+    )
+    expect(xml).not.toContain('SellerProfiles')
   })
   it('includes ScheduleTime when scheduled', () => {
     const scheduled = buildAddItemXml('AddItem', {
