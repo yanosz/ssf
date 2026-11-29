@@ -166,6 +166,8 @@ export interface Offer {
   shippingInsuredTierId: string | null
   shippingHermesTierId?: string | null
   ebay: EbayListing
+  /** The ad on Kleinanzeigen (Id 32), once I published the form the app filled. */
+  kleinanzeigen?: { adId: string; publishedAt: string } | null
   /** Accumulated AI spend for this offer in USD, capped by AI_COST_CAP_USD (Id 23). */
   aiCostUsd: number
   conditionText: string

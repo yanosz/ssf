@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { formatUsd } from '@shared/ai/cost'
 import { listingProblems, scheduledStart } from '@shared/listingChecks'
+import {
+  kleinanzeigenAdUrl,
+  kleinanzeigenPrice,
+  kleinanzeigenProblems
+} from '@shared/kleinanzeigen'
 import { composeDescription } from '@shared/listingText'
 import { removeFromSet, takeBackIn } from '@shared/ai/pictures'
 import { ebayPictures, isCurrentSet } from '@shared/pictureVariant'
@@ -40,6 +45,31 @@ export function SummaryStep({ offer, onChange }: Props): React.JSX.Element {
       setBusy(null)
     }
   }
+  // Kleinanzeigen (Id 32): the app fills their form in a window, I publish it there myself.
+  const openKleinanzeigen = async (): Promise<void> => {
+    if (
+      offer.ebay.itemId &&
+      !window.confirm(
+        'Dieses Angebot ist auch bei eBay angelegt. Wird es an beiden Stellen verkauft, musst du eines zurückziehen. Trotzdem bei Kleinanzeigen einstellen?'
+      )
+    ) {
+      return
+    }
+    setBusy('Bilder werden vorbereitet, Kleinanzeigen öffnet sich')
+    setError(null)
+    try {
+      await api.openKleinanzeigen(offer.id)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(null)
+    }
+  }
+  // the main process notes the ad once I published it in the Kleinanzeigen window
+  useEffect(
+    () => api.onOfferUpdated((updated) => updated.id === offer.id && onChange(updated)),
+    [offer.id, onChange]
+  )
   const categoryId = offer.ebayCategory?.id
   useEffect(() => {
     if (!categoryId) return
@@ -90,6 +120,7 @@ export function SummaryStep({ offer, onChange }: Props): React.JSX.Element {
   const conditionName =
     conditions.find((c) => c.id === offer.conditionId)?.name ?? offer.conditionId
   const tiers = offeredTiers(offer)
+  const kleinanzeigenPriceEur = kleinanzeigenPrice(offer)
   const handlingDays = offer.shipByDate
     ? handlingDaysFor(now, parseIsoDate(offer.shipByDate))
     : null
@@ -266,6 +297,32 @@ export function SummaryStep({ offer, onChange }: Props): React.JSX.Element {
               </button>
             </>
           )}
+        </div>
+      )}
+      <div className="row">
+        <button
+          disabled={kleinanzeigenProblems(offer).length > 0 || busy !== null || proposing}
+          onClick={() => void openKleinanzeigen()}
+        >
+          Bei Kleinanzeigen einstellen …
+        </button>
+        <span className="muted">
+          Nur Abholung
+          {kleinanzeigenPriceEur !== null
+            ? `, ${kleinanzeigenPriceEur} € VB`
+            : ', den Preis trägst du dort ein'}
+          . Die App füllt das Formular aus, „Anzeige aufgeben“ klickst du selbst.
+        </span>
+      </div>
+      {offer.kleinanzeigen && (
+        <div className="row">
+          <span>
+            Bei Kleinanzeigen eingestellt
+            <span className="muted"> (Anzeige {offer.kleinanzeigen.adId})</span>
+          </span>
+          <button onClick={() => api.openExternal(kleinanzeigenAdUrl(offer.kleinanzeigen!.adId))}>
+            Auf Kleinanzeigen ansehen
+          </button>
         </div>
       )}
     </section>

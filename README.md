@@ -45,6 +45,10 @@ Zusammenfassung (the AI proposes the set of pictures for eBay: cut to the articl
 without look-alikes; "Bei eBay anlegen" creates the listing scheduled 21 days ahead; review it
 on eBay, then "Jetzt online stellen" or "Verwerfen").
 
+Things that cannot be shipped go to Kleinanzeigen instead: "Bei Kleinanzeigen einstellen …" in
+the Zusammenfassung opens Kleinanzeigen's own form in a window (log in there once), fills it
+from the offer as pickup only, and leaves the final click on "Anzeige aufgeben" to you.
+
 `test-pictures/` holds real photos of a tricky item for trying the identification step: point
 the picture folder at it in Einstellungen. It is a Skylar speed skating suit (Eisschnelllauf),
 which the AI does not recognise from the pictures alone.

@@ -70,6 +70,8 @@ export interface Api {
   createListing(offerId: string): Promise<Offer>
   publishNow(offerId: string): Promise<Offer>
   discardListing(offerId: string): Promise<Offer>
+  /** Kleinanzeigen (Id 32): opens their form in a window and fills it; I publish it myself. */
+  openKleinanzeigen(offerId: string): Promise<void>
   openExternal(url: string): Promise<void>
   /** Spellcheck (Id 27): findings for a text via the configured LanguageTool server. */
   spellcheck(text: string): Promise<SpellMatch[]>
@@ -135,6 +137,7 @@ export const IPC = {
   createListing: 'offers:create-listing',
   publishNow: 'offers:publish-now',
   discardListing: 'offers:discard-listing',
+  openKleinanzeigen: 'offers:open-kleinanzeigen',
   openExternal: 'shell:open-external',
   spellcheck: 'spellcheck:check',
   saveLanguageToolUrl: 'config:save-languagetool-url',

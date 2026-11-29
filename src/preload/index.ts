@@ -58,6 +58,7 @@ const api: Api = {
   createListing: (offerId) => ipcRenderer.invoke(IPC.createListing, offerId),
   publishNow: (offerId) => ipcRenderer.invoke(IPC.publishNow, offerId),
   discardListing: (offerId) => ipcRenderer.invoke(IPC.discardListing, offerId),
+  openKleinanzeigen: (offerId) => ipcRenderer.invoke(IPC.openKleinanzeigen, offerId),
   openExternal: (url) => ipcRenderer.invoke(IPC.openExternal, url),
   spellcheck: (text) => ipcRenderer.invoke(IPC.spellcheck, text),
   saveLanguageToolUrl: (url) => ipcRenderer.invoke(IPC.saveLanguageToolUrl, url),

@@ -77,12 +77,12 @@ export interface PageContext {
  * A title within eBay's limit. The model cannot count characters exactly and overshoots now and
  * then; a title that is too long loses its last words, never half a word ("… Lightbar Gam").
  */
-export function fitTitle(title: string): string {
+export function fitTitle(title: string, max = TITLE_MAX): string {
   const clean = title.trim().replace(/\s+/g, ' ')
-  if (clean.length <= TITLE_MAX) return clean
-  const cut = clean.slice(0, TITLE_MAX + 1)
+  if (clean.length <= max) return clean
+  const cut = clean.slice(0, max + 1)
   const end = cut.lastIndexOf(' ')
-  return (end > 0 ? cut.slice(0, end) : clean.slice(0, TITLE_MAX)).trim()
+  return (end > 0 ? cut.slice(0, end) : clean.slice(0, max)).trim()
 }
 
 /** Cleans up a parsed draft: title length, trimmed strings, no empty entries. */

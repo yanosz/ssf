@@ -838,14 +838,15 @@ identifies the product far better than a photo of its box.
 
 Id: 32
 Type: use-case
-Name: Kleinanzeigen as a second place to sell (spike done, feature not built) [2026-11-29]
+Name: Kleinanzeigen as a second place to sell [decided and built 2026-11-29]
 
 For things that cannot be shipped: Kleinanzeigen is local, so an ad there is pickup only
 ("Nur Abholung"), always [decided 2026-11-29].
 
 - No official API for private sellers (searched 2026-11-29). The way in is Kleinanzeigen's own
   form "Anzeige aufgeben" in an app window with my login: the app fills it, I check it and
-  click "Anzeige aufgeben" myself. The app never submits.
+  click "Anzeige aufgeben" myself. The app never submits; I want it exactly this way
+  [confirmed 2026-11-29], it is not a stopgap.
 - Spike 2026-11-29 (docs/spikes/kleinanzeigen-form.md), on the real site with my account:
   the site loads in an Electron window with a plain Chrome user agent, the login in that
   window works, no captcha or block up to the filled form. Title, description, price, three pictures,
@@ -858,5 +859,29 @@ For things that cannot be shipped: Kleinanzeigen is local, so an ad there is pic
   for the title, PLZ and name come from the account.
 - Not at the same time as a running eBay auction for the same thing: an auction with bids
   cannot simply be withdrawn.
-- Open: Kleinanzeigen's terms of use on automated access were not read yet; read them before
-  building.
+- Terms of use (Nutzungsbedingungen valid from 2024-02-17, read 2026-11-29): the only clause
+  on automation, § 5 Nr. 1, forbids crawlers, scrapers "oder andere automatisierte Mechanismen
+  ... um auf die Kleinanzeigen-Dienste zuzugreifen und Inhalte zu sammeln" without written
+  consent, plus use beyond "bestimmungsgemäße Nutzung" and getting around access restrictions.
+  Nothing names filling in one's own ad. So: one ad per click of mine, published by me, no
+  collecting of content, and the window identifies itself as what it is (no disguised user
+  agent; the site loads with Electron's own). A rest of risk stays: Kleinanzeigen may delete
+  ads or block accounts on its own judgement (§ 6).
+- Built: button "Bei Kleinanzeigen einstellen …" in the Zusammenfassung, for any offer with a
+  title and pictures, also one that never goes to eBay (src/main/kleinanzeigen.ts,
+  src/shared/kleinanzeigen.ts with tests). An offer that is also on eBay asks first.
+  - Window with its own lasting session, so I log in once.
+  - Title cut to 65 characters at a word; description as plain text (bullets, text, condition,
+    "Lieferumfang wie abgebildet.", "Nur Abholung.", the private-sale line of Id 11).
+  - Price: the estimated market value of the price proposal in whole euros as "VB", else my
+    Sofort-Kaufen price, never the start price; without either I type it in the form.
+  - Pictures: the same set that would go to eBay (Id 24).
+  - Category: Kleinanzeigen's own first suggestion for the title. Condition: eBay's condition
+    mapped to Neu / Sehr Gut / Gut / In Ordnung; "defekt" is left to me.
+  - Whatever could not be set is named in a message in the window; I fill it in by hand.
+  - After I publish, Kleinanzeigen's confirmation page gives the ad number; the offer keeps it
+    and the Zusammenfassung shows it.
+- Verified 2026-11-29: the filling code against a local copy of the form's structure (all
+  fields set, also with the window in the background, nothing submitted). Not yet seen: the
+  button in the running app on the real site, a passkey login in the window, and the
+  confirmation page (its address is taken from the open-source kleinanzeigen-bot, untested).
