@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { toggleOptimize } from '@shared/ai/draft'
 import { appendSelection } from '@shared/phoneUpload'
 import {
   PICTURE_PAGE_SIZE,
@@ -7,12 +6,10 @@ import {
   usageByPicture,
   visiblePictures
 } from '@shared/pictures'
-import { ebayPictures, type EbayPicture } from '@shared/pictureVariant'
 import type { Offer } from '@shared/types'
 import { api } from '../api'
 import { PhonePanel } from '../components/PhonePanel'
 import { PictureGrid } from '../components/PictureGrid'
-import { EbayPictureThumbnail } from '../components/EbayPictureThumbnail'
 import { usePictures } from '../hooks/usePictures'
 
 interface Props {
@@ -50,20 +47,6 @@ export function PicturesStep({ offer, otherOffers, onChange }: Props): React.JSX
     for (const [id, offers] of usageByPicture(otherOffers)) counts.set(id, offers.length)
     return counts
   }, [otherOffers])
-  const forEbay = ebayPictures(offer)
-  const anyOptimized = forEbay.some((spec) => spec.optimized)
-  const removeDetail = (spec: EbayPicture): void =>
-    onChange({
-      ...offer,
-      pictureDetails: (offer.pictureDetails ?? []).filter(
-        (d) =>
-          !(
-            d.pictureId === spec.pictureId &&
-            d.label === spec.detail &&
-            JSON.stringify(d.crop) === JSON.stringify(spec.crop)
-          )
-      )
-    })
 
   return (
     <section>
@@ -75,17 +58,14 @@ export function PicturesStep({ offer, otherOffers, onChange }: Props): React.JSX
       </div>
       <p className="muted">
         Reihenfolge = Klickreihenfolge, das erste Bild wird das Titelbild. {offer.pictureIds.length}{' '}
-        ausgewählt. Im Schritt Artikel macht die KI daraus die Bilder für eBay: aufrecht gedreht,
-        auf den Artikel zugeschnitten, fast gleiche Bilder abgewählt, dazu Detailausschnitte. Pro
-        Bild abschaltbar („Optimiert ✓“).
+        ausgewählt. Wähle ruhig großzügig: Die Bilder für eBay (Titelbild, Zuschnitt, ohne Doppelte)
+        stellt die KI in der Zusammenfassung daraus zusammen.
       </p>
       <PictureGrid
         pictures={shown}
         selected={offer.pictureIds}
         usedElsewhere={usedElsewhere}
-        variants={offer.pictureVariants}
         onToggle={(id) => onChange({ ...offer, pictureIds: toggleSelection(offer.pictureIds, id) })}
-        onToggleOptimize={(id) => onChange(toggleOptimize(offer, id))}
       />
       {shown.length < pictures.length && (
         <p>
@@ -96,31 +76,6 @@ export function PicturesStep({ offer, otherOffers, onChange }: Props): React.JSX
             {shown.length} von {pictures.length} Bildern
           </span>
         </p>
-      )}
-      {anyOptimized && (
-        <>
-          <h2>So gehen die Bilder zu eBay</h2>
-          <ul className="ebay-pictures">
-            {forEbay.map((spec, index) => (
-              <li key={JSON.stringify(spec)}>
-                <EbayPictureThumbnail offerId={offer.id} index={index} />
-                <span className="badge badge-selected">{index + 1}</span>
-                {spec.detail !== null && (
-                  <>
-                    <span className="picture-caption">{spec.detail}</span>
-                    <button
-                      className="remove"
-                      title="Diesen Detailausschnitt nicht verwenden"
-                      onClick={() => removeDetail(spec)}
-                    >
-                      Entfernen
-                    </button>
-                  </>
-                )}
-              </li>
-            ))}
-          </ul>
-        </>
       )}
     </section>
   )

@@ -11,8 +11,8 @@ const api: Api = {
   pictureFolderStatus: () => ipcRenderer.invoke(IPC.pictureFolderStatus),
   listPictures: () => ipcRenderer.invoke(IPC.listPictures),
   getThumbnail: (pictureId) => ipcRenderer.invoke(IPC.getThumbnail, pictureId),
-  getEbayPictureThumbnail: (offerId, index) =>
-    ipcRenderer.invoke(IPC.getEbayPictureThumbnail, offerId, index),
+  getEbayPictureThumbnail: (spec) => ipcRenderer.invoke(IPC.getEbayPictureThumbnail, spec),
+  proposePictures: (offerId) => ipcRenderer.invoke(IPC.proposePictures, offerId),
   onPicturesChanged: (listener) => {
     const handler = (_event: IpcRendererEvent, pictures: Picture[]): void => listener(pictures)
     ipcRenderer.on(IPC.picturesChanged, handler)

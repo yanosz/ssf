@@ -15,14 +15,14 @@ import type { TokenUsage } from '@shared/ai/cost'
 
 const MODEL = 'claude-opus-5-5'
 
-function getClient(): Anthropic {
+export function getClient(): Anthropic {
   if (!process.env.ANTHROPIC_API_KEY) {
     throw new Error('Anthropic API-Schlüssel fehlt (Einstellungen > Schlüssel).')
   }
   return new Anthropic()
 }
 
-function imageBlocks(imagesBase64: string[]): Anthropic.ImageBlockParam[] {
+export function imageBlocks(imagesBase64: string[]): Anthropic.ImageBlockParam[] {
   return imagesBase64.map((data) => ({
     type: 'image',
     source: { type: 'base64', media_type: 'image/jpeg', data }
@@ -62,7 +62,7 @@ export async function requestDraft(
 
   const response = await getClient().messages.parse({
     model: MODEL,
-    // thinking counts towards this; the draft itself is about 2000 tokens
+    // thinking counts towards this; the draft itself is about 1300 tokens
     max_tokens: 8000,
     system: DRAFT_SYSTEM_PROMPT,
     messages,
@@ -76,7 +76,7 @@ export async function requestDraft(
   }
   console.log('ai draft usage', response.usage.input_tokens, response.usage.output_tokens)
   return {
-    draft: normalizeDraft(response.parsed_output, imagesBase64.length),
+    draft: normalizeDraft(response.parsed_output),
     usage: response.usage
   }
 }

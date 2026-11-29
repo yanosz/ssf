@@ -1,4 +1,4 @@
-import type { Picture, PictureVariant } from '@shared/types'
+import type { Picture } from '@shared/types'
 import { Thumbnail } from './Thumbnail'
 
 interface Props {
@@ -7,10 +7,7 @@ interface Props {
   selected: string[]
   /** pictureId -> number of other offers using it. */
   usedElsewhere: Map<string, number>
-  /** My "Optimieren" choice and the AI hints per selected picture. */
-  variants: Record<string, PictureVariant>
   onToggle: (pictureId: string) => void
-  onToggleOptimize: (pictureId: string) => void
 }
 
 function formatDate(iso: string): string {
@@ -21,9 +18,7 @@ export function PictureGrid({
   pictures,
   selected,
   usedElsewhere,
-  variants,
-  onToggle,
-  onToggleOptimize
+  onToggle
 }: Props): React.JSX.Element {
   if (pictures.length === 0) {
     return (
@@ -39,10 +34,6 @@ export function PictureGrid({
       {pictures.map((picture) => {
         const position = selected.indexOf(picture.id)
         const used = usedElsewhere.get(picture.id) ?? 0
-        const variant = variants[picture.id]
-        const duplicateOf = variant?.duplicateOf ? selected.indexOf(variant.duplicateOf) : -1
-        // the AI deselected it because a selected picture shows the same (Id 24)
-        const leftOut = position < 0 && duplicateOf >= 0
         return (
           <li
             key={picture.id}
@@ -53,34 +44,7 @@ export function PictureGrid({
             <Thumbnail pictureId={picture.id} alt={picture.fileName} />
             {position >= 0 && <span className="badge badge-selected">{position + 1}</span>}
             {used > 0 && <span className="badge badge-used">verwendet</span>}
-            {position >= 0 && duplicateOf >= 0 && (
-              <span
-                className="badge badge-duplicate"
-                title="Zeigt laut KI dasselbe wie das andere Bild"
-              >
-                wie Bild {duplicateOf + 1}
-              </span>
-            )}
-            {leftOut && (
-              <span
-                className="badge badge-duplicate"
-                title="Von der KI abgewählt, weil es fast dasselbe zeigt. Anklicken, um es trotzdem zu verwenden."
-              >
-                abgewählt: wie Bild {duplicateOf + 1}
-              </span>
-            )}
             <span className="picture-caption">{formatDate(picture.takenAt)}</span>
-            {position >= 0 && (
-              <button
-                className={`optimize${variant?.enabled ? ' on' : ''}`}
-                onClick={(event) => {
-                  event.stopPropagation()
-                  onToggleOptimize(picture.id)
-                }}
-              >
-                {variant?.enabled ? 'Optimiert ✓' : 'Optimieren'}
-              </button>
-            )}
           </li>
         )
       })}

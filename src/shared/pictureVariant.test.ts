@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { ebayPictures, isUsableCrop, overlap, variantRect } from './pictureVariant'
+import {
+  ebayPictures,
+  isCurrentSet,
+  isUsableCrop,
+  originalPicture,
+  overlap,
+  variantRect
+} from './pictureVariant'
 
 describe('isUsableCrop', () => {
   it('accepts boxes inside the picture and rejects tiny or broken ones', () => {
@@ -48,47 +55,37 @@ describe('overlap', () => {
 })
 
 describe('ebayPictures', () => {
-  const crop = { x: 0.1, y: 0.1, width: 0.5, height: 0.5 }
-  const zoom = { x: 0.2, y: 0.2, width: 0.2, height: 0.2 }
   const tone = { light: 'too_dark' as const, colorCast: 'warm' as const }
-  const neutral = { light: 'ok', colorCast: 'none' }
-  const offer = {
-    pictureIds: ['a', 'b'],
-    pictureVariants: {
-      a: { enabled: true, crop, duplicateOf: null, rotate: 180 as const, tone },
-      b: { enabled: false, crop, duplicateOf: null, rotate: 90 as const, tone },
-      gone: { enabled: true, crop, duplicateOf: 'a' }
-    },
-    pictureDetails: [
-      { pictureId: 'a', crop: zoom, label: 'Typenschild' },
-      { pictureId: 'gone', crop: zoom, label: 'Etikett' },
-      { pictureId: 'b', crop: zoom, label: 'Titelbild', hero: true }
-    ]
+  const cut = {
+    pictureId: 'b',
+    optimized: true,
+    crop: { x: 0.1, y: 0.1, width: 0.5, height: 0.5 },
+    rotate: 180 as const,
+    tone,
+    detail: null
   }
-  it('lists the composed title picture, the selected pictures, then the close-ups', () => {
-    expect(ebayPictures(offer)).toEqual([
-      { pictureId: 'b', optimized: true, crop: zoom, rotate: 90, tone, detail: 'Titelbild' },
-      { pictureId: 'a', optimized: true, crop, rotate: 180, tone, detail: null },
-      { pictureId: 'b', optimized: false, crop: null, rotate: 0, tone: neutral, detail: null },
-      { pictureId: 'a', optimized: true, crop: zoom, rotate: 180, tone, detail: 'Typenschild' }
-    ])
+  const set = { basedOn: ['a', 'b'], pictures: [cut], leftOut: [], use: true }
+
+  it('uses the proposed set while it fits the selection', () => {
+    expect(ebayPictures({ pictureIds: ['b', 'a'], ebaySet: set })).toEqual([cut])
+    expect(isCurrentSet(set, ['b', 'a'])).toBe(true)
   })
-  it('leaves out a cut-out that shows what its picture shows anyway', () => {
-    const almost = { x: 0.12, y: 0.1, width: 0.5, height: 0.5 }
-    const list = ebayPictures({
-      ...offer,
-      pictureDetails: [{ pictureId: 'a', crop: almost, label: 'Titelbild', hero: true }]
-    })
-    expect(list.map((p) => p.detail)).toEqual([null, null])
+  it('falls back to the selected originals', () => {
+    const originals = [originalPicture('b'), originalPicture('a')]
+    // no proposal yet, switched off, emptied, or made for another selection
+    expect(ebayPictures({ pictureIds: ['b', 'a'] })).toEqual(originals)
+    expect(ebayPictures({ pictureIds: ['b', 'a'], ebaySet: { ...set, use: false } })).toEqual(
+      originals
+    )
+    expect(ebayPictures({ pictureIds: ['b', 'a'], ebaySet: { ...set, pictures: [] } })).toEqual(
+      originals
+    )
+    expect(ebayPictures({ pictureIds: ['b', 'a', 'c'], ebaySet: set })).toHaveLength(3)
+    expect(isCurrentSet(set, ['a'])).toBe(false)
+    expect(isCurrentSet(null, [])).toBe(false)
   })
-  it('copes with offers from before close-ups and caps at 12', () => {
-    expect(ebayPictures({ pictureIds: ['x'], pictureVariants: {} })).toEqual([
-      { pictureId: 'x', optimized: false, crop: null, rotate: 0, tone: neutral, detail: null }
-    ])
-    const many = Array.from({ length: 11 }, (_, i) => `p${i}`)
-    const details = many.slice(0, 3).map((pictureId) => ({ pictureId, crop: zoom, label: 'x' }))
-    const list = ebayPictures({ pictureIds: many, pictureVariants: {}, pictureDetails: details })
-    expect(list).toHaveLength(12)
-    expect(list[11].detail).toBe('x')
+  it('caps at 12', () => {
+    const many = Array.from({ length: 15 }, (_, i) => `p${i}`)
+    expect(ebayPictures({ pictureIds: many })).toHaveLength(12)
   })
 })

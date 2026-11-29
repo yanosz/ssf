@@ -260,30 +260,6 @@ button.danger {
   color: var(--color-danger);
 }
 
-.badge-duplicate {
-  right: 6px;
-  left: auto;
-  background: #8a6d1d;
-  color: var(--color-on-dark);
-}
-
-.picture-cell .optimize {
-  position: absolute;
-  right: 6px;
-  bottom: 6px;
-  font-size: 12px;
-  padding: 3px 8px;
-  color: var(--color-on-dark);
-  background: rgba(0, 0, 0, 0.6);
-  border: 1px solid rgba(255, 255, 255, 0.3);
-}
-
-.picture-cell .optimize.on {
-  background: var(--color-accent);
-  color: var(--color-on-dark);
-  border-color: transparent;
-}
-
 .category-picker {
   display: flex;
   flex-direction: column;
@@ -764,34 +740,54 @@ button.danger {
   user-select: text;
 }
 
-/* Pictures as they go to eBay: shown whole (they are no longer square), in one compact row. */
+/* Pictures as they go to eBay: shown whole (they are no longer square). */
 .thumb.thumb-whole,
 .summary-pictures .thumb.thumb-whole {
   object-fit: contain;
 }
 
-.ebay-pictures {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.ebay-pictures li {
+.summary-pictures li {
   position: relative;
-  width: 112px;
-  height: 112px;
-  border-radius: 8px;
-  overflow: hidden;
   background: var(--color-background-soft);
 }
 
-.ebay-pictures .remove {
+.summary-pictures .picture-caption {
+  padding: 1px 4px;
+  font-size: 10px;
+}
+
+.summary-pictures .remove {
   position: absolute;
-  right: 4px;
-  top: 4px;
-  font-size: 11px;
-  padding: 2px 6px;
+  right: 2px;
+  top: 2px;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  line-height: 16px;
+  font-size: 13px;
+  border-radius: 999px;
+}
+
+/* left out by the AI: pale, a click takes it back in */
+.summary-pictures li.left-out {
+  cursor: pointer;
+}
+
+.summary-pictures li.left-out .thumb {
+  opacity: 0.35;
+}
+
+.summary-pictures li.left-out .add {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.picture-set-status {
+  margin: 0 0 8px;
+  font-size: 13px;
 }

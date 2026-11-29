@@ -1,5 +1,5 @@
 import { NEUTRAL_TONE, type PictureTone } from './pictureTone'
-import type { Offer, Rotation } from './types'
+import type { EbaySet, Offer, Rotation } from './types'
 
 /** Article bounds in a picture as fractions of width/height (0..1), as the AI reports them. */
 export interface CropBox {
@@ -91,49 +91,31 @@ export function overlap(a: CropBox, b: CropBox): number {
   return shared / (a.width * a.height + b.width * b.height - shared)
 }
 
-/**
- * What goes to eBay, in order: the title picture the AI composed (if any), the selected pictures
- * (optimised where that is switched on), then the close-ups, at most 12 in total. A composed
- * picture that shows nearly the same as its source picture already does is left out, so the
- * pictures differ. The Bilder step, the Zusammenfassung and the upload all use this one list, so
- * I see exactly what the buyer will.
- */
-export function ebayPictures(
-  offer: Pick<Offer, 'pictureIds' | 'pictureVariants' | 'pictureDetails'>
-): EbayPicture[] {
-  const regular: EbayPicture[] = offer.pictureIds.map((pictureId) => {
-    const variant = offer.pictureVariants[pictureId]
-    return variant?.enabled
-      ? {
-          pictureId,
-          optimized: true,
-          crop: variant.crop,
-          rotate: variant.rotate ?? 0,
-          tone: variant.tone ?? NEUTRAL_TONE,
-          detail: null
-        }
-      : { pictureId, optimized: false, crop: null, rotate: 0, tone: NEUTRAL_TONE, detail: null }
-  })
-  const first: EbayPicture[] = []
-  const last: EbayPicture[] = []
-  for (const detail of offer.pictureDetails ?? []) {
-    const source = regular.find((entry) => entry.pictureId === detail.pictureId)
-    if (!source) continue
-    const whole = { x: 0, y: 0, width: 1, height: 1 }
-    if (overlap(detail.crop, source.optimized ? (source.crop ?? whole) : whole) > SAME_VIEW)
-      continue
-    const variant = offer.pictureVariants[detail.pictureId]
-    ;(detail.hero ? first : last).push({
-      pictureId: detail.pictureId,
-      optimized: true,
-      crop: detail.crop,
-      rotate: variant?.rotate ?? 0,
-      tone: variant?.tone ?? NEUTRAL_TONE,
-      detail: detail.label
-    })
-  }
-  return [...first, ...regular, ...last].slice(0, EBAY_MAX_PICTURES)
+/** A selected picture as it is, only scaled down for eBay. */
+export function originalPicture(pictureId: string): EbayPicture {
+  return { pictureId, optimized: false, crop: null, rotate: 0, tone: NEUTRAL_TONE, detail: null }
 }
 
-/** Above this overlap a cut-out shows practically what its source picture shows anyway. */
-const SAME_VIEW = 0.7
+/** True when the proposal was made for exactly the pictures that are selected now. */
+export function isCurrentSet(
+  set: EbaySet | null | undefined,
+  pictureIds: readonly string[]
+): boolean {
+  if (!set) return false
+  const selected = [...pictureIds].sort()
+  return selected.length === set.basedOn.length && selected.every((id, i) => id === set.basedOn[i])
+}
+
+/**
+ * What goes to eBay, in order, at most 12: the AI's proposed set while it fits the selection
+ * and I did not switch to the originals; otherwise the selected pictures as they are. The
+ * Zusammenfassung and the upload both use this one list, so I see exactly what the buyer will.
+ */
+export function ebayPictures(offer: Pick<Offer, 'pictureIds' | 'ebaySet'>): EbayPicture[] {
+  const set = offer.ebaySet
+  const list =
+    set && set.use && set.pictures.length > 0 && isCurrentSet(set, offer.pictureIds)
+      ? set.pictures
+      : offer.pictureIds.map(originalPicture)
+  return list.slice(0, EBAY_MAX_PICTURES)
+}

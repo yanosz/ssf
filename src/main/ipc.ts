@@ -41,7 +41,9 @@ import { getThumbnailDataUrl } from './pictures/thumbnails'
 import { saveSecrets, secretsStatus } from './secrets'
 import { spellcheck, testLanguageTool } from './spellcheck'
 import { ebayPictureThumbnail } from './pictures/variants'
-import { ebayPictures } from '@shared/pictureVariant'
+import { buildEbaySet } from '@shared/ai/pictures'
+import type { EbayPicture } from '@shared/pictureVariant'
+import { requestPictureSet } from './ai/pictures'
 import * as store from './store'
 
 let pictures = new Map<string, Picture>()
@@ -161,18 +163,19 @@ export async function registerIpc(): Promise<void> {
 
   ipcMain.handle(
     IPC.getEbayPictureThumbnail,
-    async (_event, offerId: string, index: number): Promise<string | null> => {
+    async (_event, spec: EbayPicture): Promise<string | null> => {
+      const picture = pictures.get(spec.pictureId)
+      if (!picture) return null
       try {
-        const spec = ebayPictures(await store.getOffer(offerId))[index]
-        const picture = spec && pictures.get(spec.pictureId)
-        if (!picture) return null
         return await ebayPictureThumbnail(picture, spec)
       } catch (error) {
-        console.error('eBay picture preview failed', offerId, index, error)
+        console.error('eBay picture preview failed', picture.path, error)
         return null
       }
     }
   )
+
+  ipcMain.handle(IPC.proposePictures, (_event, id: string) => runPictureProposal(id))
 
   ipcMain.handle(IPC.listOffers, (): Promise<Offer[]> => store.listOffers())
   ipcMain.handle(IPC.createOffer, async (): Promise<Offer> => {
@@ -313,12 +316,8 @@ export async function registerIpc(): Promise<void> {
   })
 }
 
-/** One AI round for an offer, with the per-offer cost cap (Id 23) checked first. */
-async function runDraftRound(
-  id: string,
-  input: { feedback: string } | { page: PageContext } | null
-): Promise<Offer> {
-  const offer = await store.getOffer(id)
+/** The offer's selected pictures downscaled for the AI, after the per-offer cost cap (Id 23). */
+async function picturesForAi(offer: Offer): Promise<string[]> {
   if (offer.aiCostUsd >= AI_COST_CAP_USD) {
     throw new Error(
       `Kostenlimit erreicht: ${formatUsd(offer.aiCostUsd)} von ${formatUsd(AI_COST_CAP_USD)} für diesen Artikel.`
@@ -328,7 +327,30 @@ async function runDraftRound(
   if (selected.length === 0 || selected.some((p) => !p)) {
     throw new Error('Bilder fehlen oder sind nicht mehr im Ordner.')
   }
-  const images = await Promise.all(selected.map((p) => downscaleForAi(p!)))
+  return Promise.all(selected.map((p) => downscaleForAi(p!)))
+}
+
+/** The AI composes the set of pictures for eBay from the offer's selection (Id 24). */
+async function runPictureProposal(id: string): Promise<Offer> {
+  const offer = await store.getOffer(id)
+  const images = await picturesForAi(offer)
+  const { proposal, usage } = await requestPictureSet(images, offer.title)
+  // the offer may have been edited while the AI worked; only the pictures are ours to set
+  const latest = await store.getOffer(id)
+  return store.saveOffer({
+    ...latest,
+    ebaySet: buildEbaySet(offer.pictureIds, proposal),
+    aiCostUsd: latest.aiCostUsd + costUsd(usage)
+  })
+}
+
+/** One AI round for an offer, with the per-offer cost cap (Id 23) checked first. */
+async function runDraftRound(
+  id: string,
+  input: { feedback: string } | { page: PageContext } | null
+): Promise<Offer> {
+  const offer = await store.getOffer(id)
+  const images = await picturesForAi(offer)
   const { draft, usage } = await requestDraft(images, offer.drafts, input)
   const round = {
     createdAt: new Date().toISOString(),

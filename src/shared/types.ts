@@ -1,6 +1,5 @@
 import type { DraftRound } from './ai/draft'
-import type { CropBox } from './pictureVariant'
-import type { PictureTone } from './pictureTone'
+import type { EbayPicture } from './pictureVariant'
 
 /** A picture file in the watched folder. Keyed by a hash of its absolute path. */
 export interface Picture {
@@ -21,31 +20,19 @@ export interface Picture {
 /** How far a picture has to be turned clockwise to stand upright, in degrees. */
 export type Rotation = 0 | 90 | 180 | 270
 
-/** Per selected picture: whether it is optimised for eBay, plus what the AI found (Id 24). */
-export interface PictureVariant {
-  /**
-   * The eBay variant (turned, cut to the article) is used instead of the original. On by default
-   * once the AI looked at the picture; "Optimieren" on the picture switches it.
-   */
-  enabled: boolean
-  /** Article bounds proposed by the AI; null until a round ran or if the article fills the picture. */
-  crop: CropBox | null
-  /** Id of the better picture showing the same thing; null otherwise. */
-  duplicateOf: string | null
-  /** Turn the AI asks for so the article stands upright (phone held flat); absent means none. */
-  rotate?: Rotation
-  /** The AI's judgement of light and colour cast; absent means nothing to correct. */
-  tone?: PictureTone
-}
-
-/** A close-up the AI proposes to cut out of a selected picture as a picture of its own (Id 24). */
-export interface PictureDetail {
-  pictureId: string
-  crop: CropBox
-  /** What it shows, one to three words, e.g. "Typenschild". */
-  label: string
-  /** The title picture the AI composed: goes first instead of last. */
-  hero?: boolean
+/**
+ * The set of pictures for eBay that the AI proposed in the Zusammenfassung (Id 24): one coherent
+ * set made from all selected pictures, not picture by picture.
+ */
+export interface EbaySet {
+  /** Ids of the selected pictures (sorted) the proposal was made for; another selection makes it stale. */
+  basedOn: string[]
+  /** The proposed pictures in eBay order, title picture first. I can remove entries. */
+  pictures: EbayPicture[]
+  /** Pictures the AI left out and why; I can take them back in. */
+  leftOut: { picture: EbayPicture; reason: string }[]
+  /** false: I chose my original pictures instead of the proposal. */
+  use: boolean
 }
 
 /** An ebay.de leaf category. */
@@ -131,10 +118,8 @@ export interface Offer {
   updatedAt: string
   /** Selected pictures in display order (hero picture first). */
   pictureIds: string[]
-  /** Which pictures get an eBay variant, with the AI's crop and duplicate hints (Id 24). */
-  pictureVariants: Record<string, PictureVariant>
-  /** Close-ups cut out of selected pictures, appended after them on eBay; absent in old offers. */
-  pictureDetails?: PictureDetail[]
+  /** The AI's proposal for the eBay pictures; absent until the Zusammenfassung asked for one. */
+  ebaySet?: EbaySet | null
   /** Editable item fields; filled from the AI draft, then edited by me. */
   identification: string
   title: string

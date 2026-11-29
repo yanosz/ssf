@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { formatUsd } from '@shared/ai/cost'
 import { listingProblems, scheduledStart } from '@shared/listingChecks'
 import { composeDescription } from '@shared/listingText'
-import { ebayPictures } from '@shared/pictureVariant'
+import { removeFromSet, takeBackIn } from '@shared/ai/pictures'
+import { ebayPictures, isCurrentSet } from '@shared/pictureVariant'
 import { estimateShipping, resolveTier } from '@shared/shipping/dhl'
 import { handlingDaysFor, parseIsoDate } from '@shared/shipping/handling'
-import type { ConditionOption, Offer } from '@shared/types'
+import type { ConditionOption, EbaySet, Offer } from '@shared/types'
 import { api } from '../api'
 import { EbayPictureThumbnail } from '../components/EbayPictureThumbnail'
 
@@ -51,6 +52,38 @@ export function SummaryStep({ offer, onChange }: Props): React.JSX.Element {
       active = false
     }
   }, [categoryId])
+
+  // The pictures for eBay (Id 24): the AI composes one set from everything I selected. Asked
+  // for by itself when I get here and there is no proposal for the current selection yet.
+  const [proposing, setProposing] = useState(false)
+  const [pictureError, setPictureError] = useState<string | null>(null)
+  const editable = offer.status === 'draft' || offer.status === 'discarded'
+  const set = offer.ebaySet ?? null
+  const current = isCurrentSet(set, offer.pictureIds)
+  const selectionKey = [...offer.pictureIds].sort().join(',')
+  const askedFor = useRef<string | null>(null)
+  const propose = async (): Promise<void> => {
+    setProposing(true)
+    setPictureError(null)
+    try {
+      onChange(await api.proposePictures(offer.id))
+    } catch (e) {
+      setPictureError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setProposing(false)
+    }
+  }
+  useEffect(() => {
+    if (!editable || current || offer.pictureIds.length === 0) return
+    if (askedFor.current === selectionKey) return
+    askedFor.current = selectionKey
+    void propose()
+    // only the selection decides whether a new proposal is due
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectionKey, current, editable])
+  const changeSet = (next: EbaySet): void => onChange({ ...offer, ebaySet: next })
+  const forEbay = ebayPictures(offer)
+  const proposed = set !== null && current && set.use && set.pictures.length > 0
 
   const now = new Date()
   const problems = listingProblems(offer)
@@ -101,12 +134,64 @@ export function SummaryStep({ offer, onChange }: Props): React.JSX.Element {
         </dl>
         <div>
           <ul className="summary-pictures">
-            {ebayPictures(offer).map((spec, i) => (
+            {forEbay.map((spec, i) => (
               <li key={JSON.stringify(spec)} className={i === 0 ? 'hero' : ''}>
-                <EbayPictureThumbnail offerId={offer.id} index={i} />
+                <EbayPictureThumbnail spec={spec} />
+                {spec.detail !== null && <span className="picture-caption">{spec.detail}</span>}
+                {proposed && editable && forEbay.length > 1 && (
+                  <button
+                    className="remove"
+                    title="Dieses Bild nicht verwenden"
+                    onClick={() => changeSet(removeFromSet(set, i))}
+                  >
+                    ×
+                  </button>
+                )}
               </li>
             ))}
+            {proposed &&
+              editable &&
+              set.leftOut.map((entry, i) => (
+                <li
+                  key={`out-${JSON.stringify(entry.picture)}`}
+                  className="left-out"
+                  title={`Weggelassen: ${entry.reason}. Anklicken, um es doch zu verwenden.`}
+                  onClick={() => changeSet(takeBackIn(set, i))}
+                >
+                  <EbayPictureThumbnail spec={entry.picture} />
+                  <span className="add">+</span>
+                </li>
+              ))}
           </ul>
+          {editable && (
+            <p className="muted picture-set-status">
+              {proposing
+                ? 'Die KI stellt die Bilder für eBay zusammen …'
+                : proposed
+                  ? `Vorschlag der KI: ${forEbay.length} ${forEbay.length === 1 ? 'Bild' : 'Bilder'}, zugeschnitten und aufrecht${
+                      set.leftOut.length > 0
+                        ? `; ${set.leftOut.length} fast gleiche${set.leftOut.length === 1 ? 's' : ''} weggelassen (blass, anklicken zum Verwenden)`
+                        : ''
+                    }.`
+                  : 'Deine Bilder, wie ausgewählt.'}{' '}
+              {!proposing && set !== null && current && (
+                <button className="link" onClick={() => changeSet({ ...set, use: !set.use })}>
+                  {set.use ? 'Meine Originale verwenden' : 'Vorschlag der KI verwenden'}
+                </button>
+              )}{' '}
+              {!proposing && offer.pictureIds.length > 0 && (
+                <button className="link" onClick={() => void propose()}>
+                  Neu vorschlagen
+                </button>
+              )}
+            </p>
+          )}
+          {pictureError && (
+            <p className="notice error">
+              Der Bildvorschlag hat nicht geklappt ({pictureError}). Ohne ihn gehen deine Bilder
+              unverändert zu eBay.
+            </p>
+          )}
           <div
             className="description-preview"
             dangerouslySetInnerHTML={{ __html: composeDescription(offer) }}
@@ -128,7 +213,7 @@ export function SummaryStep({ offer, onChange }: Props): React.JSX.Element {
         <div className="row">
           <button
             className="primary"
-            disabled={problems.length > 0 || busy !== null}
+            disabled={problems.length > 0 || busy !== null || proposing}
             onClick={() =>
               run('Bilder werden hochgeladen und das Angebot bei eBay angelegt', () =>
                 api.createListing(offer.id)
