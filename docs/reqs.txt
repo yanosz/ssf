@@ -274,6 +274,11 @@ Name: Shipping [decided]
   shipping services plus pickup (VerifyAddItem, production, 2026-11-29).
   `offeredTiers(offer)` in src/shared/shipping/dhl.ts (tested) is the one list the listing,
   the Versand step, the Zusammenfassung and the price proposal use.
+  Hermes Päckchen in the Hermes slot [added 2026-11-29: "add Hermes Päckchen as an option,
+  just as a Hermes option"]: the third slot's list offers all Hermes tiers, the Päckchen first;
+  the low-cost slot keeps it too. Automatically the third slot still gets the cheapest Hermes
+  Paket, so a buyer of something valuable has an insured Hermes option (500 EUR liability, the
+  Päckchen only 50 EUR); the label says so. Chosen in both slots, the Päckchen is listed once.
 - Shipping goes inline into the listing (Trading API ShippingDetails: DE_DHLPaket or the
   chosen tier at its price, plus DE_Pickup at 0 EUR) together with the per-listing handling
   time (Id 26); no shipping business policy. Verified with VerifyAddItem in the sandbox on

@@ -24,7 +24,7 @@ interface Props {
 const SLOT_LABEL = {
   cheap: '1. Günstig (Warensendung, Päckchen)',
   dhl: '2. DHL Paket, versichert mit Sendungsverfolgung',
-  hermes: '3. Hermes Paket, versichert mit Sendungsverfolgung'
+  hermes: '3. Hermes mit Sendungsverfolgung (Paket versichert bis 500 €, Päckchen bis 50 €)'
 } as const
 
 function eur(value: number): string {
@@ -35,7 +35,7 @@ function fmt(date: Date): string {
   return date.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'long' })
 }
 
-/** Versand (Ids 8, 26): size, the two shipping options, pickup, and the ship-by calendar. */
+/** Versand (Ids 8, 26): size, the shipping options, pickup, and the ship-by calendar. */
 export function ShippingStep({ offer, onChange }: Props): React.JSX.Element {
   const today = new Date()
   const auctionEnd = expectedAuctionEnd(today, offer.durationDays)

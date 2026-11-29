@@ -147,19 +147,37 @@ describe('offeredTiers', () => {
       )
     ).toEqual(['hermes-m'])
   })
+  it('lists the Hermes Päckchen once when the low-cost and the Hermes slot both name it', () => {
+    // box 25 x 20 x 12 cm, 4 kg: too heavy for Warensendung and DHL Päckchen
+    const small = { dimensionsCm: { length: 15, width: 10, height: 2 }, weightKg: 4 }
+    expect(offeredTiers({ ...small, ...auto }).map((t) => t.id)).toEqual([
+      'hermes-paeckchen',
+      'hermes-s',
+      'paket-5'
+    ])
+    expect(
+      offeredTiers({ ...small, ...auto, shippingHermesTierId: 'hermes-paeckchen' }).map((t) => t.id)
+    ).toEqual(['hermes-paeckchen', 'paket-5'])
+  })
   it('is empty without sizes and without choices', () => {
     expect(offeredTiers({ dimensionsCm: null, weightKg: null, ...auto })).toEqual([])
   })
 })
 
 describe('slotTiers', () => {
-  it('splits the tiers into the three slots without overlap', () => {
+  it('covers every tier; only the Hermes Päckchen sits in two slots', () => {
     const ids = (['cheap', 'dhl', 'hermes'] as const).map((slot) =>
       slotTiers(slot).map((t) => t.id)
     )
     expect(ids[1].every((id) => id.startsWith('paket-'))).toBe(true)
-    expect(ids[2]).toEqual(['hermes-s', 'hermes-m', 'hermes-l', 'hermes-xl'])
+    expect(ids[2]).toEqual(['hermes-paeckchen', 'hermes-s', 'hermes-m', 'hermes-l', 'hermes-xl'])
     expect(ids[0]).toContain('hermes-paeckchen')
-    expect(ids.flat()).toHaveLength(SHIPPING_TIERS.length)
+    expect(new Set(ids.flat()).size).toBe(SHIPPING_TIERS.length)
+    expect(ids.flat()).toHaveLength(SHIPPING_TIERS.length + 1)
+  })
+  it('keeps a Hermes Paket as the automatic Hermes choice when the Päckchen fits', () => {
+    const estimate = estimateShipping({ length: 15, width: 10, height: 2 }, 4)!
+    expect(estimate.cheap?.id).toBe('hermes-paeckchen')
+    expect(estimate.hermes?.id).toBe('hermes-s')
   })
 })

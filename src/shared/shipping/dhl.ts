@@ -41,8 +41,8 @@ export function cheapestTier(
 }
 
 /**
- * The shipping options a listing can carry besides pickup (Id 8): one low-cost option and a
- * parcel of each carrier, so the buyer chooses between DHL and Hermes.
+ * The shipping options a listing can carry besides pickup (Id 8): one low-cost option and one
+ * option of each carrier, so the buyer chooses between DHL and Hermes.
  */
 export type ShippingSlot = 'cheap' | 'dhl' | 'hermes'
 export const SHIPPING_SLOTS: ShippingSlot[] = ['cheap', 'dhl', 'hermes']
@@ -54,12 +54,18 @@ export const SLOT_FIELD = {
   hermes: 'shippingHermesTierId'
 } as const
 
-/** The tiers that can be chosen for a slot. */
+/**
+ * The tiers that can be chosen for a slot. The Hermes slot also offers the Hermes Päckchen (which
+ * the low-cost slot offers too), so I can make it the Hermes choice by hand; automatically that
+ * slot still gets the cheapest Hermes Paket, because only the Pakete are insured up to 500 EUR.
+ */
 export function slotTiers(slot: ShippingSlot): ShippingTier[] {
   return SHIPPING_TIERS.filter((tier) =>
     slot === 'cheap'
       ? tier.kind === 'cheap'
-      : tier.kind === 'insured' && tier.carrier === (slot === 'dhl' ? 'DHL' : 'Hermes')
+      : slot === 'hermes'
+        ? tier.carrier === 'Hermes'
+        : tier.kind === 'insured' && tier.carrier === 'DHL'
   )
 }
 
