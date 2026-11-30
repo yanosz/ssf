@@ -13,6 +13,7 @@ interface Props {
   offer: Offer
   otherOffers: Offer[]
   config: AppConfig
+  onConfig: (config: AppConfig) => void
   onChange: (offer: Offer) => void
   onClose: () => void
 }
@@ -21,6 +22,7 @@ export function Wizard({
   offer,
   otherOffers,
   config,
+  onConfig,
   onChange,
   onClose
 }: Props): React.JSX.Element {
@@ -67,17 +69,17 @@ export function Wizard({
         {step.key === 'pictures' ? (
           <PicturesStep offer={offer} otherOffers={otherOffers} onChange={onChange} />
         ) : step.key === 'item' ? (
-          <ItemStep offer={offer} onChange={onChange} />
+          <ItemStep offer={offer} config={config} onConfig={onConfig} onChange={onChange} />
         ) : step.key === 'details' ? (
-          <DetailsStep offer={offer} onChange={onChange} />
+          <DetailsStep offer={offer} config={config} onConfig={onConfig} onChange={onChange} />
         ) : step.key === 'condition' ? (
           <ConditionStep offer={offer} onChange={onChange} />
         ) : step.key === 'price' ? (
-          <PriceStep offer={offer} lastDurationDays={config.lastDurationDays} onChange={onChange} />
+          <PriceStep offer={offer} config={config} onConfig={onConfig} onChange={onChange} />
         ) : step.key === 'shipping' ? (
           <ShippingStep offer={offer} onChange={onChange} />
         ) : (
-          <SummaryStep offer={offer} onChange={onChange} />
+          <SummaryStep offer={offer} config={config} onConfig={onConfig} onChange={onChange} />
         )}
       </div>
       <footer className="wizard-footer">

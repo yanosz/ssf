@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { BarcodeCheck, Offer } from '../types'
+import type { AiModelId } from './models'
 
 export const TITLE_MAX = 80
 /**
@@ -68,6 +69,8 @@ export interface DraftRound {
   feedback: string | null
   /** Product page I found in the research window and handed over, if any. */
   pageUrl: string | null
+  /** The model that wrote this round (Id 33); rounds from before the choice existed have none. */
+  model?: AiModelId
   draft: ItemDraft
 }
 

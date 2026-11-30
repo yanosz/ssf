@@ -1,3 +1,4 @@
+import type { AiModelId, AiTask } from './ai/models'
 import type { EbayPicture } from './pictureVariant'
 import type { SpellMatch } from './spellcheck'
 import type {
@@ -58,6 +59,8 @@ export interface Api {
   fillAspects(offerId: string): Promise<Offer>
   /** Fetches comps and runs the AI price proposal; returns the updated, saved offer (Id 7). */
   proposePrice(offerId: string): Promise<Offer>
+  /** Chooses the model for one AI task (Id 33); kept for all offers until I change it. */
+  setAiModel(task: AiTask, model: AiModelId): Promise<AppConfig>
   /** Remembers the auction duration for the next offer. */
   rememberDuration(days: DurationDays): Promise<AppConfig>
   /** Remembers the ship-by date for the next offer. */
@@ -137,6 +140,7 @@ export const IPC = {
   getCategoryAspects: 'ebay:category-aspects',
   fillAspects: 'offers:fill-aspects',
   proposePrice: 'offers:propose-price',
+  setAiModel: 'config:set-ai-model',
   rememberDuration: 'config:remember-duration',
   rememberShipByDate: 'config:remember-ship-by-date',
   ebayStatus: 'ebay:status',

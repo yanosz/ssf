@@ -1,6 +1,7 @@
 import type Anthropic from '@anthropic-ai/sdk'
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod'
 import type { TokenUsage } from '@shared/ai/cost'
+import type { AiModelId } from '@shared/ai/models'
 import {
   PICTURES_SYSTEM_PROMPT,
   PictureSetSchema,
@@ -10,15 +11,14 @@ import {
 } from '@shared/ai/pictures'
 import { getClient, imageBlocks } from './draft'
 
-const MODEL = 'claude-opus-5-5'
-
 /**
  * Asks the AI to compose the set of pictures for eBay from all selected pictures at once
  * (Id 24). One call, no conversation: the proposal depends only on the pictures.
  */
 export async function requestPictureSet(
   imagesBase64: string[],
-  title: string
+  title: string,
+  model: AiModelId
 ): Promise<{ proposal: PictureProposal; usage: TokenUsage }> {
   const messages: Anthropic.MessageParam[] = [
     {
@@ -30,12 +30,13 @@ export async function requestPictureSet(
     }
   ]
   const response = await getClient().messages.parse({
-    model: MODEL,
+    model,
     // thinking counts towards this; the proposal itself is well below 1000 tokens
     max_tokens: 8000,
     system: PICTURES_SYSTEM_PROMPT,
     messages,
-    output_config: { format: zodOutputFormat(PictureSetSchema) }
+    // medium is what Opus does by itself; said aloud so every model works equally hard (Id 33)
+    output_config: { effort: 'medium', format: zodOutputFormat(PictureSetSchema) }
   })
   if (response.stop_reason === 'refusal') {
     throw new Error('Die KI hat die Anfrage abgelehnt.')
@@ -43,7 +44,7 @@ export async function requestPictureSet(
   if (!response.parsed_output) {
     throw new Error(`Keine verwertbare Antwort (stop_reason ${response.stop_reason}).`)
   }
-  console.log('ai pictures usage', response.usage.input_tokens, response.usage.output_tokens)
+  console.log('ai pictures usage', model, response.usage.input_tokens, response.usage.output_tokens)
   return {
     proposal: normalizeProposal(response.parsed_output, imagesBase64.length),
     usage: response.usage

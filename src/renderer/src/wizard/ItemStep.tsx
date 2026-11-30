@@ -2,18 +2,22 @@ import { useEffect, useRef, useState } from 'react'
 import { AI_COST_CAP_USD, formatUsd } from '@shared/ai/cost'
 import { TITLE_MAX, isBundle } from '@shared/ai/draft'
 import type { ResearchState } from '@shared/api'
-import type { Offer } from '@shared/types'
+import { aiModelLabel } from '@shared/ai/models'
+import type { AppConfig, Offer } from '@shared/types'
 import { api } from '../api'
+import { ModelChoice } from '../components/ModelChoice'
 import { SpellField } from '../components/SpellField'
 
 interface Props {
   offer: Offer
+  config: AppConfig
+  onConfig: (config: AppConfig) => void
   onChange: (offer: Offer) => void
 }
 
 const CONFIDENCE_LABEL = { low: 'unsicher', medium: 'ziemlich sicher', high: 'sicher' } as const
 
-export function ItemStep({ offer, onChange }: Props): React.JSX.Element {
+export function ItemStep({ offer, config, onConfig, onChange }: Props): React.JSX.Element {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [feedback, setFeedback] = useState('')
@@ -157,10 +161,15 @@ export function ItemStep({ offer, onChange }: Props): React.JSX.Element {
           Online nachschlagen
         </button>
       </div>
-      <p className="muted">
-        {offer.drafts.length} {offer.drafts.length === 1 ? 'Runde' : 'Runden'}, KI-Kosten{' '}
-        {formatUsd(offer.aiCostUsd)} von max. {formatUsd(AI_COST_CAP_USD)}
-      </p>
+      <div className="row ai-line">
+        <ModelChoice task="draft" what="den Entwurf" config={config} onConfig={onConfig} />
+        <span className="spacer" />
+        <span className="muted">
+          {offer.drafts.length} {offer.drafts.length === 1 ? 'Runde' : 'Runden'}
+          {lastRound?.model && ` (letzte: ${aiModelLabel(lastRound.model)})`}, KI-Kosten{' '}
+          {formatUsd(offer.aiCostUsd)} von max. {formatUsd(AI_COST_CAP_USD)}
+        </span>
+      </div>
     </section>
   )
 }

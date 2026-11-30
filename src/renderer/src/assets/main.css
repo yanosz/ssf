@@ -415,6 +415,34 @@ button.danger {
   margin: 0;
 }
 
+/* Which model does a step's AI work (Id 33): one compact line of radio buttons. */
+.model-choice {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 13px;
+}
+
+.model-choice label.row {
+  gap: 5px;
+  cursor: pointer;
+}
+
+.item-step .model-choice input[type='radio'] {
+  display: inline-block;
+  width: auto;
+  margin: 0;
+}
+
+.item-step .ai-line {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 13px;
+}
+
+.summary .model-choice {
+  margin: 0 0 8px;
+}
+
 .item-step select {
   display: block;
   width: 100%;
@@ -560,7 +588,8 @@ button.danger {
 }
 
 .description-preview {
-  max-height: 220px;
+  /* 30px less than before: the line with the model choice above it took them (Id 28, Id 33) */
+  max-height: 190px;
   overflow: auto;
   padding: 8px 12px;
   border: 1px solid var(--ev-c-gray-3);

@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { AI_COST_CAP_USD, formatUsd } from '@shared/ai/cost'
-import { DURATIONS, type DurationDays, type Offer } from '@shared/types'
+import { DURATIONS, type AppConfig, type DurationDays, type Offer } from '@shared/types'
 import { api } from '../api'
+import { ModelChoice } from '../components/ModelChoice'
 
 interface Props {
   offer: Offer
-  lastDurationDays: DurationDays
+  config: AppConfig
+  onConfig: (config: AppConfig) => void
   onChange: (offer: Offer) => void
 }
 
@@ -14,7 +16,8 @@ function eur(value: number): string {
 }
 
 /** Preis & Versand (Ids 7, 8): comps, AI start price, duration, DHL tier and shipping yes/no. */
-export function PriceStep({ offer, lastDurationDays, onChange }: Props): React.JSX.Element {
+export function PriceStep({ offer, config, onConfig, onChange }: Props): React.JSX.Element {
+  const { lastDurationDays } = config
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const started = useRef(false)
@@ -153,9 +156,13 @@ export function PriceStep({ offer, lastDurationDays, onChange }: Props): React.J
         )}
       </div>
 
-      <p className="muted">
-        KI-Kosten {formatUsd(offer.aiCostUsd)} von max. {formatUsd(AI_COST_CAP_USD)}
-      </p>
+      <div className="row ai-line">
+        <ModelChoice task="price" what="den Preisvorschlag" config={config} onConfig={onConfig} />
+        <span className="spacer" />
+        <span className="muted">
+          KI-Kosten {formatUsd(offer.aiCostUsd)} von max. {formatUsd(AI_COST_CAP_USD)}
+        </span>
+      </div>
     </section>
   )
 }

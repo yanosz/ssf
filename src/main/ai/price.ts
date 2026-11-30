@@ -2,9 +2,8 @@ import Anthropic from '@anthropic-ai/sdk'
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod'
 import { z } from 'zod'
 import type { TokenUsage } from '@shared/ai/cost'
+import type { AiModelId } from '@shared/ai/models'
 import type { Comp, Offer, PriceProposal } from '@shared/types'
-
-const MODEL = 'claude-opus-5-5'
 
 const ProposalSchema = z.object({
   marketValueEur: z
@@ -39,7 +38,8 @@ export async function proposePriceWithAi(
   offer: Offer,
   conditionName: string | null,
   comps: Comp[],
-  shippingCostEur: number | null
+  shippingCostEur: number | null,
+  model: AiModelId
 ): Promise<{ proposal: PriceProposal; usage: TokenUsage }> {
   if (!process.env.ANTHROPIC_API_KEY) {
     throw new Error('Anthropic API-Schlüssel fehlt (Einstellungen > Schlüssel).')
@@ -52,8 +52,9 @@ export async function proposePriceWithAi(
           .join('\n')
       : '(keine gefunden)'
   const response = await client.messages.parse({
-    model: MODEL,
-    max_tokens: 1000,
+    model,
+    // thinking counts towards this; a tight limit can end the answer before it starts
+    max_tokens: 4000,
     output_config: { effort: 'low', format: zodOutputFormat(ProposalSchema) },
     system:
       'Du hilfst einer Privatperson, gebrauchte Dinge auf ebay.de per Auktion schnell loszuwerden. Ziel ist nicht der Höchstpreis, sondern ein minimal akzeptabler Startpreis, bei dem sicher geboten wird. Vergleichsangebote sind aktive Angebote (Wunschpreise, keine Verkaufspreise) und meist zu hoch angesetzt; nutze sie nur als Orientierung. Antworte auf Deutsch.',

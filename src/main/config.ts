@@ -1,6 +1,7 @@
 import { app } from 'electron'
 import { promises as fs } from 'fs'
 import { join } from 'path'
+import { DEFAULT_AI_MODELS, resolveAiModels } from '@shared/ai/models'
 import type { AppConfig } from '@shared/types'
 import { writeFileAtomic } from './atomicWrite'
 
@@ -11,7 +12,8 @@ const DEFAULT_CONFIG: AppConfig = {
   languageToolUrl: null,
   seller: { postalCode: '', city: '' },
   windowBounds: null,
-  phoneUploadToken: null
+  phoneUploadToken: null,
+  aiModels: DEFAULT_AI_MODELS
 }
 
 function configFile(): string {
@@ -22,7 +24,7 @@ export async function loadConfig(): Promise<AppConfig> {
   const file = configFile()
   try {
     const raw = JSON.parse(await fs.readFile(file, 'utf8')) as Partial<AppConfig>
-    return { ...DEFAULT_CONFIG, ...raw }
+    return { ...DEFAULT_CONFIG, ...raw, aiModels: resolveAiModels(raw.aiModels) }
   } catch (error) {
     // No file yet is the normal first start. A file that cannot be read is kept as a copy
     // before defaults can be saved over it, so the settings are not silently gone.

@@ -60,6 +60,7 @@ function App(): React.JSX.Element {
           offer={current}
           otherOffers={offers.filter((o) => o.id !== current.id)}
           config={config}
+          onConfig={setConfig}
           onChange={updateOffer}
           onClose={() => setView({ kind: 'list' })}
         />

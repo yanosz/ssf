@@ -25,6 +25,7 @@ import {
   openKleinanzeigen
 } from './kleinanzeigen'
 import { AI_COST_CAP_USD, costUsd, formatUsd } from '@shared/ai/cost'
+import { isAiModelId, isAiTask } from '@shared/ai/models'
 import { applyAspectFill, hasAskedAspects } from '@shared/ai/aspects'
 import { applyDraft, type PageContext } from '@shared/ai/draft'
 import { leafName, mergeCategories } from '@shared/ebay/categories'
@@ -262,6 +263,18 @@ export async function registerIpc(): Promise<void> {
     return next
   })
 
+  // The model for one AI task (Id 33), chosen in the wizard step that uses it.
+  ipcMain.handle(
+    IPC.setAiModel,
+    async (_event, task: unknown, model: unknown): Promise<AppConfig> => {
+      const config = await loadConfig()
+      if (!isAiTask(task) || !isAiModelId(model)) return config
+      const next = { ...config, aiModels: { ...config.aiModels, [task]: model } }
+      await saveConfig(next)
+      return next
+    }
+  )
+
   ipcMain.handle(IPC.rememberDuration, async (_event, days: DurationDays): Promise<AppConfig> => {
     const next = { ...(await loadConfig()), lastDurationDays: days }
     await saveConfig(next)
@@ -286,11 +299,13 @@ export async function registerIpc(): Promise<void> {
         )?.name ?? null)
       : null
     const cheapest = offeredTiers(offer)[0] ?? null
+    const model = (await loadConfig()).aiModels.price
     const { proposal, usage } = await proposePriceWithAi(
       offer,
       conditionName,
       comps,
-      cheapest?.priceEur ?? null
+      cheapest?.priceEur ?? null,
+      model
     )
     // The AI's verdict only sets the options I have not decided yet.
     const noShipping = !proposal.shippingWorthIt || cheapest === null
@@ -303,7 +318,7 @@ export async function registerIpc(): Promise<void> {
       shippingCheapTierId: offer.shippingCheapTierId ?? (noShipping ? NO_TIER : null),
       shippingInsuredTierId: offer.shippingInsuredTierId ?? (noShipping ? NO_TIER : null),
       shippingHermesTierId: offer.shippingHermesTierId ?? (noShipping ? NO_TIER : null),
-      aiCostUsd: offer.aiCostUsd + costUsd(usage)
+      aiCostUsd: offer.aiCostUsd + costUsd(usage, model)
     })
   })
 
@@ -367,13 +382,14 @@ async function picturesForAi(offer: Offer): Promise<string[]> {
 async function runPictureProposal(id: string): Promise<Offer> {
   const offer = await store.getOffer(id)
   const images = await picturesForAi(offer)
-  const { proposal, usage } = await requestPictureSet(images, offer.title)
+  const model = (await loadConfig()).aiModels.pictures
+  const { proposal, usage } = await requestPictureSet(images, offer.title, model)
   // the offer may have been edited while the AI worked; only the pictures are ours to set
   const latest = await store.getOffer(id)
   return store.saveOffer({
     ...latest,
     ebaySet: buildEbaySet(offer.pictureIds, proposal),
-    aiCostUsd: latest.aiCostUsd + costUsd(usage)
+    aiCostUsd: latest.aiCostUsd + costUsd(usage, model)
   })
 }
 
@@ -428,20 +444,23 @@ async function runDraftRound(
   const stored = await store.getOffer(id)
   const images = await picturesForAi(stored)
   const offer = await withBarcodeCheck(stored)
+  const model = (await loadConfig()).aiModels.draft
   const { draft, usage } = await requestDraft(
     images,
     offer.drafts,
     input,
-    offer.barcodeCheck ?? null
+    offer.barcodeCheck ?? null,
+    model
   )
   const round = {
     createdAt: new Date().toISOString(),
     feedback: input && 'feedback' in input ? input.feedback : null,
     pageUrl: input && 'page' in input ? input.page.url : null,
+    model,
     draft
   }
   let applied = applyDraft(offer, round)
-  let cost = costUsd(usage)
+  let cost = costUsd(usage, model)
   if (!applied.ebayCategoryPickedByMe) {
     const proposal = await proposeCategory(applied)
     applied = { ...applied, ebayCategory: proposal.category }
@@ -483,8 +502,9 @@ async function fillEbayAspects(
       `Kostenlimit erreicht: ${formatUsd(spentUsd)} von ${formatUsd(AI_COST_CAP_USD)} für diesen Artikel.`
     )
   }
-  const { filled, usage } = await fillAspectsWithAi(offer, aspects)
-  return { categoryId: category.id, aspects, filled, costUsd: costUsd(usage) }
+  const model = (await loadConfig()).aiModels.details
+  const { filled, usage } = await fillAspectsWithAi(offer, aspects, model)
+  return { categoryId: category.id, aspects, filled, costUsd: costUsd(usage, model) }
 }
 
 /**
@@ -509,8 +529,9 @@ async function proposeCategory(
     const candidates = mergeCategories(...lists).slice(0, 20)
     if (candidates.length === 0) return { category: offer.ebayCategory, costUsd: 0 }
     if (candidates.length === 1) return { category: candidates[0], costUsd: 0 }
-    const { category, usage } = await chooseCategory(offer, candidates)
-    return { category: category ?? candidates[0], costUsd: costUsd(usage) }
+    const model = (await loadConfig()).aiModels.details
+    const { category, usage } = await chooseCategory(offer, candidates, model)
+    return { category: category ?? candidates[0], costUsd: costUsd(usage, model) }
   } catch (error) {
     console.error('category proposal failed', error)
     return { category: offer.ebayCategory, costUsd: 0 }

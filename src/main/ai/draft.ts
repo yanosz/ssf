@@ -12,9 +12,8 @@ import {
   type PageContext
 } from '@shared/ai/draft'
 import type { TokenUsage } from '@shared/ai/cost'
+import type { AiModelId } from '@shared/ai/models'
 import type { BarcodeCheck } from '@shared/types'
-
-const MODEL = 'claude-opus-5-5'
 
 export function getClient(): Anthropic {
   if (!process.env.ANTHROPIC_API_KEY) {
@@ -38,7 +37,8 @@ export async function requestDraft(
   imagesBase64: string[],
   previousRounds: DraftRound[],
   input: { feedback: string } | { page: PageContext } | null,
-  barcode: BarcodeCheck | null = null
+  barcode: BarcodeCheck | null,
+  model: AiModelId
 ): Promise<{ draft: ItemDraft; usage: TokenUsage }> {
   const messages: Anthropic.MessageParam[] = [
     {
@@ -63,12 +63,13 @@ export async function requestDraft(
   }
 
   const response = await getClient().messages.parse({
-    model: MODEL,
+    model,
     // thinking counts towards this; the draft itself is about 1300 tokens
     max_tokens: 8000,
     system: DRAFT_SYSTEM_PROMPT,
     messages,
-    output_config: { format: zodOutputFormat(ItemDraftSchema) }
+    // medium is what Opus does by itself; said aloud so every model works equally hard (Id 33)
+    output_config: { effort: 'medium', format: zodOutputFormat(ItemDraftSchema) }
   })
   if (response.stop_reason === 'refusal') {
     throw new Error('Die KI hat die Anfrage abgelehnt.')
@@ -76,7 +77,7 @@ export async function requestDraft(
   if (!response.parsed_output) {
     throw new Error(`Keine verwertbare Antwort (stop_reason ${response.stop_reason}).`)
   }
-  console.log('ai draft usage', response.usage.input_tokens, response.usage.output_tokens)
+  console.log('ai draft usage', model, response.usage.input_tokens, response.usage.output_tokens)
   return {
     draft: normalizeDraft(response.parsed_output),
     usage: response.usage

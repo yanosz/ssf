@@ -11,13 +11,16 @@ import { removeFromSet, takeBackIn } from '@shared/ai/pictures'
 import { EBAY_MAX_PICTURES, ebayPictures, isCurrentSet } from '@shared/pictureVariant'
 import { offeredTiers } from '@shared/shipping/dhl'
 import { handlingDaysFor, parseIsoDate } from '@shared/shipping/handling'
-import type { ConditionOption, EbaySet, Offer } from '@shared/types'
+import type { AppConfig, ConditionOption, EbaySet, Offer } from '@shared/types'
 import { api } from '../api'
 import { EbayPictureThumbnail } from '../components/EbayPictureThumbnail'
+import { ModelChoice } from '../components/ModelChoice'
 import { useCategoryAspects } from '../hooks/useCategoryAspects'
 
 interface Props {
   offer: Offer
+  config: AppConfig
+  onConfig: (config: AppConfig) => void
   onChange: (offer: Offer) => void
 }
 
@@ -30,7 +33,7 @@ function fmt(date: Date): string {
 }
 
 /** Zusammenfassung (Id 9): everything that goes to eBay, on one page, plus what is missing. */
-export function SummaryStep({ offer, onChange }: Props): React.JSX.Element {
+export function SummaryStep({ offer, config, onConfig, onChange }: Props): React.JSX.Element {
   const [conditions, setConditions] = useState<ConditionOption[]>([])
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -248,6 +251,15 @@ export function SummaryStep({ offer, onChange }: Props): React.JSX.Element {
                 </button>
               )}
             </p>
+          )}
+          {editable && (
+            <ModelChoice
+              task="pictures"
+              what="den Bildvorschlag"
+              config={config}
+              onConfig={onConfig}
+              compact
+            />
           )}
           {pictureError && (
             <p className="notice error">

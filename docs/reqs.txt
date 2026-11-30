@@ -462,7 +462,8 @@ Name: AI usage [decided]
 - Pictures are downscaled before sending to the API (cost, speed).
 - Cost per offer should stay in the low cents range; cache identification results per offer.
 - Implementation [decided 2026-10-28]: official Anthropic TypeScript SDK with structured
-  output (zod schema, `messages.parse`), model claude-opus-5-5 with default adaptive thinking.
+  output (zod schema, `messages.parse`), model claude-opus-5-5 with default adaptive thinking
+  (since 2026-11-30 the model can be chosen per step, Opus stays the default: Id 33).
   Pictures are sent as JPEG with the longest side 1024 px. Measured on the first real item
   (5 pictures): about 4300 input and 1300 output tokens per round, roughly 4 cents. Prompt and
   schema live in src/shared/ai/draft.ts; the API call in src/main/ai/draft.ts. Every round is
@@ -621,8 +622,9 @@ Id: 23
 Type: constraint
 Name: AI cost cap per article [decided 2026-10-28]
 
-AI spend per offer is capped at 5 USD. The app sums the token usage of every round at list
-prices (src/shared/ai/cost.ts), stores it in the offer, shows it in the Artikel step and refuses
+AI spend per offer is capped at 5 USD. The app sums the token usage of every round at the list
+prices of the model that answered (src/shared/ai/cost.ts, Id 33), stores it in the offer, shows
+it in the Artikel step (below one dollar with tenths of a cent) and refuses
 further AI rounds once the cap is reached. Promo credits would allow more, but beyond 5 USD the
 app stops making sense for selling cheap old stuff.
 
@@ -984,3 +986,38 @@ For things that cannot be shipped: Kleinanzeigen is local, so an ad there is pic
   "not logged in", window opens, closing it reports "not logged in"). Not yet seen: the
   button in the running app on the real site, a passkey login in the window, and the
   confirmation page (its address is taken from the open-source kleinanzeigen-bot, untested).
+
+Id: 33
+Type: use-case
+Name: AI model per step, to try out cheaper models [decided 2026-11-30]
+
+AI cost is fine during the prototype (promo credits) but too high for the app to be useful:
+my first eight offers cost 0.11 to 0.88 USD each on Opus 5.5, median 0.19, 2.36 in total. The
+model is the only big lever, so I can choose it and see for myself what a cheaper one costs in
+quality. Opus stays the default everywhere.
+
+- One choice per wizard step, as radio buttons in that step, on one line (Id 28):
+  - Artikel: the draft (identification, title, text, every correction round).
+  - Kategorie & Merkmale: eBay's category and item specifics, also when they run by
+    themselves after a draft round.
+  - Preis: the price proposal.
+  - Zusammenfassung: the set of pictures.
+- Models (src/shared/ai/models.ts, list prices per million tokens input / output, read
+  2026-11-30): Opus 5.5 4 / 20 USD, Sonnet 5.5 2 / 10, Haiku 5.5 0.10 / 0.50 (five times that
+  for a prompt over 100,000 tokens, about 95 pictures).
+- The choice is kept in the config for all offers and counts from the next AI call on. The
+  first draft starts by itself when I enter Artikel, so it runs on what was chosen last.
+- Every draft round records its model; Artikel shows the model of the last round. The cost
+  counter uses the prices of the model that answered.
+- Every call names its effort (draft and pictures "medium", which is what Opus does by itself,
+  the others "low"), so the models work equally hard and Opus behaves as before.
+- Where the money goes (measured 2026-11-30): a picture at 1024 px is 1,036 tokens and is sent
+  in every draft round and again for the picture set; the draft prompt and schema are 3,335
+  tokens. A draft with 5 pictures is 8,515 input tokens.
+- First comparison (2026-11-30, first draft of all eight offers, one run per model, judged by
+  reading): Sonnet 0.35 USD for all eight and on par with Opus; Haiku 0.02 USD, same articles
+  identified but rougher (advertising phrases despite the prompt, a wrong keyword in a title,
+  one part not recognised, weaker size estimates). Opus about 0.70 USD (output estimated).
+- Verified 2026-11-30 in a second instance on a copy of one offer: all four choices are kept,
+  and a correction round and the item specifics on Haiku, the price on Sonnet and the picture
+  set on Haiku ran and were counted at their own prices; every page still fits the window.
