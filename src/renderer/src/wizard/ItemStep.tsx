@@ -125,16 +125,16 @@ export function ItemStep({ offer, onChange }: Props): React.JSX.Element {
         />
       </label>
       <label>
-        Stichpunkte <span className="muted">(eine Zeile pro Punkt)</span>
+        Beschreibung <span className="muted">(ein Satz, steht über den Stichpunkten)</span>
+        <SpellField rows={2} value={offer.description} onChange={(t) => field('description', t)} />
+      </label>
+      <label>
+        Stichpunkte <span className="muted">(alle Details, eine Zeile pro Punkt)</span>
         <SpellField
-          rows={5}
+          rows={6}
           value={offer.bullets.join('\n')}
           onChange={(t) => onChange({ ...offer, bullets: t.split('\n') })}
         />
-      </label>
-      <label>
-        Beschreibung
-        <SpellField rows={3} value={offer.description} onChange={(t) => field('description', t)} />
       </label>
       <label>
         Stimmt was nicht? Korrektur an die KI

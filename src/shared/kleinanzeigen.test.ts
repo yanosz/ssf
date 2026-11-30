@@ -30,8 +30,8 @@ describe('kleinanzeigenAd', () => {
   it('writes the description as plain text and always says pickup only', () => {
     expect(kleinanzeigenAd(offer).description).toBe(
       [
-        '• Inhalt: 3 Willy-Becher\n• Material: Glas',
         'Gläser in Schwarz-Rot-Gold.\n\nDer Originalkarton ist vorhanden.',
+        '• Inhalt: 3 Willy-Becher\n• Material: Glas',
         'Zustand: Kaum genutzt',
         'Lieferumfang wie abgebildet.\nNur Abholung.\nDer Artikel wird privat ohne Garantie oder Gewährleistung verkauft.'
       ].join('\n\n')

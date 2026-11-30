@@ -72,7 +72,7 @@ describe('buildAddItemXml', () => {
     expect(xml).toContain(
       '<ShippingServicePriority>4</ShippingServicePriority><ShippingService>DE_Pickup</ShippingService><ShippingServiceCost>0.00</ShippingServiceCost>'
     )
-    expect(xml).toContain('<Description>&lt;ul&gt;')
+    expect(xml).toContain('<Description>&lt;p&gt;Gut erhalten.&lt;/p&gt;\n&lt;ul&gt;')
     // no returns is part of the listing; no business policies are referenced
     expect(xml).toContain(
       '<ReturnPolicy><ReturnsAcceptedOption>ReturnsNotAccepted</ReturnsAcceptedOption></ReturnPolicy>'

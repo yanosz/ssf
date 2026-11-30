@@ -63,8 +63,8 @@ export function kleinanzeigenAd(
 ): KleinanzeigenAd {
   const bullets = offer.bullets.map((b) => b.trim()).filter(Boolean)
   const parts = [
-    bullets.map((b) => `• ${b}`).join('\n'),
     offer.description.trim(),
+    bullets.map((b) => `• ${b}`).join('\n'),
     offer.conditionText.trim() ? `Zustand: ${offer.conditionText.trim()}` : '',
     `${SCOPE_LINE}\n${KA_PICKUP_LINE}\n${PRIVATE_SALE_LINE}`
   ].filter(Boolean)

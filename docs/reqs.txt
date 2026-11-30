@@ -180,12 +180,26 @@ Name: Item identification and offer drafting [decided]
     category (get_item_aspects_for_category: 13 for jigsaws, only Marke required); the draft
     names specifics freely, a second call fills eBay's own list (built 2026-11-29, above).
   - Description: phones show a summary, the first 250 characters eBay finds most relevant or
-    up to 800 of my own; the app's description is short and starts with the facts, which fits.
+    up to 800 of my own; the app's description starts with one sentence that says what it is
+    (below, changed 2026-11-30), which fits.
 - Listing text style [decided 2026-10-27]:
   - Auctions (title, description, item specifics) are in German.
   - Description is very brief and factual, no flourish, no marketing language.
-  - The most important product details are given as bullet points (e.g. brand, model, size,
-    year, key specs).
+  - Text first, then bullet points [changed 2026-11-30, replaces "the most important product
+    details as bullet points" followed by 1-3 sentences]. On the Adobe Flash offer the
+    sentences came after the list and repeated it: whoever had read the list learned nothing
+    more.
+    - The text is a lead: one sentence, about 160 characters at most (`DESCRIPTION_MAX`, a
+      guide for the model, not enforced), saying what it is and the two or three attributes
+      that matter most to a buyer.
+    - The bullet points hold all details (brand, model, size, year, specs, every part of the
+      package, visible wear), one per point. Nothing is said in the text only.
+    - The Artikel step shows the two fields in the same order.
+    - Tried 2026-11-30 with the new prompt on three existing offers (thumbnails, curl): the
+      text came out as one sentence of 125 to 154 characters, e.g. "Adobe Flash Professional
+      CS5.5 als Vollversion für Mac (Englisch) in der Original-Box mit Installations-DVD und
+      Seriennummer."; the wear of the box and the system requirements moved into the bullets.
+      Existing offers keep their text; only the order changes for them.
   - Every description contains the line "Lieferumfang wie abgebildet".
   - Plus the private-sale line from Id 11.
 
@@ -201,8 +215,9 @@ Name: Condition input [decided]
 - My condition text goes into the listing verbatim as a "Zustand:" paragraph and as eBay's
   conditionDescription; no AI rewriting, so defects can never get softened
   [decided 2026-10-28, replaces "AI merges my condition text"]. The description eBay gets is
-  composed deterministically: bullet points, short description, Zustand, "Lieferumfang wie
-  abgebildet", private-sale line (src/shared/listingText.ts, tested).
+  composed deterministically: short description, bullet points, Zustand, "Lieferumfang wie
+  abgebildet", private-sale line always last (src/shared/listingText.ts, tested; text before
+  bullets since 2026-11-30, Id 5).
 
 Id: 7
 Type: use-case
@@ -951,7 +966,7 @@ For things that cannot be shipped: Kleinanzeigen is local, so an ad there is pic
   - The window can always be closed. A form with text in it asks "leave the page?"; Electron
     shows no such question and keeps the window open, and with it the whole app on quitting
     (I had to force-quit). The window now overrides that.
-  - Title cut to 65 characters at a word; description as plain text (bullets, text, condition,
+  - Title cut to 65 characters at a word; description as plain text (text, bullets, condition,
     "Lieferumfang wie abgebildet.", "Nur Abholung.", the private-sale line of Id 11).
   - Price: the estimated market value of the price proposal in whole euros as "VB", else my
     Sofort-Kaufen price, never the start price; without either I type it in the form.

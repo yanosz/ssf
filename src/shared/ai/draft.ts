@@ -9,6 +9,11 @@ export const TITLE_MAX = 80
  */
 export const TITLE_GOOD_FROM = 65
 export const TITLE_VISIBLE = 55
+/**
+ * The text above the bullet points is a lead, not a second list (Id 5): one sentence a buyer
+ * takes in at a glance. A guide for the model, not enforced; I can write more by hand.
+ */
+export const DESCRIPTION_MAX = 160
 
 /** What the model returns for one identification round. Validated, never trusted blindly. */
 export const ItemDraftSchema = z.object({
@@ -23,11 +28,13 @@ export const ItemDraftSchema = z.object({
   bullets: z
     .array(z.string())
     .describe(
-      '3-8 Stichpunkte mit den wichtigsten Produktdaten (Marke, Modell, Größe, Material, ...).'
+      'Stichpunkte mit allen Details: Produktdaten (Marke, Modell, Größe, Material, ...), jedes Teil des Pakets, sichtbare Gebrauchsspuren. Je Punkt eine Angabe.'
     ),
   description: z
     .string()
-    .describe('1-3 kurze, sachliche Sätze. Keine Werbesprache. Ohne Lieferumfang/Privatverkauf.'),
+    .describe(
+      `Ein Satz, höchstens ${DESCRIPTION_MAX} Zeichen, steht im Angebot vor den Stichpunkten: was es ist und die zwei, drei Eigenschaften, die für Käufer am meisten zählen. Keine Werbesprache. Ohne Lieferumfang/Privatverkauf.`
+    ),
   categoryPath: z
     .string()
     .describe('Passende ebay.de-Kategorie als Pfad, z.B. "Sport > Wassersport > Neoprenanzüge".'),
@@ -145,7 +152,12 @@ Der Titel entscheidet, ob das Angebot gefunden und angeklickt wird. Er besteht a
 - Auch die Begriffe, unter denen Käufer so etwas sonst noch suchen (gängiger Oberbegriff, andere Schreibweise), wenn noch Platz ist.
 - Wörter nur durch Leerzeichen trennen, keine Kommas, keine Aufzählungsstriche, keine durchgehenden Großbuchstaben. Keine Füllwörter und keine Anpreisungen wie "top", "super", "wow", "selten": Das überzeugt niemanden und kostet Platz.
 
-Stichpunkte: nur Fakten. Artikelmerkmale: kurze Werte, höchstens 65 Zeichen. Beschreibung: 1-3 sachliche Sätze; die Zeilen zu Lieferumfang und Privatverkauf fügt die App selbst hinzu, lass sie weg. Erfinde nichts: Was nicht erkennbar ist, lässt du weg oder stellst eine Rückfrage. Bei Unsicherheit über Marke oder Modell sag das in "questions".`
+Das Angebot zeigt zuerst die Beschreibung, darunter die Stichpunkte:
+- Beschreibung: ein einziger sachlicher Satz, höchstens ${DESCRIPTION_MAX} Zeichen. Er sagt, was es ist, und nennt die zwei, drei Eigenschaften, die für Käufer am meisten zählen. Wer nur diesen Satz liest, weiß, ob der Artikel für ihn in Frage kommt. Keine Aufzählung aller Daten, keine Wiederholung des Titels Wort für Wort.
+- Stichpunkte: alle Details, nur Fakten, je Punkt eine Angabe. Alles, was die Beschreibung nennt, steht auch hier, und dazu alles Weitere: Produktdaten, jedes Teil des Pakets, sichtbare Gebrauchsspuren. Nichts steht nur in der Beschreibung.
+- Die Zeilen zu Lieferumfang und Privatverkauf fügt die App selbst hinzu, lass sie weg.
+
+Artikelmerkmale: kurze Werte, höchstens 65 Zeichen. Erfinde nichts: Was nicht erkennbar ist, lässt du weg oder stellst eine Rückfrage. Bei Unsicherheit über Marke oder Modell sag das in "questions".`
 
 export function draftUserPrompt(pictureCount: number, barcode?: BarcodeCheck | null): string {
   return `Hier sind ${pictureCount} Fotos eines Artikels (Bild 0 bis ${pictureCount - 1}). Identifiziere den Artikel und erstelle den Entwurf.${barcodePrompt(barcode)}`
