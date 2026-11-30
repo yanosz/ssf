@@ -34,12 +34,14 @@ export interface SellerSetup {
 }
 
 /**
- * Preisvorschlag (Best Offer, Id 34): on an auction eBay takes either Sofort-Kaufen or
- * Preisvorschlag, never both (error 21919483). So buyers can send one exactly when the offer
- * has no Sofort-Kaufen price.
+ * The Sofort-Kaufen price the listing gets (Id 34): on an auction eBay takes either Sofort-Kaufen
+ * or Preisvorschlag, never both (error 21919483), so with Preisvorschlag chosen there is none.
+ * The price I entered stays in the offer for switching back.
  */
-export function allowsBestOffer(offer: Pick<Offer, 'buyNowPriceEur'>): boolean {
-  return offer.buyNowPriceEur === null
+export function listedBuyNowPrice(
+  offer: Pick<Offer, 'bestOffer' | 'buyNowPriceEur'>
+): number | null {
+  return offer.bestOffer ? null : offer.buyNowPriceEur
 }
 
 /** Maps an offer to the listing input; `now` decides the handling time (Id 26). */
@@ -61,8 +63,8 @@ export function listingInputFromOffer(
     conditionId: offer.conditionId,
     conditionText: offer.conditionText.trim(),
     startPriceEur: offer.startPriceEur,
-    buyNowPriceEur: offer.buyNowPriceEur,
-    bestOffer: allowsBestOffer(offer),
+    buyNowPriceEur: listedBuyNowPrice(offer),
+    bestOffer: offer.bestOffer === true,
     durationDays: offer.durationDays,
     scheduleTime,
     handlingDays: offer.shipByDate ? handlingDaysFor(now, parseIsoDate(offer.shipByDate)) : null,

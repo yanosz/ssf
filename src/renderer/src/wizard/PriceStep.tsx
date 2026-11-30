@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { AI_COST_CAP_USD, formatUsd } from '@shared/ai/cost'
-import { allowsBestOffer } from '@shared/ebay/addItem'
+import { minBuyNow } from '@shared/listingChecks'
 import { DURATIONS, type AppConfig, type DurationDays, type Offer } from '@shared/types'
 import { api } from '../api'
 import { ModelChoice } from '../components/ModelChoice'
@@ -44,14 +44,20 @@ export function PriceStep({ offer, config, onConfig, onChange }: Props): React.J
   }, [])
 
   const buyNowTooLow =
+    !offer.bestOffer &&
     offer.buyNowPriceEur !== null &&
     offer.startPriceEur !== null &&
-    offer.buyNowPriceEur < Math.ceil(offer.startPriceEur * 1.3)
+    offer.buyNowPriceEur < minBuyNow(offer.startPriceEur)
   const proposal = offer.priceProposal
 
   const setDuration = (days: DurationDays): void => {
     onChange({ ...offer, durationDays: days })
     void api.rememberDuration(days)
+  }
+  // Sofort-Kaufen or Preisvorschlag (Id 34); the choice is preselected for the next offer.
+  const setBestOffer = (on: boolean): void => {
+    onChange({ ...offer, bestOffer: on })
+    void api.rememberBestOffer(on).then(onConfig)
   }
 
   return (
@@ -112,34 +118,56 @@ export function PriceStep({ offer, config, onConfig, onChange }: Props): React.J
           }
         />
       </label>
-      <label>
-        Sofort-Kaufen-Preis in €{' '}
-        <span className="muted">
-          (mindestens 30 % über dem Startpreis; leer = ohne, dann mit Preisvorschlag)
-        </span>
-        <input
-          type="number"
-          min={1}
-          step={1}
-          value={offer.buyNowPriceEur ?? ''}
-          onChange={(e) =>
-            onChange({
-              ...offer,
-              buyNowPriceEur: e.target.value === '' ? null : Number(e.target.value)
-            })
-          }
-        />
-      </label>
+      <div className="row durations">
+        <span>Dazu:</span>
+        <label className="row">
+          <input
+            type="radio"
+            name="buy-option"
+            checked={!offer.bestOffer}
+            onChange={() => setBestOffer(false)}
+          />
+          Sofort-Kaufen
+        </label>
+        <label className="row">
+          <input
+            type="radio"
+            name="buy-option"
+            checked={offer.bestOffer}
+            onChange={() => setBestOffer(true)}
+          />
+          Preisvorschlag
+        </label>
+        <span className="muted">(eBay lässt bei einer Auktion nur eins von beiden zu)</span>
+      </div>
+      {offer.bestOffer ? (
+        <p className="muted">
+          Käufer können mir einen Preis vorschlagen, bis das erste Gebot da ist. Vorschläge unter
+          dem Startpreis lehnt eBay von selbst ab.
+        </p>
+      ) : (
+        <label>
+          Sofort-Kaufen-Preis in €{' '}
+          <span className="muted">(leer = ohne; mindestens 30 % über dem Startpreis)</span>
+          <input
+            type="number"
+            min={1}
+            step={1}
+            value={offer.buyNowPriceEur ?? ''}
+            onChange={(e) =>
+              onChange({
+                ...offer,
+                buyNowPriceEur: e.target.value === '' ? null : Number(e.target.value)
+              })
+            }
+          />
+        </label>
+      )}
       {buyNowTooLow && (
         <p className="error">
-          Sofort-Kaufen muss mindestens {eur(Math.ceil((offer.startPriceEur ?? 0) * 1.3))} sein.
+          Sofort-Kaufen muss mindestens {eur(minBuyNow(offer.startPriceEur ?? 0))} sein.
         </p>
       )}
-      <p className="muted">
-        {allowsBestOffer(offer)
-          ? 'Preisvorschlag an: Käufer können mir einen Preis vorschlagen, bis das erste Gebot da ist. Vorschläge unter dem Startpreis lehnt eBay von selbst ab.'
-          : 'Preisvorschlag aus: eBay lässt ihn bei einer Auktion nur ohne Sofort-Kaufen zu. Für Preisvorschläge das Feld leeren.'}
-      </p>
       <button className="link" disabled={busy} onClick={propose}>
         Preis neu vorschlagen lassen
       </button>
@@ -163,7 +191,7 @@ export function PriceStep({ offer, config, onConfig, onChange }: Props): React.J
       </div>
 
       <div className="row ai-line">
-        <ModelChoice task="price" what="den Preisvorschlag" config={config} onConfig={onConfig} />
+        <ModelChoice task="price" what="die Preisschätzung" config={config} onConfig={onConfig} />
         <span className="spacer" />
         <span className="muted">
           KI-Kosten {formatUsd(offer.aiCostUsd)} von max. {formatUsd(AI_COST_CAP_USD)}

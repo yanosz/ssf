@@ -74,6 +74,7 @@ describe('listingProblems', () => {
       'Sofort-Kaufen muss mindestens 26 € sein.'
     ])
     expect(listingProblems({ ...ready, buyNowPriceEur: 26 })).toEqual([])
+    expect(listingProblems({ ...ready, buyNowPriceEur: 25, bestOffer: true })).toEqual([])
   })
 })
 

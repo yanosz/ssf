@@ -171,9 +171,9 @@ export function SummaryStep({ offer, config, onConfig, onChange }: Props): React
           <dt>Auktion</dt>
           <dd>
             Start {offer.startPriceEur !== null ? eur(offer.startPriceEur) : '–'}
-            {offer.buyNowPriceEur !== null
-              ? `, Sofort-Kaufen ${eur(offer.buyNowPriceEur)}`
-              : ', mit Preisvorschlag'}
+            {offer.bestOffer
+              ? ', mit Preisvorschlag'
+              : offer.buyNowPriceEur !== null && `, Sofort-Kaufen ${eur(offer.buyNowPriceEur)}`}
             , {offer.durationDays} Tage
           </dd>
           <dt>Versand</dt>

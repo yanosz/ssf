@@ -51,6 +51,7 @@ const api: Api = {
   proposePrice: (offerId) => ipcRenderer.invoke(IPC.proposePrice, offerId),
   setAiModel: (task, model) => ipcRenderer.invoke(IPC.setAiModel, task, model),
   rememberDuration: (days) => ipcRenderer.invoke(IPC.rememberDuration, days),
+  rememberBestOffer: (on) => ipcRenderer.invoke(IPC.rememberBestOffer, on),
   rememberShipByDate: (iso) => ipcRenderer.invoke(IPC.rememberShipByDate, iso),
   ebayStatus: () => ipcRenderer.invoke(IPC.ebayStatus),
   ebayLogin: () => ipcRenderer.invoke(IPC.ebayLogin),

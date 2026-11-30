@@ -37,7 +37,9 @@ export function listingProblems(offer: Offer): string[] {
   }
   if (!offer.conditionId) problems.push('Kein Zustand gewählt.')
   if (offer.startPriceEur === null || offer.startPriceEur <= 0) problems.push('Kein Startpreis.')
+  // With Preisvorschlag chosen the Sofort-Kaufen price is not listed (Id 34), so it cannot be wrong.
   if (
+    !offer.bestOffer &&
     offer.buyNowPriceEur !== null &&
     offer.startPriceEur !== null &&
     offer.buyNowPriceEur < minBuyNow(offer.startPriceEur)

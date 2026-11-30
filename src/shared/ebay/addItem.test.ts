@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { Offer } from '../types'
 import {
-  allowsBestOffer,
   aspectValues,
   buildAddItemXml,
   buildEndItemXml,
+  listedBuyNowPrice,
   listingInputFromOffer
 } from './addItem'
 
@@ -167,14 +167,15 @@ describe('Preisvorschlag (Id 34)', () => {
       'AddItem',
       listingInputFromOffer(o, ['https://img/1.jpg'], setup, new Date(2026, 10, 6), null)
     )
-  it('is off with a Sofort-Kaufen price: eBay refuses both on one auction', () => {
-    expect(allowsBestOffer(offer)).toBe(false)
+  it('is off unless I chose it, also for an auction without Sofort-Kaufen', () => {
     expect(xmlFor(offer)).not.toContain('BestOffer')
+    expect(xmlFor({ ...offer, buyNowPriceEur: null })).not.toContain('BestOffer')
   })
-  it('is on without Sofort-Kaufen and declines proposals below the start price', () => {
-    const plain = { ...offer, buyNowPriceEur: null }
-    expect(allowsBestOffer(plain)).toBe(true)
-    const xml = xmlFor(plain)
+  it('replaces Sofort-Kaufen and declines proposals below the start price', () => {
+    const chosen = { ...offer, bestOffer: true }
+    expect(listedBuyNowPrice(offer)).toBe(50)
+    expect(listedBuyNowPrice(chosen)).toBeNull()
+    const xml = xmlFor(chosen)
     expect(xml).not.toContain('<BuyItNowPrice>')
     expect(xml).toContain(
       '<BestOfferDetails><BestOfferEnabled>true</BestOfferEnabled></BestOfferDetails>'

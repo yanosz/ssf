@@ -179,8 +179,10 @@ export interface Offer {
   comps: Comp[]
   priceProposal: PriceProposal | null
   startPriceEur: number | null
-  /** Sofort-Kaufen (Id 7); null = auction without it. */
+  /** Sofort-Kaufen (Id 7); null = auction without it. Not sent while `bestOffer` is on. */
   buyNowPriceEur: number | null
+  /** Preisvorschlag instead of Sofort-Kaufen (Id 34): eBay takes one or the other. */
+  bestOffer: boolean
   durationDays: DurationDays
   /** The day I plan to hand the parcel to DHL (ISO date); drives eBay's handling time (Id 26). */
   shipByDate: string | null
@@ -214,6 +216,8 @@ export interface AppConfig {
   pictureFolder: string | null
   /** Auction duration of the last offer, preselected for the next one (Id 7). */
   lastDurationDays: DurationDays
+  /** Preisvorschlag instead of Sofort-Kaufen on the last offer, preselected for the next (Id 34). */
+  lastBestOffer: boolean
   /** Ship-by date of the last offer (ISO date), preselected while it is still in the future (Id 26). */
   lastShipByDate: string | null
   /** Self-hosted LanguageTool server for spellchecking (Id 27); null = system spellchecker. */

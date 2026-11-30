@@ -8,6 +8,7 @@ import { writeFileAtomic } from './atomicWrite'
 const DEFAULT_CONFIG: AppConfig = {
   pictureFolder: null,
   lastDurationDays: 7,
+  lastBestOffer: false,
   lastShipByDate: null,
   languageToolUrl: null,
   seller: { postalCode: '', city: '' },
