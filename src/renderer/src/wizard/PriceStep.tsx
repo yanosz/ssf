@@ -77,7 +77,10 @@ export function PriceStep({ offer, config, onConfig, onChange }: Props): React.J
         </p>
       )}
 
-      <h3>Vergleichsangebote auf ebay.de</h3>
+      <h3>
+        Vergleichsangebote auf ebay.de
+        {offer.compsQuery && <span className="muted"> – Suche: {offer.compsQuery}</span>}
+      </h3>
       {offer.comps.length === 0 ? (
         <p className="muted">
           {proposal ? 'Keine aktiven Vergleichsangebote gefunden.' : 'Noch nicht gesucht.'}

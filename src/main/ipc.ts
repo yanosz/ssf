@@ -25,6 +25,7 @@ import {
   openKleinanzeigen
 } from './kleinanzeigen'
 import { AI_COST_CAP_USD, costUsd, formatUsd } from '@shared/ai/cost'
+import { findComps } from '@shared/comps'
 import { isAiModelId, isAiTask } from '@shared/ai/models'
 import { applyAspectFill, hasAskedAspects } from '@shared/ai/aspects'
 import { applyDraft, type PageContext } from '@shared/ai/draft'
@@ -293,9 +294,11 @@ export async function registerIpc(): Promise<void> {
     if (offer.aiCostUsd >= AI_COST_CAP_USD) {
       throw new Error(`Kostenlimit erreicht: ${formatUsd(offer.aiCostUsd)} für diesen Artikel.`)
     }
-    let comps = offer.comps
+    let { comps, compsQuery } = offer
     try {
-      comps = await searchComps(offer.title)
+      const found = await findComps(offer.title, (query) => searchComps(query, offer.ebay.itemId))
+      comps = found.comps
+      compsQuery = found.query
     } catch (error) {
       console.error('comps failed', error)
     }
@@ -318,6 +321,7 @@ export async function registerIpc(): Promise<void> {
     return store.saveOffer({
       ...offer,
       comps,
+      compsQuery,
       priceProposal: proposal,
       startPriceEur: offer.startPriceEur ?? proposal.startPriceEur,
       buyNowPriceEur: offer.buyNowPriceEur ?? proposal.buyNowPriceEur,
@@ -424,7 +428,11 @@ async function withBarcodeCheck(offer: Offer): Promise<Offer> {
     const codes: { ean: string; pictureId: string; matches: Comp[] }[] = []
     for (const [ean, pictureId] of [...found].slice(0, BARCODES_MAX)) {
       // listings that mention the number; no hit is an answer too, an error is not worth failing for
-      codes.push({ ean, pictureId, matches: await searchComps(ean, 5).catch((): Comp[] => []) })
+      codes.push({
+        ean,
+        pictureId,
+        matches: await searchComps(ean, null, 5).catch((): Comp[] => [])
+      })
     }
     const [first, ...more] = codes
     if (!first) {

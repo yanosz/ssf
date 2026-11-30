@@ -245,6 +245,19 @@ Name: Pricing [decided]
   the title (Browse API, application token). The AI gets identification, bullets, condition,
   shipping cost and comps and returns market value, start price (rounded), whether shipping
   is worth it, and a short reasoning shown in the step [decided 2026-10-28].
+- Comps are searched with the beginning of the title, not the whole title [fixed 2026-11-30]:
+  eBay's search returns only listings that contain every word, and since the titles fill the
+  80 characters with keywords the whole title found nothing, for all 14 offers so far ("Keine
+  aktiven Vergleichsangebote gefunden", also for a common DVD). A title starts with its key
+  terms, so the app looks for the longest beginning (at least two words) that finds at least
+  4 listings, by halving, four or five searches (src/shared/comps.ts, tested); if none does,
+  the beginning that found the most. The Preis step shows the words searched for. My own
+  listing of the thing is left out. Measured for "I Robot DVD Will Smith Original Kinofassung
+  Science Fiction Action Film FSK 12": whole title 1 hit (my own), "I Robot DVD Will Smith" 524,
+  chosen "… Science Fiction" with 7 comps from 2.00 to 9.50 EUR. Limit: a short beginning can
+  be loose ("Joma Elite XI" also finds football shirts); the AI sees the comps' titles.
+- The search returns fixed-price listings and auctions with Sofort-Kaufen, no bare auctions
+  (Browse API default), so the prices are asking prices, not 1 EUR start bids.
 - Duration: chosen by me per offer in the wizard (eBay options: 1, 3, 5, 7, 10 days), with the
   last used value preselected. Reason: the end date determines when I have to get to the post
   office, and that is hard to plan ahead. Optional: a scheduled start time so the auction ends

@@ -177,6 +177,8 @@ export interface Offer {
   conditionId: string | null
   /** Price & shipping (Ids 7, 8). */
   comps: Comp[]
+  /** The words the comps were searched with: the beginning of the title that found enough. */
+  compsQuery: string
   priceProposal: PriceProposal | null
   startPriceEur: number | null
   /** Sofort-Kaufen (Id 7); null = auction without it. Not sent while `bestOffer` is on. */

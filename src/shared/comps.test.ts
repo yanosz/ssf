@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest'
+import { findComps, searchWords } from './comps'
+import type { Comp } from './types'
+
+const comps = (n: number): Comp[] =>
+  Array.from({ length: n }, (_, i) => ({
+    title: `Angebot ${i}`,
+    priceEur: i + 1,
+    url: `https://ebay.de/itm/${i}`,
+    condition: null
+  }))
+
+/** A search that finds `hits[number of words]` listings, like eBay: fewer words, more hits. */
+function fakeSearch(hits: Record<number, number>): {
+  asked: string[]
+  search: (query: string) => Promise<Comp[]>
+} {
+  const asked: string[] = []
+  return {
+    asked,
+    search: async (query) => {
+      asked.push(query)
+      return comps(hits[query.split(' ').length] ?? 0)
+    }
+  }
+}
+
+describe('searchWords', () => {
+  it('drops the characters that mean "or" in eBay\'s search', () => {
+    expect(searchWords('I, Robot (2004)  DVD')).toEqual(['I', 'Robot', '2004', 'DVD'])
+  })
+})
+
+describe('findComps', () => {
+  const title = 'I Robot DVD Will Smith Original Kinofassung Science Fiction Action Film FSK 12'
+
+  it('shortens a keyword title to the longest beginning that finds enough', async () => {
+    // counts as measured on ebay.de on 2026-11-30
+    const { asked, search } = fakeSearch({ 2: 8, 3: 8, 4: 8, 5: 8, 6: 8, 7: 8, 8: 5, 9: 8, 10: 3 })
+    const found = await findComps(title, search)
+    expect(found.query).toBe('I Robot DVD Will Smith Original Kinofassung Science Fiction')
+    expect(found.comps).toHaveLength(8)
+    expect(asked.length).toBeLessThanOrEqual(5)
+  })
+  it('keeps the whole title when that already finds enough', async () => {
+    const found = await findComps('Lego 6999 Cyber Saucer', fakeSearch({ 3: 4, 4: 6 }).search)
+    expect(found.query).toBe('Lego 6999 Cyber Saucer')
+  })
+  it('never searches for a single word of a longer title', async () => {
+    const { asked, search } = fakeSearch({})
+    await findComps(title, search)
+    expect(asked.every((q) => q.split(' ').length >= 2)).toBe(true)
+  })
+  it('takes what found the most when nothing finds enough', async () => {
+    const found = await findComps(
+      'Workzone Pendelhub-Stichsäge 800 W PT120701',
+      fakeSearch({ 2: 3, 3: 1 }).search
+    )
+    expect(found.query).toBe('Workzone Pendelhub-Stichsäge')
+    expect(found.comps).toHaveLength(3)
+  })
+  it('finds nothing for an empty title without searching', async () => {
+    const { asked, search } = fakeSearch({ 1: 8 })
+    expect(await findComps('  ', search)).toEqual({ query: '', comps: [] })
+    expect(asked).toEqual([])
+    expect((await findComps('Stronghold', search)).query).toBe('Stronghold')
+  })
+})

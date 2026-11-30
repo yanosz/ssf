@@ -6,15 +6,22 @@ interface SearchResponse {
     title: string
     price?: { value: string; currency: string }
     itemWebUrl: string
+    legacyItemId?: string
     condition?: string
   }[]
 }
 
 /**
- * Comparable active listings on ebay.de, cheapest first (Id 7). Sold prices would need the
- * limited-release Marketplace Insights API, so comps are active listings only.
+ * Active listings on ebay.de that contain every word of the query, cheapest first (Id 7). Sold
+ * prices would need the limited-release Marketplace Insights API, so comps are active listings
+ * only: fixed price or auction with Sofort-Kaufen, which is what the search returns by itself.
+ * My own listing of the thing (`ownItemId`) is no comparison and left out.
  */
-export async function searchComps(query: string, limit = 8): Promise<Comp[]> {
+export async function searchComps(
+  query: string,
+  ownItemId: string | null = null,
+  limit = 8
+): Promise<Comp[]> {
   if (!query.trim()) return []
   const data = await ebayGet<SearchResponse>('/buy/browse/v1/item_summary/search', {
     q: query.trim(),
@@ -22,7 +29,7 @@ export async function searchComps(query: string, limit = 8): Promise<Comp[]> {
     limit: String(limit)
   })
   return (data.itemSummaries ?? [])
-    .filter((i) => i.price?.currency === 'EUR')
+    .filter((i) => i.price?.currency === 'EUR' && (!ownItemId || i.legacyItemId !== ownItemId))
     .map((i) => ({
       title: i.title,
       priceEur: Number(i.price!.value),

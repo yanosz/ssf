@@ -39,6 +39,7 @@ function emptyOffer(): Offer {
     ebayCategoryPickedByMe: false,
     conditionId: null,
     comps: [],
+    compsQuery: '',
     priceProposal: null,
     startPriceEur: null,
     buyNowPriceEur: null,
