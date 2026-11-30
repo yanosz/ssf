@@ -218,6 +218,12 @@ Name: Condition input [decided]
   composed deterministically: short description, bullet points, Zustand, "Lieferumfang wie
   abgebildet", private-sale line always last (src/shared/listingText.ts, tested; text before
   bullets since 2026-11-30, Id 5).
+- The condition is said once [decided 2026-11-30]: the Joma triathlon suit had the draft's
+  bullet point "Zustand: gebraucht, selten getragen" and right below it my paragraph "Zustand:
+  Selten getragen". When a bullet point starts with "Zustand:", my text takes its place,
+  verbatim, and there is no extra paragraph. My words win, so a defect I name cannot get lost.
+  Without such a bullet point my text stays a paragraph; without my text the bullet points are
+  left alone. Same for Kleinanzeigen (Id 32). eBay's conditionDescription is not affected.
 
 Id: 7
 Type: use-case

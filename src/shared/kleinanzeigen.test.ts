@@ -27,6 +27,15 @@ describe('kleinanzeigenAd', () => {
     expect(title.length).toBeLessThanOrEqual(KA_TITLE_MAX)
     expect(kleinanzeigenAd({ ...offer, title: 'Kreissäge' }).title).toBe('Kreissäge')
   })
+  it('names the condition once when a bullet point already does (Id 6)', () => {
+    const { description } = kleinanzeigenAd({
+      ...offer,
+      bullets: ['Material: Glas', 'Zustand: gebraucht'],
+      conditionText: 'Kaum genutzt'
+    })
+    expect(description.match(/Zustand/g)).toHaveLength(1)
+    expect(description).toContain('• Material: Glas\n• Zustand: Kaum genutzt\n\nLieferumfang')
+  })
   it('writes the description as plain text and always says pickup only', () => {
     expect(kleinanzeigenAd(offer).description).toBe(
       [

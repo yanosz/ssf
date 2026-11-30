@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { PRIVATE_SALE_LINE, SCOPE_LINE, composeDescription } from './listingText'
+import { PRIVATE_SALE_LINE, SCOPE_LINE, composeDescription, placeCondition } from './listingText'
 
 describe('composeDescription', () => {
   it('builds description, bullets, condition and the fixed lines, in this order', () => {
@@ -31,5 +31,53 @@ describe('composeDescription', () => {
       expect(html.endsWith(disclaimer)).toBe(true)
       expect(html.split(disclaimer)).toHaveLength(2)
     }
+  })
+})
+
+describe('placeCondition', () => {
+  const bullets = ['Marke: Joma', 'Größe: L', 'Zustand: gebraucht, selten getragen']
+  it("puts my condition text in place of the draft's own Zustand bullet, without a paragraph", () => {
+    expect(
+      placeCondition({ bullets, conditionText: ' Selten getragen, kleiner Riss am Bein ' })
+    ).toEqual({
+      bullets: ['Marke: Joma', 'Größe: L', 'Zustand: Selten getragen, kleiner Riss am Bein'],
+      paragraph: null
+    })
+  })
+  it('keeps my text as a paragraph when no bullet names the condition', () => {
+    expect(
+      placeCondition({
+        bullets: ['Marke: Joma', 'Zustand der Verpackung: gut'],
+        conditionText: 'Gut'
+      })
+    ).toEqual({
+      bullets: ['Marke: Joma', 'Zustand der Verpackung: gut'],
+      paragraph: 'Zustand: Gut'
+    })
+  })
+  it('leaves the bullets alone without a condition text', () => {
+    expect(placeCondition({ bullets, conditionText: ' ' })).toEqual({ bullets, paragraph: null })
+  })
+  it('says it once even when the draft has several Zustand bullets', () => {
+    expect(
+      placeCondition({
+        bullets: ['zustand : neu', 'Marke: Joma', 'Zustand: OVP'],
+        conditionText: 'Neu'
+      })
+    ).toEqual({ bullets: ['Zustand: Neu', 'Marke: Joma'], paragraph: null })
+  })
+})
+
+describe('composeDescription with a Zustand bullet', () => {
+  it('names the condition once, in my words', () => {
+    const html = composeDescription({
+      bullets: ['Marke: Joma', 'Zustand: gebraucht, selten getragen'],
+      description: 'Joma Triathlonanzug.',
+      conditionText: 'Selten getragen\nNaht <offen>'
+    })
+    expect(html.match(/Zustand/g)).toHaveLength(1)
+    expect(html).toContain('<li>Zustand: Selten getragen<br>Naht &lt;offen&gt;</li>')
+    expect(html).not.toContain('<p>Zustand')
+    expect(html).not.toContain('gebraucht, selten getragen')
   })
 })

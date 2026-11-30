@@ -1,5 +1,5 @@
 import { fitTitle } from './ai/draft'
-import { PRIVATE_SALE_LINE, SCOPE_LINE } from './listingText'
+import { PRIVATE_SALE_LINE, SCOPE_LINE, placeCondition } from './listingText'
 import type { Offer } from './types'
 
 /** Limits of Kleinanzeigen's form "Anzeige aufgeben" (seen 2026-11-29, Id 32). */
@@ -61,11 +61,11 @@ export function kleinanzeigenAd(
     | 'buyNowPriceEur'
   >
 ): KleinanzeigenAd {
-  const bullets = offer.bullets.map((b) => b.trim()).filter(Boolean)
+  const { bullets, paragraph } = placeCondition(offer)
   const parts = [
     offer.description.trim(),
     bullets.map((b) => `• ${b}`).join('\n'),
-    offer.conditionText.trim() ? `Zustand: ${offer.conditionText.trim()}` : '',
+    paragraph ?? '',
     `${SCOPE_LINE}\n${KA_PICKUP_LINE}\n${PRIVATE_SALE_LINE}`
   ].filter(Boolean)
   return {
