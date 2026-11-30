@@ -239,6 +239,7 @@ Name: Pricing [decided]
   requires Sofort-Kaufen at least 30 % above the start price; the step enforces it. Since the
   Inventory API has no buy-it-now for auctions (spec checked), listings are created with the
   Trading API AddItem instead (Id 9).
+- Without a Sofort-Kaufen price the auction takes Preisvorschläge instead (Id 34).
 - The Preis & Versand step fetches the comps and the proposal by itself on first entry (no
   click); "Preis neu vorschlagen lassen" repeats it. Comps are the cheapest active listings for
   the title (Browse API, application token). The AI gets identification, bullets, condition,
@@ -1027,3 +1028,35 @@ quality. Opus stays the default everywhere.
 - Verified 2026-11-30 in a second instance on a copy of one offer: all four choices are kept,
   and a correction round and the item specifics on Haiku, the price on Sonnet and the picture
   set on Haiku ran and were counted at their own prices; every page still fits the window.
+
+Id: 34
+Type: use-case
+Name: Preisvorschlag (Best Offer) on auctions without Sofort-Kaufen [decided 2026-11-30]
+
+A buyer proposes a price, I accept, decline or counter within 24 hours. One more way to get
+rid of a thing that nobody bids on.
+
+- When eBay allows it (ebay.de help page and Trading API reference, read 2026-11-30):
+  - Fixed-price listings: always. The app does not create those (Id 7).
+  - Auctions: only without a Sofort-Kaufen price; a listing has one or the other. With the
+    first bid all open proposals are declined and no new ones are possible (back on if the
+    bid is withdrawn).
+  - Not in Motors, Immobilien and Tickets. Of 14,917 ebay.de categories 14,822 allow it
+    (Metadata API get_negotiated_price_policies), among them all of my offers so far.
+- The app: an auction without Sofort-Kaufen gets Preisvorschlag by itself, an auction with
+  Sofort-Kaufen never does (src/shared/ebay/addItem.ts `allowsBestOffer`, tested). No switch
+  [YAGNI]: to get Preisvorschläge I leave the Sofort-Kaufen field empty.
+- Proposals below the start price are declined by eBay itself (MinimumBestOfferPrice = start
+  price): the start price is my minimal tolerable price (Id 7), so there is nothing to
+  answer. No automatic accepting, I decide.
+- The Preis step says under the Sofort-Kaufen field whether Preisvorschlag is on and why; the
+  Zusammenfassung shows "mit Preisvorschlag" in the Auktion line.
+- The AI still proposes a Sofort-Kaufen price for every offer, so by default a listing has
+  Sofort-Kaufen and no Preisvorschlag. Open, Jan's call: which of the two is the default.
+- Verified 2026-11-30 with VerifyAddItem in production on the Casalux offer (validates,
+  creates nothing): Sofort-Kaufen together with Preisvorschlag fails with error 21919483
+  ("können für ein Auktionsangebot nicht gleichzeitig festgelegt werden"); without
+  Sofort-Kaufen it passes with the two usual warnings, also with the minimum at or above the
+  start price; the insertion fee stays 0.50 EUR. In a second instance on a copy of that
+  offer the Preis step and the Zusammenfassung show it and still fit the window (Id 28). Not
+  yet seen: a real listing with the Preisvorschlag button on ebay.de.

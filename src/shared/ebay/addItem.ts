@@ -15,6 +15,8 @@ export interface ListingInput {
   conditionText: string
   startPriceEur: number
   buyNowPriceEur: number | null
+  /** Preisvorschlag (Id 34); never together with Sofort-Kaufen. */
+  bestOffer: boolean
   durationDays: number
   /** ISO timestamp for a scheduled start, null = start now. */
   scheduleTime: string | null
@@ -29,6 +31,15 @@ export interface ListingInput {
 export interface SellerSetup {
   postalCode: string
   city: string
+}
+
+/**
+ * Preisvorschlag (Best Offer, Id 34): on an auction eBay takes either Sofort-Kaufen or
+ * Preisvorschlag, never both (error 21919483). So buyers can send one exactly when the offer
+ * has no Sofort-Kaufen price.
+ */
+export function allowsBestOffer(offer: Pick<Offer, 'buyNowPriceEur'>): boolean {
+  return offer.buyNowPriceEur === null
 }
 
 /** Maps an offer to the listing input; `now` decides the handling time (Id 26). */
@@ -51,6 +62,7 @@ export function listingInputFromOffer(
     conditionText: offer.conditionText.trim(),
     startPriceEur: offer.startPriceEur,
     buyNowPriceEur: offer.buyNowPriceEur,
+    bestOffer: allowsBestOffer(offer),
     durationDays: offer.durationDays,
     scheduleTime,
     handlingDays: offer.shipByDate ? handlingDaysFor(now, parseIsoDate(offer.shipByDate)) : null,
@@ -99,6 +111,10 @@ export function buildItemXml(input: ListingInput): string {
     `<PrimaryCategory>${tag('CategoryID', input.categoryId)}</PrimaryCategory>`,
     tag('StartPrice', money(input.startPriceEur)),
     input.buyNowPriceEur !== null ? tag('BuyItNowPrice', money(input.buyNowPriceEur)) : '',
+    // The start price is my minimum: eBay declines lower proposals by itself.
+    input.bestOffer && input.buyNowPriceEur === null
+      ? `<BestOfferDetails>${tag('BestOfferEnabled', 'true')}</BestOfferDetails><ListingDetails>${tag('MinimumBestOfferPrice', money(input.startPriceEur))}</ListingDetails>`
+      : '',
     tag('ListingType', 'Chinese'),
     tag('ListingDuration', `Days_${input.durationDays}`),
     tag('ScheduleTime', input.scheduleTime),

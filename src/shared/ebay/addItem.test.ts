@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { Offer } from '../types'
-import { aspectValues, buildAddItemXml, buildEndItemXml, listingInputFromOffer } from './addItem'
+import {
+  allowsBestOffer,
+  aspectValues,
+  buildAddItemXml,
+  buildEndItemXml,
+  listingInputFromOffer
+} from './addItem'
 
 const offer = {
   title: 'Skylar Anzug <XL>',
@@ -152,5 +158,33 @@ describe('aspectValues', () => {
     expect(xml('4061459079890')).toContain('<Name>EAN</Name><Value>4061459079890</Value>')
     expect(xml('23162655')).not.toContain('EAN')
     expect(xml('23162655')).toContain('<Name>Marke</Name>')
+  })
+})
+
+describe('Preisvorschlag (Id 34)', () => {
+  const xmlFor = (o: Offer): string =>
+    buildAddItemXml(
+      'AddItem',
+      listingInputFromOffer(o, ['https://img/1.jpg'], setup, new Date(2026, 10, 6), null)
+    )
+  it('is off with a Sofort-Kaufen price: eBay refuses both on one auction', () => {
+    expect(allowsBestOffer(offer)).toBe(false)
+    expect(xmlFor(offer)).not.toContain('BestOffer')
+  })
+  it('is on without Sofort-Kaufen and declines proposals below the start price', () => {
+    const plain = { ...offer, buyNowPriceEur: null }
+    expect(allowsBestOffer(plain)).toBe(true)
+    const xml = xmlFor(plain)
+    expect(xml).not.toContain('<BuyItNowPrice>')
+    expect(xml).toContain(
+      '<BestOfferDetails><BestOfferEnabled>true</BestOfferEnabled></BestOfferDetails>'
+    )
+    expect(xml).toContain(
+      '<ListingDetails><MinimumBestOfferPrice>20.00</MinimumBestOfferPrice></ListingDetails>'
+    )
+  })
+  it('never goes out next to Sofort-Kaufen, whatever the input says', () => {
+    const input = listingInputFromOffer(offer, [], setup, new Date(2026, 10, 6), null)
+    expect(buildAddItemXml('AddItem', { ...input, bestOffer: true })).not.toContain('BestOffer')
   })
 })

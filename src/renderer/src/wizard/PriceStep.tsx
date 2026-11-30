@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { AI_COST_CAP_USD, formatUsd } from '@shared/ai/cost'
+import { allowsBestOffer } from '@shared/ebay/addItem'
 import { DURATIONS, type AppConfig, type DurationDays, type Offer } from '@shared/types'
 import { api } from '../api'
 import { ModelChoice } from '../components/ModelChoice'
@@ -114,7 +115,7 @@ export function PriceStep({ offer, config, onConfig, onChange }: Props): React.J
       <label>
         Sofort-Kaufen-Preis in €{' '}
         <span className="muted">
-          (leer = ohne; eBay verlangt mindestens 30 % über dem Startpreis)
+          (mindestens 30 % über dem Startpreis; leer = ohne, dann mit Preisvorschlag)
         </span>
         <input
           type="number"
@@ -134,6 +135,11 @@ export function PriceStep({ offer, config, onConfig, onChange }: Props): React.J
           Sofort-Kaufen muss mindestens {eur(Math.ceil((offer.startPriceEur ?? 0) * 1.3))} sein.
         </p>
       )}
+      <p className="muted">
+        {allowsBestOffer(offer)
+          ? 'Preisvorschlag an: Käufer können mir einen Preis vorschlagen, bis das erste Gebot da ist. Vorschläge unter dem Startpreis lehnt eBay von selbst ab.'
+          : 'Preisvorschlag aus: eBay lässt ihn bei einer Auktion nur ohne Sofort-Kaufen zu. Für Preisvorschläge das Feld leeren.'}
+      </p>
       <button className="link" disabled={busy} onClick={propose}>
         Preis neu vorschlagen lassen
       </button>

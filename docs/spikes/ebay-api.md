@@ -174,3 +174,27 @@ curl -s -X POST https://api.sandbox.ebay.com/ws/api.dll -H "X-EBAY-API-IAF-TOKEN
 - Picture upload path (Media API vs. Trading API `UploadSiteHostedPictures`); the spike used a
   public placeholder URL.
 - Confirm on www.sandbox.ebay.de that the scheduled listing is shown under "Geplant" and editable.
+
+## Preisvorschlag / Best Offer (2026-11-30)
+
+Which categories allow it (application token, no user login):
+
+```sh
+curl -s --compressed "https://api.ebay.com/sell/metadata/v1/marketplace/EBAY_DE/get_negotiated_price_policies" \
+  -H "Authorization: Bearer $APP_TOKEN" -H "Accept-Encoding: gzip"
+```
+
+A category that allows it is listed with `bestOfferAutoAcceptEnabled`, `bestOfferAutoDeclineEnabled`
+and `bestOfferCounterEnabled`: 14,917 entries for ebay.de, 95 of them with all three `false`.
+
+In the Trading API `AddItem`:
+
+```xml
+<BestOfferDetails><BestOfferEnabled>true</BestOfferEnabled></BestOfferDetails>
+<ListingDetails><MinimumBestOfferPrice>5.00</MinimumBestOfferPrice></ListingDetails>
+```
+
+`VerifyAddItem` on ebay.de: an auction (`Chinese`) with `BuyItNowPrice` and `BestOfferEnabled` fails
+with error 21919483; without `BuyItNowPrice` it passes. `MinimumBestOfferPrice` (declined by eBay
+below it) is accepted at and above the start price. See docs/reqs.txt Id 34.
+
