@@ -197,4 +197,3 @@ In the Trading API `AddItem`:
 `VerifyAddItem` on ebay.de: an auction (`Chinese`) with `BuyItNowPrice` and `BestOfferEnabled` fails
 with error 21919483; without `BuyItNowPrice` it passes. `MinimumBestOfferPrice` (declined by eBay
 below it) is accepted at and above the start price. See docs/reqs.txt Id 34.
-
