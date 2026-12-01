@@ -3,9 +3,11 @@ import { AI_COST_CAP_USD, formatUsd } from '@shared/ai/cost'
 import { TITLE_MAX, isBundle } from '@shared/ai/draft'
 import type { ResearchState } from '@shared/api'
 import { aiModelLabel } from '@shared/ai/models'
-import type { AppConfig, Offer } from '@shared/types'
+import { applyReview } from '@shared/ai/review'
+import type { AppConfig, ListingText, Offer, TextReviewResult } from '@shared/types'
 import { api } from '../api'
 import { ModelChoice } from '../components/ModelChoice'
+import { ReviewDialog } from '../components/ReviewDialog'
 import { SpellField } from '../components/SpellField'
 
 interface Props {
@@ -56,6 +58,42 @@ export function ItemStep({ offer, config, onConfig, onChange }: Props): React.JS
 
   const field = (key: 'title' | 'description' | 'categoryPath', value: string): void =>
     onChange({ ...offer, [key]: value })
+
+  // "Text prüfen lassen" (Id 36): the text as it stands in the fields goes to the AI, the
+  // proposal waits in a dialog for my confirmation. The ref holds the newest offer, so the cost
+  // and "Übernehmen" never write back an older state.
+  const [review, setReview] = useState<{
+    text: ListingText
+    result: TextReviewResult | null
+    error: string | null
+  } | null>(null)
+  const reviewRun = useRef(0)
+  const latest = useRef(offer)
+  useEffect(() => {
+    latest.current = offer
+  }, [offer])
+  const startReview = async (): Promise<void> => {
+    const text = {
+      title: offer.title,
+      description: offer.description.trim(),
+      bullets: offer.bullets.map((b) => b.trim()).filter(Boolean)
+    }
+    const runId = ++reviewRun.current
+    setReview({ text, result: null, error: null })
+    try {
+      const result = await api.reviewText(offer.id, text)
+      // the call is paid for even when I closed the dialog before the answer came
+      onChange({ ...latest.current, aiCostUsd: result.aiCostUsd })
+      if (reviewRun.current === runId) setReview({ text, result, error: null })
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e)
+      if (reviewRun.current === runId) setReview({ text, result: null, error: message })
+    }
+  }
+  const closeReview = (): void => {
+    reviewRun.current++
+    setReview(null)
+  }
 
   return (
     <section className="item-step">
@@ -160,9 +198,33 @@ export function ItemStep({ offer, config, onConfig, onChange }: Props): React.JS
         <button disabled={busy} onClick={() => api.openResearch(offer.id)}>
           Online nachschlagen
         </button>
+        <button
+          disabled={busy || (!offer.description.trim() && !offer.bullets.some((b) => b.trim()))}
+          title="Die KI prüft Beschreibung und Stichpunkte und schlägt eine knappere Fassung vor. Du entscheidest, ob du sie übernimmst."
+          onClick={() => void startReview()}
+        >
+          Text prüfen lassen
+        </button>
       </div>
+      {review && (
+        <ReviewDialog
+          text={review.text}
+          result={review.result}
+          error={review.error}
+          onApply={() => {
+            if (review.result) onChange(applyReview(latest.current, review.result.review))
+            closeReview()
+          }}
+          onClose={closeReview}
+        />
+      )}
       <div className="row ai-line">
-        <ModelChoice task="draft" what="den Entwurf" config={config} onConfig={onConfig} />
+        <ModelChoice
+          task="draft"
+          what="den Entwurf und die Prüfung"
+          config={config}
+          onConfig={onConfig}
+        />
         <span className="spacer" />
         <span className="muted">
           {offer.drafts.length} {offer.drafts.length === 1 ? 'Runde' : 'Runden'}

@@ -1,0 +1,107 @@
+import { describe, expect, it } from 'vitest'
+import { PRIVATE_SALE_LINE, SCOPE_LINE } from '../listingText'
+import {
+  REVIEW_SYSTEM_PROMPT,
+  TextReviewSchema,
+  applyReview,
+  normalizeReview,
+  reviewUserPrompt,
+  type ReviewContext
+} from './review'
+
+const context: ReviewContext = {
+  identification: 'Joma Elite XI Triathlonanzug, Größe L',
+  conditionName: 'Gebraucht',
+  conditionText: 'Selten getragen',
+  aspects: [
+    { name: 'Marke', value: 'Joma' },
+    { name: 'Farbe', value: ' ' }
+  ]
+}
+
+const text = {
+  title: 'Joma Elite XI Triathlonanzug Gr. L',
+  description: '  Schneller   Einteiler. ',
+  bullets: ['Größe: L', '', '  Material: 85 % Polyester ', 'Zustand: gebraucht']
+}
+
+describe('reviewUserPrompt', () => {
+  const prompt = reviewUserPrompt(text, context)
+
+  it('carries the text from the fields, tidied and counted', () => {
+    expect(prompt).toContain('Titel: Joma Elite XI Triathlonanzug Gr. L')
+    expect(prompt).toContain('Beschreibung:\nSchneller Einteiler.')
+    expect(prompt).toContain(
+      'Stichpunkte (3):\n- Größe: L\n- Material: 85 % Polyester\n- Zustand: gebraucht'
+    )
+  })
+
+  it('names the condition and the item specifics so the review can judge repetition', () => {
+    expect(prompt).toContain('eBay-Zustand: Gebraucht')
+    expect(prompt).toContain('Zustandstext des Verkäufers: "Selten getragen"')
+    expect(prompt).toContain('Marke: Joma')
+    expect(prompt).not.toContain('Farbe')
+  })
+
+  it('says what is still missing instead of leaving blanks', () => {
+    const empty = reviewUserPrompt(
+      { title: 'X', description: '', bullets: [] },
+      { identification: '', conditionName: null, conditionText: '', aspects: [] }
+    )
+    expect(empty).toContain('eBay-Zustand: (noch nicht gewählt)')
+    expect(empty).toContain('Zustandstext des Verkäufers: (noch keiner)')
+    expect(empty).toContain('Beschreibung:\n(leer)')
+    expect(empty).toContain('Stichpunkte (0):\n(keine)')
+  })
+})
+
+describe('REVIEW_SYSTEM_PROMPT', () => {
+  it('holds the criteria: no new facts, nothing a buyer must know dropped, condition once', () => {
+    expect(REVIEW_SYSTEM_PROMPT).toContain('Erfinde nichts')
+    expect(REVIEW_SYSTEM_PROMPT).toContain('Streiche nie, was ein Käufer wissen muss')
+    expect(REVIEW_SYSTEM_PROMPT).toContain('"Zustand:"')
+    expect(REVIEW_SYSTEM_PROMPT).toContain(SCOPE_LINE)
+  })
+})
+
+describe('TextReviewSchema', () => {
+  it('accepts the answer shape and rejects garbage', () => {
+    expect(
+      TextReviewSchema.safeParse({ description: 'a', bullets: ['b'], note: 'c' }).success
+    ).toBe(true)
+    expect(TextReviewSchema.safeParse({ description: 'a', bullets: 'b' }).success).toBe(false)
+  })
+})
+
+describe('normalizeReview', () => {
+  it('trims, drops bullet marks, empty points and the lines the app adds itself', () => {
+    expect(
+      normalizeReview({
+        description: ' Ein Satz. ',
+        bullets: [
+          '- Größe: L',
+          '• Material: Polyester',
+          '2) Reißverschluss vorne',
+          '1x Trafo',
+          '  ',
+          'Lieferumfang wie abgebildet',
+          PRIVATE_SALE_LINE
+        ],
+        note: ' Gekürzt. '
+      })
+    ).toEqual({
+      description: 'Ein Satz.',
+      bullets: ['Größe: L', 'Material: Polyester', 'Reißverschluss vorne', '1x Trafo'],
+      note: 'Gekürzt.'
+    })
+  })
+})
+
+describe('applyReview', () => {
+  it('replaces description and bullets and leaves everything else alone', () => {
+    const offer = { ...text, conditionText: 'Selten getragen', aiCostUsd: 0.4 }
+    const applied = applyReview(offer, { description: 'Neu.', bullets: ['A', 'B'], note: 'x' })
+    expect(applied).toEqual({ ...offer, description: 'Neu.', bullets: ['A', 'B'] })
+    expect(offer.bullets).toHaveLength(4)
+  })
+})

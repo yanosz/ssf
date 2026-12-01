@@ -8,11 +8,13 @@ import type {
   DurationDays,
   EbayAuthStatus,
   EbayCategory,
+  ListingText,
   Offer,
   Picture,
   PhoneUploadInfo,
   PictureFolderStatus,
-  SecretsStatus
+  SecretsStatus,
+  TextReviewResult
 } from './types'
 
 /** API the preload script exposes to the renderer as window.api. */
@@ -38,6 +40,11 @@ export interface Api {
   deleteOffer(offerId: string): Promise<void>
   /** Runs one AI identification round and returns the updated, saved offer (Id 5, Id 19). */
   draftOffer(offerId: string, feedback: string | null): Promise<Offer>
+  /**
+   * Has the AI review description and bullets as they stand in the fields (Id 36). Saves only
+   * the cost; the proposal comes back for my confirmation.
+   */
+  reviewText(offerId: string, text: ListingText): Promise<TextReviewResult>
   /** Opens the research browser window with a web search for the offer's item. */
   openResearch(offerId: string): Promise<void>
   /** State of the research window; null when it is closed. */
@@ -130,6 +137,7 @@ export const IPC = {
   saveOffer: 'offers:save',
   deleteOffer: 'offers:delete',
   draftOffer: 'offers:draft',
+  reviewText: 'offers:review-text',
   openResearch: 'research:open',
   researchChanged: 'research:changed',
   researchNavigate: 'research:navigate',
