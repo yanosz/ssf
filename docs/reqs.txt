@@ -1257,5 +1257,9 @@ typical but not fixed: the Carrera set has many real details, the trisuit's deta
     size). The Carrera Artikel page does not fit at 1000x980 with or without this change
     (966 px for 952; the longer model label adds a second line there, as "(letzte: Opus)" in the
     cost line already does for every newer offer).
+- Mild wording the review adds to the description is fine [Jan, 2026-12-01]: on Opus it wrote
+  "für Bastler und Sammler" and "gut tragen lässt", which the old text did not say. Such words
+  make the sentence catchy and are no facts about the item; the rule "never add facts" stays
+  for everything a buyer could hold me to (parts, sizes, condition, function).
 - Not changed: the draft prompt still asks for every detail in the bullets and for the bullets
   to repeat the description, which is where much of the redundancy comes from.
