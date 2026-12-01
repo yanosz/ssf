@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { dueAiTask } from '@shared/ai/due'
+import { requiredPrice } from '@shared/listingChecks'
 import type { AiTask } from '@shared/ai/models'
 import type { AppConfig, Offer } from '@shared/types'
 import { ModelChoice } from '../components/ModelChoice'
@@ -62,7 +63,7 @@ export function Wizard({
           : step.key === 'condition'
             ? offer.conditionId !== null
             : step.key === 'price'
-              ? offer.startPriceEur !== null && offer.startPriceEur > 0
+              ? requiredPrice(offer) !== null
               : true
   // the next step's AI call, started by "Weiter" on the model chosen next to it (Id 35)
   const next = STEPS[stepIndex + 1]

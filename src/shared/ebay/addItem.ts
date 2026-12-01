@@ -3,8 +3,23 @@ import { composeDescription } from '../listingText'
 import { offeredTiers } from '../shipping/dhl'
 import { EBAY_PICKUP_SERVICE } from '../shipping/dhlPrices'
 import { handlingDaysFor, parseIsoDate } from '../shipping/handling'
+import { requiredPrice } from '../listingChecks'
 import type { Offer } from '../types'
 import { tag } from './xml'
+
+/**
+ * How the listing is sold (Id 34). An auction has a start price, an optional Sofort-Kaufen price
+ * and a duration. A fixed-price listing has its price, takes Preisvorschläge and runs until it
+ * is sold or ended; eBay declines proposals below `minOfferEur` by itself (null = none).
+ */
+export type ListingPricing =
+  | {
+      format: 'auction'
+      startPriceEur: number
+      buyNowPriceEur: number | null
+      durationDays: number
+    }
+  | { format: 'fixedPrice'; priceEur: number; minOfferEur: number | null }
 
 /** Everything the Trading API AddItem needs, derived from an offer (Id 9, Id 10). */
 export interface ListingInput {
@@ -13,11 +28,7 @@ export interface ListingInput {
   categoryId: string
   conditionId: string
   conditionText: string
-  startPriceEur: number
-  buyNowPriceEur: number | null
-  /** Preisvorschlag (Id 34); never together with Sofort-Kaufen. */
-  bestOffer: boolean
-  durationDays: number
+  pricing: ListingPricing
   /** ISO timestamp for a scheduled start, null = start now. */
   scheduleTime: string | null
   handlingDays: number | null
@@ -34,14 +45,23 @@ export interface SellerSetup {
 }
 
 /**
- * The Sofort-Kaufen price the listing gets (Id 34): on an auction eBay takes either Sofort-Kaufen
- * or Preisvorschlag, never both (error 21919483), so with Preisvorschlag chosen there is none.
- * The price I entered stays in the offer for switching back.
+ * The offer's prices as the listing gets them (Id 34). The offer keeps one pair of prices for
+ * both formats: the least I accept (`startPriceEur`) and the price to buy at once
+ * (`buyNowPriceEur`). null when the price the format cannot do without is missing.
  */
-export function listedBuyNowPrice(
-  offer: Pick<Offer, 'bestOffer' | 'buyNowPriceEur'>
-): number | null {
-  return offer.bestOffer ? null : offer.buyNowPriceEur
+export function pricingFromOffer(
+  offer: Pick<Offer, 'format' | 'startPriceEur' | 'buyNowPriceEur' | 'durationDays'>
+): ListingPricing | null {
+  const price = requiredPrice(offer)
+  if (price === null) return null
+  return offer.format === 'fixedPrice'
+    ? { format: 'fixedPrice', priceEur: price, minOfferEur: offer.startPriceEur }
+    : {
+        format: 'auction',
+        startPriceEur: price,
+        buyNowPriceEur: offer.buyNowPriceEur,
+        durationDays: offer.durationDays
+      }
 }
 
 /** Maps an offer to the listing input; `now` decides the handling time (Id 26). */
@@ -52,8 +72,9 @@ export function listingInputFromOffer(
   now: Date,
   scheduleTime: string | null
 ): ListingInput {
-  if (!offer.ebayCategory || !offer.conditionId || offer.startPriceEur === null) {
-    throw new Error('Angebot unvollständig: Kategorie, Zustand und Startpreis sind nötig.')
+  const pricing = pricingFromOffer(offer)
+  if (!offer.ebayCategory || !offer.conditionId || pricing === null) {
+    throw new Error('Angebot unvollständig: Kategorie, Zustand und Preis sind nötig.')
   }
   const tiers = offeredTiers(offer)
   return {
@@ -62,10 +83,7 @@ export function listingInputFromOffer(
     categoryId: offer.ebayCategory.id,
     conditionId: offer.conditionId,
     conditionText: offer.conditionText.trim(),
-    startPriceEur: offer.startPriceEur,
-    buyNowPriceEur: listedBuyNowPrice(offer),
-    bestOffer: offer.bestOffer === true,
-    durationDays: offer.durationDays,
+    pricing,
     scheduleTime,
     handlingDays: offer.shipByDate ? handlingDaysFor(now, parseIsoDate(offer.shipByDate)) : null,
     pictureUrls,
@@ -104,6 +122,34 @@ export function aspectValues(value: string): string[] {
   return values
 }
 
+/**
+ * Price, format and duration. eBay's `StartPrice` is the start price of an auction and the price
+ * of a fixed-price listing. Sofort-Kaufen (`BuyItNowPrice`) exists on auctions only, and there
+ * eBay refuses Preisvorschlag next to it (error 21919483), so only the fixed-price listing takes
+ * Preisvorschläge. A fixed-price listing has one duration on ebay.de, "Gültig bis auf Widerruf"
+ * (GTC; eBay turns any other into it, warning 21920214), and a quantity, here always one.
+ */
+function pricingXml(pricing: ListingPricing): string {
+  if (pricing.format === 'fixedPrice') {
+    return [
+      tag('StartPrice', money(pricing.priceEur)),
+      `<BestOfferDetails>${tag('BestOfferEnabled', 'true')}</BestOfferDetails>`,
+      pricing.minOfferEur !== null
+        ? `<ListingDetails>${tag('MinimumBestOfferPrice', money(pricing.minOfferEur))}</ListingDetails>`
+        : '',
+      tag('ListingType', 'FixedPriceItem'),
+      tag('Quantity', 1),
+      tag('ListingDuration', 'GTC')
+    ].join('')
+  }
+  return [
+    tag('StartPrice', money(pricing.startPriceEur)),
+    pricing.buyNowPriceEur !== null ? tag('BuyItNowPrice', money(pricing.buyNowPriceEur)) : '',
+    tag('ListingType', 'Chinese'),
+    tag('ListingDuration', `Days_${pricing.durationDays}`)
+  ].join('')
+}
+
 /** The `<Item>` block shared by VerifyAddItem and AddItem. */
 export function buildItemXml(input: ListingInput): string {
   return [
@@ -111,14 +157,7 @@ export function buildItemXml(input: ListingInput): string {
     tag('Title', input.title),
     tag('Description', input.descriptionHtml),
     `<PrimaryCategory>${tag('CategoryID', input.categoryId)}</PrimaryCategory>`,
-    tag('StartPrice', money(input.startPriceEur)),
-    input.buyNowPriceEur !== null ? tag('BuyItNowPrice', money(input.buyNowPriceEur)) : '',
-    // The start price is my minimum: eBay declines lower proposals by itself.
-    input.bestOffer && input.buyNowPriceEur === null
-      ? `<BestOfferDetails>${tag('BestOfferEnabled', 'true')}</BestOfferDetails><ListingDetails>${tag('MinimumBestOfferPrice', money(input.startPriceEur))}</ListingDetails>`
-      : '',
-    tag('ListingType', 'Chinese'),
-    tag('ListingDuration', `Days_${input.durationDays}`),
+    pricingXml(input.pricing),
     tag('ScheduleTime', input.scheduleTime),
     tag('ConditionID', input.conditionId),
     // eBay allows a condition description for used items only.

@@ -39,7 +39,8 @@ export function kleinanzeigenCondition(conditionId: string | null): Kleinanzeige
 
 /**
  * The price for Kleinanzeigen: what the thing is worth according to the price proposal, else my
- * Sofort-Kaufen price. Never the auction's start price, which is set low on purpose.
+ * Sofort-Kaufen price (of the auction or the fixed-price listing). Never the auction's start
+ * price or the minimum for Preisvorschläge, which are set low on purpose.
  */
 export function kleinanzeigenPrice(
   offer: Pick<Offer, 'priceProposal' | 'buyNowPriceEur'>

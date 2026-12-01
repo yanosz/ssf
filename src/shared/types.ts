@@ -99,8 +99,9 @@ export interface BarcodeCheck {
 /** The AI's price proposal (Id 7): market value and a start price that sells fast. */
 export interface PriceProposal {
   marketValueEur: number
+  /** The least I should accept: auction start price, or smallest Preisvorschlag (Id 34). */
   startPriceEur: number
-  /** Sofort-Kaufen price; eBay requires at least 30 % above the start price. */
+  /** Sofort-Kaufen price, about market value; at least 30 % above the start price. */
   buyNowPriceEur: number
   reasoning: string
   /** Whether offering DHL shipping makes sense at the estimated shipping cost. */
@@ -135,6 +136,12 @@ export interface TextReviewResult {
 
 export const DURATIONS = [1, 3, 5, 7, 10] as const
 export type DurationDays = (typeof DURATIONS)[number]
+
+/**
+ * How a thing is sold (Id 34): as an auction (start price, optional Sofort-Kaufen, a duration),
+ * or at a fixed price that takes Preisvorschläge and runs until sold.
+ */
+export type ListingFormat = 'auction' | 'fixedPrice'
 
 /** eBay side of an offer (Id 9). */
 export interface EbayListing {
@@ -213,11 +220,19 @@ export interface Offer {
   /** The words the comps were searched with: the beginning of the title that found enough. */
   compsQuery: string
   priceProposal: PriceProposal | null
+  /** Auction, or fixed price with Preisvorschlag (Id 34). */
+  format: ListingFormat
+  /**
+   * The least I accept (Id 7). Auction: the start price. Fixed price: the smallest
+   * Preisvorschlag, lower ones are declined by eBay itself; null there = I answer every one.
+   */
   startPriceEur: number | null
-  /** Sofort-Kaufen (Id 7); null = auction without it. Not sent while `bestOffer` is on. */
+  /**
+   * The price to buy at once. Auction: Sofort-Kaufen, null = without. Fixed price: the price of
+   * the listing.
+   */
   buyNowPriceEur: number | null
-  /** Preisvorschlag instead of Sofort-Kaufen (Id 34): eBay takes one or the other. */
-  bestOffer: boolean
+  /** Auction only; a fixed-price listing runs until it is sold or I end it. */
   durationDays: DurationDays
   /** The day I plan to hand the parcel to DHL (ISO date); drives eBay's handling time (Id 26). */
   shipByDate: string | null
@@ -251,8 +266,8 @@ export interface AppConfig {
   pictureFolder: string | null
   /** Auction duration of the last offer, preselected for the next one (Id 7). */
   lastDurationDays: DurationDays
-  /** Preisvorschlag instead of Sofort-Kaufen on the last offer, preselected for the next (Id 34). */
-  lastBestOffer: boolean
+  /** Format of the last offer, preselected for the next one (Id 34). */
+  lastFormat: ListingFormat
   /** Ship-by date of the last offer (ISO date), preselected while it is still in the future (Id 26). */
   lastShipByDate: string | null
   /** Self-hosted LanguageTool server for spellchecking (Id 27); null = system spellchecker. */

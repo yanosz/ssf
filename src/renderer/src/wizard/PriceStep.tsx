@@ -1,7 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { AI_COST_CAP_USD, formatUsd } from '@shared/ai/cost'
-import { minBuyNow } from '@shared/listingChecks'
-import { DURATIONS, type AppConfig, type DurationDays, type Offer } from '@shared/types'
+import { priceProblems, requiredPrice } from '@shared/listingChecks'
+import {
+  DURATIONS,
+  type AppConfig,
+  type DurationDays,
+  type ListingFormat,
+  type Offer
+} from '@shared/types'
 import { api } from '../api'
 import { modelChoiceSaved } from '../aiModelSave'
 import { ModelChoice } from '../components/ModelChoice'
@@ -19,7 +25,23 @@ function eur(value: number): string {
   return `${value.toFixed(2).replace('.', ',')} €`
 }
 
-/** Preis & Versand (Ids 7, 8): comps, AI start price, duration, DHL tier and shipping yes/no. */
+/** A price field; empty = null. */
+function PriceInput(props: {
+  value: number | null
+  onChange: (value: number | null) => void
+}): React.JSX.Element {
+  return (
+    <input
+      type="number"
+      min={1}
+      step={1}
+      value={props.value ?? ''}
+      onChange={(e) => props.onChange(e.target.value === '' ? null : Number(e.target.value))}
+    />
+  )
+}
+
+/** Preis (Ids 7, 34): comps, the AI's proposal, auction or fixed price, the prices, duration. */
 export function PriceStep({
   offer,
   config,
@@ -53,21 +75,22 @@ export function PriceStep({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const buyNowTooLow =
-    !offer.bestOffer &&
-    offer.buyNowPriceEur !== null &&
-    offer.startPriceEur !== null &&
-    offer.buyNowPriceEur < minBuyNow(offer.startPriceEur)
+  const fixed = offer.format === 'fixedPrice'
+  // A missing price just keeps "Weiter" off; prices that do not go together are said here.
+  const priceError = requiredPrice(offer) !== null ? priceProblems(offer)[0] : undefined
   const proposal = offer.priceProposal
+  // One pair of prices for both formats (Id 34): the least I accept and the price to buy at once.
+  const setLeast = (value: number | null): void => onChange({ ...offer, startPriceEur: value })
+  const setBuyNow = (value: number | null): void => onChange({ ...offer, buyNowPriceEur: value })
 
   const setDuration = (days: DurationDays): void => {
     onChange({ ...offer, durationDays: days })
     void api.rememberDuration(days)
   }
-  // Sofort-Kaufen or Preisvorschlag (Id 34); the choice is preselected for the next offer.
-  const setBestOffer = (on: boolean): void => {
-    onChange({ ...offer, bestOffer: on })
-    void api.rememberBestOffer(on).then(onConfig)
+  // Auction or fixed price with Preisvorschlag (Id 34); preselected for the next offer.
+  const setFormat = (format: ListingFormat): void => {
+    onChange({ ...offer, format })
+    void api.rememberFormat(format).then(onConfig)
   }
 
   return (
@@ -116,101 +139,99 @@ export function PriceStep({
         </ul>
       )}
 
-      <h3>Startpreis</h3>
+      <h3>Format und Preis</h3>
       {proposal && (
         <p className="muted">
-          KI-Vorschlag: Startpreis {eur(proposal.startPriceEur)}, geschätzter Marktwert{' '}
-          {eur(proposal.marketValueEur)} (beides ohne Versand). {proposal.reasoning}
+          KI-Vorschlag: {fixed ? 'Sofort-Kaufen' : 'Startpreis'}{' '}
+          {eur(fixed ? proposal.buyNowPriceEur : proposal.startPriceEur)},{' '}
+          {fixed ? 'Preisvorschläge ab' : 'Sofort-Kaufen'}{' '}
+          {eur(fixed ? proposal.startPriceEur : proposal.buyNowPriceEur)}, geschätzter Marktwert{' '}
+          {eur(proposal.marketValueEur)} (alles ohne Versand). {proposal.reasoning}
         </p>
       )}
-      <label>
-        Startpreis der Auktion in €
-        <input
-          type="number"
-          min={1}
-          step={1}
-          value={offer.startPriceEur ?? ''}
-          onChange={(e) =>
-            onChange({
-              ...offer,
-              startPriceEur: e.target.value === '' ? null : Number(e.target.value)
-            })
-          }
-        />
-      </label>
       <div className="row durations">
-        <span>Dazu:</span>
+        <span>Verkaufen als:</span>
         <label className="row">
           <input
             type="radio"
-            name="buy-option"
-            checked={!offer.bestOffer}
-            onChange={() => setBestOffer(false)}
+            name="format"
+            checked={!fixed}
+            onChange={() => setFormat('auction')}
           />
-          Sofort-Kaufen
+          Auktion
         </label>
         <label className="row">
           <input
             type="radio"
-            name="buy-option"
-            checked={offer.bestOffer}
-            onChange={() => setBestOffer(true)}
+            name="format"
+            checked={fixed}
+            onChange={() => setFormat('fixedPrice')}
           />
-          Preisvorschlag
+          Festpreis mit Preisvorschlag
         </label>
-        <span className="muted">(eBay lässt bei einer Auktion nur eins von beiden zu)</span>
+        {fixed && (
+          <span className="muted">
+            (sofort kaufen oder weniger vorschlagen; du antwortest binnen 24 Stunden)
+          </span>
+        )}
       </div>
-      {offer.bestOffer ? (
-        <p className="muted">
-          Käufer können mir einen Preis vorschlagen, bis das erste Gebot da ist. Vorschläge unter
-          dem Startpreis lehnt eBay von selbst ab.
-        </p>
+      {fixed ? (
+        <>
+          <label>
+            Sofort-Kaufen-Preis in €
+            <PriceInput value={offer.buyNowPriceEur} onChange={setBuyNow} />
+          </label>
+          <label>
+            Mindestbetrag für Preisvorschläge in €{' '}
+            <span className="muted">
+              (kleinere lehnt eBay von selbst ab; leer = jeder Vorschlag kommt zu dir)
+            </span>
+            <PriceInput value={offer.startPriceEur} onChange={setLeast} />
+          </label>
+        </>
       ) : (
-        <label>
-          Sofort-Kaufen-Preis in €{' '}
-          <span className="muted">(leer = ohne; mindestens 30 % über dem Startpreis)</span>
-          <input
-            type="number"
-            min={1}
-            step={1}
-            value={offer.buyNowPriceEur ?? ''}
-            onChange={(e) =>
-              onChange({
-                ...offer,
-                buyNowPriceEur: e.target.value === '' ? null : Number(e.target.value)
-              })
-            }
-          />
-        </label>
+        <>
+          <label>
+            Startpreis der Auktion in €
+            <PriceInput value={offer.startPriceEur} onChange={setLeast} />
+          </label>
+          <label>
+            Sofort-Kaufen-Preis in €{' '}
+            <span className="muted">(leer = ohne; mindestens 30 % über dem Startpreis)</span>
+            <PriceInput value={offer.buyNowPriceEur} onChange={setBuyNow} />
+          </label>
+        </>
       )}
-      {buyNowTooLow && (
-        <p className="error">
-          Sofort-Kaufen muss mindestens {eur(minBuyNow(offer.startPriceEur ?? 0))} sein.
-        </p>
-      )}
+      {priceError && <p className="error">{priceError}</p>}
       {proposal && (
         <button className="link" disabled={busy} onClick={propose}>
           Preis neu vorschlagen lassen
         </button>
       )}
-
       <h3>Laufzeit</h3>
-      <div className="row durations">
-        {DURATIONS.map((d) => (
-          <label key={d} className="row">
-            <input
-              type="radio"
-              name="duration"
-              checked={offer.durationDays === d}
-              onChange={() => setDuration(d)}
-            />
-            {d} {d === 1 ? 'Tag' : 'Tage'}
-          </label>
-        ))}
-        {offer.durationDays === lastDurationDays && (
-          <span className="muted">(wie beim letzten Angebot)</span>
-        )}
-      </div>
+      {fixed ? (
+        <p className="muted">
+          Ohne Ende: läuft, bis es verkauft ist oder du es beendest (eBay: „Gültig bis auf
+          Widerruf“).
+        </p>
+      ) : (
+        <div className="row durations">
+          {DURATIONS.map((d) => (
+            <label key={d} className="row">
+              <input
+                type="radio"
+                name="duration"
+                checked={offer.durationDays === d}
+                onChange={() => setDuration(d)}
+              />
+              {d} {d === 1 ? 'Tag' : 'Tage'}
+            </label>
+          ))}
+          {offer.durationDays === lastDurationDays && (
+            <span className="muted">(wie beim letzten Angebot)</span>
+          )}
+        </div>
+      )}
 
       <div className="row ai-line">
         {!proposal && (

@@ -43,7 +43,7 @@ function emptyOffer(): Offer {
     priceProposal: null,
     startPriceEur: null,
     buyNowPriceEur: null,
-    bestOffer: false,
+    format: 'auction',
     shipByDate: null,
     durationDays: 7,
     shippingCheapTierId: null,
@@ -74,9 +74,9 @@ export async function getOffer(id: string): Promise<Offer> {
 export async function createOffer(
   durationDays: Offer['durationDays'] = 7,
   shipByDate: string | null = null,
-  bestOffer = false
+  format: Offer['format'] = 'auction'
 ): Promise<Offer> {
-  return saveOffer({ ...emptyOffer(), durationDays, shipByDate, bestOffer })
+  return saveOffer({ ...emptyOffer(), durationDays, shipByDate, format })
 }
 
 export async function saveOffer(offer: Offer): Promise<Offer> {

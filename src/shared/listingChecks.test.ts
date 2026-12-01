@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { listingProblems, minBuyNow, scheduledStart } from './listingChecks'
+import {
+  listingProblems,
+  minBuyNow,
+  priceProblems,
+  requiredPrice,
+  scheduledStart
+} from './listingChecks'
 import { originalPicture } from './pictureVariant'
 import { isoDate, parseIsoDate } from './shipping/handling'
 import type { Offer } from './types'
@@ -9,6 +15,7 @@ const ready = {
   title: 'Skylar Anzug',
   ebayCategory: { id: '1', path: 'x' },
   conditionId: '3000',
+  format: 'auction',
   startPriceEur: 20,
   buyNowPriceEur: 50
 } as unknown as Offer
@@ -69,12 +76,47 @@ describe('listingProblems', () => {
       })
     ).toEqual([])
   })
-  it('enforces the Sofort-Kaufen rule', () => {
+  it('enforces the Sofort-Kaufen rule of an auction', () => {
     expect(listingProblems({ ...ready, buyNowPriceEur: 25 })).toEqual([
       'Sofort-Kaufen muss mindestens 26 € sein.'
     ])
     expect(listingProblems({ ...ready, buyNowPriceEur: 26 })).toEqual([])
-    expect(listingProblems({ ...ready, buyNowPriceEur: 25, bestOffer: true })).toEqual([])
+    expect(listingProblems({ ...ready, buyNowPriceEur: null })).toEqual([])
+  })
+  it('includes the price problems of a fixed-price offer', () => {
+    expect(listingProblems({ ...ready, format: 'fixedPrice', buyNowPriceEur: null })).toEqual([
+      'Kein Sofort-Kaufen-Preis.'
+    ])
+  })
+})
+
+describe('prices per format (Id 34)', () => {
+  const auction = { format: 'auction', startPriceEur: 20, buyNowPriceEur: 50 } as const
+  const fixed = { ...auction, format: 'fixedPrice' } as const
+  it('an auction needs its start price, a fixed-price listing its price', () => {
+    expect(requiredPrice(auction)).toBe(20)
+    expect(requiredPrice(fixed)).toBe(50)
+    expect(requiredPrice({ ...auction, startPriceEur: null })).toBeNull()
+    expect(requiredPrice({ ...auction, startPriceEur: 0 })).toBeNull()
+    expect(requiredPrice({ ...fixed, buyNowPriceEur: null })).toBeNull()
+    expect(priceProblems({ ...auction, startPriceEur: null })).toEqual(['Kein Startpreis.'])
+    expect(priceProblems({ ...fixed, buyNowPriceEur: null })).toEqual(['Kein Sofort-Kaufen-Preis.'])
+  })
+  it('the 30 % rule is an auction rule', () => {
+    expect(priceProblems({ ...auction, buyNowPriceEur: 25 })).toHaveLength(1)
+    expect(priceProblems({ ...fixed, buyNowPriceEur: 25 })).toEqual([])
+    expect(priceProblems({ ...fixed, buyNowPriceEur: 21 })).toEqual([])
+  })
+  it('the minimum for Preisvorschläge is optional and must stay below the price', () => {
+    const tooHigh = [
+      'Der Mindestbetrag für Preisvorschläge muss unter dem Sofort-Kaufen-Preis liegen.'
+    ]
+    expect(priceProblems({ ...fixed, startPriceEur: null })).toEqual([])
+    expect(priceProblems({ ...fixed, startPriceEur: 49 })).toEqual([])
+    // eBay refuses a minimum at or above the price (error 22003)
+    expect(priceProblems({ ...fixed, startPriceEur: 50 })).toEqual(tooHigh)
+    expect(priceProblems({ ...fixed, startPriceEur: 60 })).toEqual(tooHigh)
+    expect(priceProblems({ ...fixed, startPriceEur: 0 })).toEqual(tooHigh)
   })
 })
 

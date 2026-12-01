@@ -175,14 +175,26 @@ export function SummaryStep({
           <dd>{offer.ebayCategory?.path ?? '–'}</dd>
           <dt>Zustand</dt>
           <dd>{conditionName ?? '–'}</dd>
-          <dt>Auktion</dt>
-          <dd>
-            Start {offer.startPriceEur !== null ? eur(offer.startPriceEur) : '–'}
-            {offer.bestOffer
-              ? ', mit Preisvorschlag'
-              : offer.buyNowPriceEur !== null && `, Sofort-Kaufen ${eur(offer.buyNowPriceEur)}`}
-            , {offer.durationDays} Tage
-          </dd>
+          {offer.format === 'fixedPrice' ? (
+            <>
+              <dt>Festpreis</dt>
+              <dd>
+                Sofort-Kaufen {offer.buyNowPriceEur !== null ? eur(offer.buyNowPriceEur) : '–'},
+                Preisvorschläge{' '}
+                {offer.startPriceEur !== null ? `ab ${eur(offer.startPriceEur)}` : 'in jeder Höhe'},
+                läuft bis zum Verkauf
+              </dd>
+            </>
+          ) : (
+            <>
+              <dt>Auktion</dt>
+              <dd>
+                Start {offer.startPriceEur !== null ? eur(offer.startPriceEur) : '–'}
+                {offer.buyNowPriceEur !== null &&
+                  `, Sofort-Kaufen ${eur(offer.buyNowPriceEur)}`}, {offer.durationDays} Tage
+              </dd>
+            </>
+          )}
           <dt>Versand</dt>
           <dd>
             {tiers.length > 0
@@ -319,7 +331,7 @@ export function SummaryStep({
                 disabled={busy !== null}
                 onClick={() =>
                   window.confirm(
-                    'Jetzt online stellen? Die Auktion läuft dann sofort und ist für alle sichtbar.'
+                    'Jetzt online stellen? Das Angebot läuft dann sofort und ist für alle sichtbar.'
                   ) && run('Angebot wird online gestellt', () => api.publishNow(offer.id))
                 }
               >

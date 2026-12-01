@@ -5,6 +5,7 @@ import type {
   Comp,
   AppConfig,
   DurationDays,
+  ListingFormat,
   EbayCategory,
   ListingText,
   Offer,
@@ -201,7 +202,7 @@ export async function registerIpc(): Promise<void> {
     const today = new Date().toISOString().slice(0, 10)
     const shipBy =
       config.lastShipByDate && config.lastShipByDate >= today ? config.lastShipByDate : null
-    return store.createOffer(config.lastDurationDays, shipBy, config.lastBestOffer)
+    return store.createOffer(config.lastDurationDays, shipBy, config.lastFormat)
   })
   ipcMain.handle(IPC.saveOffer, (_event, offer: Offer): Promise<Offer> => store.saveOffer(offer))
   ipcMain.handle(IPC.deleteOffer, (_event, id: string): Promise<void> => store.deleteOffer(id))
@@ -285,8 +286,11 @@ export async function registerIpc(): Promise<void> {
     return next
   })
 
-  ipcMain.handle(IPC.rememberBestOffer, async (_event, on: boolean): Promise<AppConfig> => {
-    const next = { ...(await loadConfig()), lastBestOffer: on === true }
+  ipcMain.handle(IPC.rememberFormat, async (_event, format: ListingFormat): Promise<AppConfig> => {
+    const next: AppConfig = {
+      ...(await loadConfig()),
+      lastFormat: format === 'fixedPrice' ? 'fixedPrice' : 'auction'
+    }
     await saveConfig(next)
     return next
   })

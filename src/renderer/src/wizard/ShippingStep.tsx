@@ -38,8 +38,9 @@ function fmt(date: Date): string {
 /** Versand (Ids 8, 26): size, the shipping options, pickup, and the ship-by calendar. */
 export function ShippingStep({ offer, onChange }: Props): React.JSX.Element {
   const today = new Date()
-  const auctionEnd = expectedAuctionEnd(today, offer.durationDays)
-  const auctionEndIso = isoDate(auctionEnd)
+  // A fixed-price listing has no end (Id 34): it can sell on any day until I end it.
+  const auctionEnd =
+    offer.format === 'fixedPrice' ? null : expectedAuctionEnd(today, offer.durationDays)
   const handlingDays = offer.shipByDate
     ? handlingDaysFor(today, parseIsoDate(offer.shipByDate))
     : null
@@ -136,10 +137,22 @@ export function ShippingStep({ offer, onChange }: Props): React.JSX.Element {
           <p>
             Frühestmöglicher Verkauf: <strong>{fmt(today)}</strong> (Sofort-Kaufen)
             <br />
-            Spätestmöglicher Verkauf: <strong>{fmt(auctionEnd)}</strong> (Auktionsende nach{' '}
-            {offer.durationDays} Tagen)
+            Spätestmöglicher Verkauf:{' '}
+            {auctionEnd ? (
+              <>
+                <strong>{fmt(auctionEnd)}</strong> (Auktionsende nach {offer.durationDays} Tagen)
+              </>
+            ) : (
+              <>
+                <strong>offen</strong> (Festpreis, läuft bis zum Verkauf)
+              </>
+            )}
           </p>
-          <p className="muted">Klick den Tag, an dem du das Paket abgeben kannst.</p>
+          <p className="muted">
+            {auctionEnd
+              ? 'Klick den Tag, an dem du das Paket abgeben kannst.'
+              : 'Klick den Tag, an dem du das Paket abgeben könntest, wenn es heute verkauft würde. Die Bearbeitungszeit daraus gilt für jeden späteren Verkauf genauso.'}
+          </p>
           {offer.shipByDate && (
             <p className={handlingDays === null ? 'error' : ''}>
               {handlingDays === null
@@ -152,7 +165,9 @@ export function ShippingStep({ offer, onChange }: Props): React.JSX.Element {
           value={offer.shipByDate}
           marks={{
             [isoDate(today)]: 'Frühestmöglicher Verkauf (Sofort-Kaufen)',
-            [auctionEndIso]: 'Spätestmöglicher Verkauf (Auktionsende)'
+            ...(auctionEnd
+              ? { [isoDate(auctionEnd)]: 'Spätestmöglicher Verkauf (Auktionsende)' }
+              : {})
           }}
           onChange={(iso) => {
             onChange({ ...offer, shipByDate: iso })

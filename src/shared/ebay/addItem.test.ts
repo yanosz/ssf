@@ -4,8 +4,8 @@ import {
   aspectValues,
   buildAddItemXml,
   buildEndItemXml,
-  listedBuyNowPrice,
-  listingInputFromOffer
+  listingInputFromOffer,
+  pricingFromOffer
 } from './addItem'
 
 const offer = {
@@ -15,6 +15,7 @@ const offer = {
   conditionText: 'Kleiner Fleck',
   ebayCategory: { id: '22416', path: 'Sport > Sonstige' },
   conditionId: '3000',
+  format: 'auction',
   startPriceEur: 20,
   buyNowPriceEur: 50,
   durationDays: 7,
@@ -161,31 +162,71 @@ describe('aspectValues', () => {
   })
 })
 
-describe('Preisvorschlag (Id 34)', () => {
+describe('auction or fixed price with Preisvorschlag (Id 34)', () => {
   const xmlFor = (o: Offer): string =>
     buildAddItemXml(
       'AddItem',
       listingInputFromOffer(o, ['https://img/1.jpg'], setup, new Date(2026, 10, 6), null)
     )
-  it('is off unless I chose it, also for an auction without Sofort-Kaufen', () => {
-    expect(xmlFor(offer)).not.toContain('BestOffer')
-    expect(xmlFor({ ...offer, buyNowPriceEur: null })).not.toContain('BestOffer')
+  const fixed = { ...offer, format: 'fixedPrice' } as Offer
+
+  it('lists an auction with start price, Sofort-Kaufen and duration, without Preisvorschlag', () => {
+    const xml = xmlFor(offer)
+    expect(xml).toContain(
+      '<StartPrice>20.00</StartPrice><BuyItNowPrice>50.00</BuyItNowPrice><ListingType>Chinese</ListingType><ListingDuration>Days_7</ListingDuration>'
+    )
+    expect(xml).not.toContain('BestOffer')
+    expect(xml).not.toContain('<Quantity>')
+    // also not when the auction has no Sofort-Kaufen: eBay would take it, I did not ask for it
+    const bare = xmlFor({ ...offer, buyNowPriceEur: null })
+    expect(bare).not.toContain('BestOffer')
+    expect(bare).not.toContain('<BuyItNowPrice>')
   })
-  it('replaces Sofort-Kaufen and declines proposals below the start price', () => {
-    const chosen = { ...offer, bestOffer: true }
-    expect(listedBuyNowPrice(offer)).toBe(50)
-    expect(listedBuyNowPrice(chosen)).toBeNull()
-    const xml = xmlFor(chosen)
+  it('lists a fixed price with Preisvorschlag: the price, the minimum, until sold', () => {
+    const xml = xmlFor(fixed)
+    expect(xml).toContain(
+      '<StartPrice>50.00</StartPrice>' +
+        '<BestOfferDetails><BestOfferEnabled>true</BestOfferEnabled></BestOfferDetails>' +
+        '<ListingDetails><MinimumBestOfferPrice>20.00</MinimumBestOfferPrice></ListingDetails>' +
+        '<ListingType>FixedPriceItem</ListingType><Quantity>1</Quantity><ListingDuration>GTC</ListingDuration>'
+    )
+    // Sofort-Kaufen as a field of its own exists on auctions only, and so does the duration
     expect(xml).not.toContain('<BuyItNowPrice>')
-    expect(xml).toContain(
-      '<BestOfferDetails><BestOfferEnabled>true</BestOfferEnabled></BestOfferDetails>'
+    expect(xml).not.toContain('Days_')
+  })
+  it('leaves the minimum out when I set none', () => {
+    const xml = xmlFor({ ...fixed, startPriceEur: null })
+    expect(xml).toContain('<BestOfferEnabled>true</BestOfferEnabled>')
+    expect(xml).not.toContain('MinimumBestOfferPrice')
+    expect(xml).not.toContain('<ListingDetails>')
+  })
+  it('keeps the scheduled start for a fixed price', () => {
+    const input = listingInputFromOffer(
+      fixed,
+      [],
+      setup,
+      new Date(2026, 10, 6),
+      '2026-11-27T10:00:00.000Z'
     )
-    expect(xml).toContain(
-      '<ListingDetails><MinimumBestOfferPrice>20.00</MinimumBestOfferPrice></ListingDetails>'
+    expect(buildAddItemXml('AddItem', input)).toContain(
+      '<ListingDuration>GTC</ListingDuration><ScheduleTime>2026-11-27T10:00:00.000Z</ScheduleTime>'
     )
   })
-  it('never goes out next to Sofort-Kaufen, whatever the input says', () => {
-    const input = listingInputFromOffer(offer, [], setup, new Date(2026, 10, 6), null)
-    expect(buildAddItemXml('AddItem', { ...input, bestOffer: true })).not.toContain('BestOffer')
+  it("maps the offer's two prices to the format", () => {
+    expect(pricingFromOffer(offer)).toEqual({
+      format: 'auction',
+      startPriceEur: 20,
+      buyNowPriceEur: 50,
+      durationDays: 7
+    })
+    expect(pricingFromOffer(fixed)).toEqual({ format: 'fixedPrice', priceEur: 50, minOfferEur: 20 })
+  })
+  it('refuses an offer without the price its format needs', () => {
+    expect(pricingFromOffer({ ...offer, startPriceEur: null })).toBeNull()
+    expect(pricingFromOffer({ ...fixed, buyNowPriceEur: null })).toBeNull()
+    expect(() => xmlFor({ ...fixed, buyNowPriceEur: null })).toThrow(/unvollständig/)
+    // the other price is optional in both formats
+    expect(pricingFromOffer({ ...offer, buyNowPriceEur: null })).not.toBeNull()
+    expect(pricingFromOffer({ ...fixed, startPriceEur: null })).not.toBeNull()
   })
 })

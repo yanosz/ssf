@@ -8,7 +8,7 @@ import { writeFileAtomic } from './atomicWrite'
 const DEFAULT_CONFIG: AppConfig = {
   pictureFolder: null,
   lastDurationDays: 7,
-  lastBestOffer: false,
+  lastFormat: 'auction',
   lastShipByDate: null,
   languageToolUrl: null,
   seller: { postalCode: '', city: '' },
@@ -24,8 +24,16 @@ function configFile(): string {
 export async function loadConfig(): Promise<AppConfig> {
   const file = configFile()
   try {
-    const raw = JSON.parse(await fs.readFile(file, 'utf8')) as Partial<AppConfig>
-    return { ...DEFAULT_CONFIG, ...raw, aiModels: resolveAiModels(raw.aiModels) }
+    // `lastBestOffer` is the choice "Preisvorschlag" from before it meant a fixed price (Id 34).
+    const { lastBestOffer, ...raw } = JSON.parse(await fs.readFile(file, 'utf8')) as Partial<
+      AppConfig & { lastBestOffer: boolean }
+    >
+    return {
+      ...DEFAULT_CONFIG,
+      ...(lastBestOffer === true ? { lastFormat: 'fixedPrice' as const } : {}),
+      ...raw,
+      aiModels: resolveAiModels(raw.aiModels)
+    }
   } catch (error) {
     // No file yet is the normal first start. A file that cannot be read is kept as a copy
     // before defaults can be saved over it, so the settings are not silently gone.

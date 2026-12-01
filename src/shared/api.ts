@@ -6,6 +6,7 @@ import type {
   CategoryAspect,
   ConditionOption,
   DurationDays,
+  ListingFormat,
   EbayAuthStatus,
   EbayCategory,
   ListingText,
@@ -72,8 +73,8 @@ export interface Api {
   setAiModel(task: AiTask, model: AiModelId): Promise<AppConfig>
   /** Remembers the auction duration for the next offer. */
   rememberDuration(days: DurationDays): Promise<AppConfig>
-  /** Remembers Preisvorschlag or Sofort-Kaufen for the next offer (Id 34). */
-  rememberBestOffer(on: boolean): Promise<AppConfig>
+  /** Remembers auction or fixed price with Preisvorschlag for the next offer (Id 34). */
+  rememberFormat(format: ListingFormat): Promise<AppConfig>
   /** Remembers the ship-by date for the next offer. */
   rememberShipByDate(iso: string): Promise<AppConfig>
   /** eBay account (Id 10): login window, logout, status, one-time setup, my location. */
@@ -161,7 +162,7 @@ export const IPC = {
   proposePrice: 'offers:propose-price',
   setAiModel: 'config:set-ai-model',
   rememberDuration: 'config:remember-duration',
-  rememberBestOffer: 'config:remember-best-offer',
+  rememberFormat: 'config:remember-format',
   rememberShipByDate: 'config:remember-ship-by-date',
   ebayStatus: 'ebay:status',
   ebayLogin: 'ebay:login',

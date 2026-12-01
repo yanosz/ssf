@@ -15,6 +15,38 @@ export function minBuyNow(startPriceEur: number): number {
   return Math.ceil(startPriceEur * 1.3)
 }
 
+type Prices = Pick<Offer, 'format' | 'startPriceEur' | 'buyNowPriceEur'>
+
+/**
+ * The price a listing cannot do without (Id 34): the start price of an auction, the price of a
+ * fixed-price listing. null while it is missing or not above zero.
+ */
+export function requiredPrice(offer: Prices): number | null {
+  const price = offer.format === 'fixedPrice' ? offer.buyNowPriceEur : offer.startPriceEur
+  return price !== null && price > 0 ? price : null
+}
+
+/**
+ * What is wrong with the prices of the chosen format, in plain German; empty = fine. An auction
+ * needs a start price and, if it has Sofort-Kaufen, that 30 % above it. A fixed-price listing
+ * needs its price, and the minimum for Preisvorschläge, if any, below it (eBay error 22003).
+ */
+export function priceProblems(offer: Prices): string[] {
+  const price = requiredPrice(offer)
+  if (offer.format === 'fixedPrice') {
+    const minOffer = offer.startPriceEur
+    if (price === null) return ['Kein Sofort-Kaufen-Preis.']
+    return minOffer !== null && (minOffer <= 0 || minOffer >= price)
+      ? ['Der Mindestbetrag für Preisvorschläge muss unter dem Sofort-Kaufen-Preis liegen.']
+      : []
+  }
+  if (price === null) return ['Kein Startpreis.']
+  const buyNow = offer.buyNowPriceEur
+  return buyNow !== null && buyNow < minBuyNow(price)
+    ? [`Sofort-Kaufen muss mindestens ${minBuyNow(price)} € sein.`]
+    : []
+}
+
 /**
  * What is still missing or wrong before the listing can be created (Id 9). Empty = ready.
  * Plain German sentences, shown as a list in the Zusammenfassung.
@@ -36,15 +68,6 @@ export function listingProblems(offer: Offer): string[] {
     problems.push(`Pflichtmerkmal „${name}“ fehlt (Schritt Kategorie & Merkmale).`)
   }
   if (!offer.conditionId) problems.push('Kein Zustand gewählt.')
-  if (offer.startPriceEur === null || offer.startPriceEur <= 0) problems.push('Kein Startpreis.')
-  // With Preisvorschlag chosen the Sofort-Kaufen price is not listed (Id 34), so it cannot be wrong.
-  if (
-    !offer.bestOffer &&
-    offer.buyNowPriceEur !== null &&
-    offer.startPriceEur !== null &&
-    offer.buyNowPriceEur < minBuyNow(offer.startPriceEur)
-  ) {
-    problems.push(`Sofort-Kaufen muss mindestens ${minBuyNow(offer.startPriceEur)} € sein.`)
-  }
+  problems.push(...priceProblems(offer))
   return problems
 }
