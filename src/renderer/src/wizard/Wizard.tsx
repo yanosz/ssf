@@ -4,6 +4,8 @@ import { requiredPrice } from '@shared/listingChecks'
 import type { AiTask } from '@shared/ai/models'
 import type { AppConfig, Offer } from '@shared/types'
 import { ModelChoice } from '../components/ModelChoice'
+import { ReviewDialog } from '../components/ReviewDialog'
+import { textChangedSince, useTextReview } from '../hooks/useTextReview'
 import { ConditionStep } from './ConditionStep'
 import { DetailsStep } from './DetailsStep'
 import { ItemStep } from './ItemStep'
@@ -53,6 +55,9 @@ export function Wizard({
     onChange({ ...offer, lastStep: STEPS[index].key })
   }
   const startNow = startIn === step.key
+  // "Text prüfen lassen" (Id 36) runs here, not in the Artikel step, so I can move on meanwhile
+  const textReview = useTextReview(offer, onChange)
+  const review = textReview.review
   const canContinue =
     step.key === 'pictures'
       ? offer.pictureIds.length > 0
@@ -94,6 +99,8 @@ export function Wizard({
             onConfig={onConfig}
             onChange={onChange}
             startNow={startNow}
+            reviewRunning={textReview.running}
+            onReview={() => void textReview.start()}
           />
         ) : step.key === 'details' ? (
           <DetailsStep
@@ -125,8 +132,24 @@ export function Wizard({
           />
         )}
       </div>
+      {review && (review.result || review.error) && (
+        <ReviewDialog
+          text={review.text}
+          result={review.result}
+          error={review.error}
+          changedSince={textChangedSince(review.text, offer)}
+          onApply={textReview.apply}
+          onClose={textReview.discard}
+        />
+      )}
       <footer className="wizard-footer">
         <button onClick={onClose}>Schließen</button>
+        {textReview.running && (
+          <span className="muted review-status">
+            <span className="spinner" aria-hidden="true" />
+            Textprüfung läuft …
+          </span>
+        )}
         <span className="spacer" />
         {nextTask && <ModelChoice task={nextTask} config={config} onConfig={onConfig} compact />}
         <button disabled={stepIndex === 0} onClick={() => goTo(stepIndex - 1)}>

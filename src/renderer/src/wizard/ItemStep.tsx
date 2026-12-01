@@ -3,12 +3,10 @@ import { AI_COST_CAP_USD, formatUsd } from '@shared/ai/cost'
 import { TITLE_MAX, isBundle } from '@shared/ai/draft'
 import type { ResearchState } from '@shared/api'
 import { aiModelLabel } from '@shared/ai/models'
-import { applyReview } from '@shared/ai/review'
-import type { AppConfig, ListingText, Offer, TextReviewResult } from '@shared/types'
+import type { AppConfig, Offer } from '@shared/types'
 import { api } from '../api'
 import { modelChoiceSaved } from '../aiModelSave'
 import { ModelChoice } from '../components/ModelChoice'
-import { ReviewDialog } from '../components/ReviewDialog'
 import { SpellField } from '../components/SpellField'
 
 interface Props {
@@ -18,6 +16,9 @@ interface Props {
   onChange: (offer: Offer) => void
   /** Entered through "Weiter" with the draft due: start it on the model chosen there (Id 35). */
   startNow?: boolean
+  /** "Text prüfen lassen" (Id 36), run by the wizard in the background. */
+  reviewRunning: boolean
+  onReview: () => void
 }
 
 const CONFIDENCE_LABEL = { low: 'unsicher', medium: 'ziemlich sicher', high: 'sicher' } as const
@@ -27,7 +28,9 @@ export function ItemStep({
   config,
   onConfig,
   onChange,
-  startNow = false
+  startNow = false,
+  reviewRunning,
+  onReview
 }: Props): React.JSX.Element {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -68,44 +71,6 @@ export function ItemStep({
 
   const field = (key: 'title' | 'description' | 'categoryPath', value: string): void =>
     onChange({ ...offer, [key]: value })
-
-  // "Text prüfen lassen" (Id 36): the text as it stands in the fields goes to the AI, the
-  // proposal waits in a dialog for my confirmation. The ref holds the newest offer, so the cost
-  // and "Übernehmen" never write back an older state.
-  const [review, setReview] = useState<{
-    text: ListingText
-    result: TextReviewResult | null
-    error: string | null
-  } | null>(null)
-  const reviewRun = useRef(0)
-  const latest = useRef(offer)
-  useEffect(() => {
-    latest.current = offer
-  }, [offer])
-  const startReview = async (): Promise<void> => {
-    const text = {
-      title: offer.title,
-      description: offer.description.trim(),
-      bullets: offer.bullets.map((b) => b.trim()).filter(Boolean)
-    }
-    const runId = ++reviewRun.current
-    setReview({ text, result: null, error: null })
-    try {
-      // on the model I picked last, also when I clicked it a moment ago (Id 35)
-      await modelChoiceSaved()
-      const result = await api.reviewText(offer.id, text)
-      // the call is paid for even when I closed the dialog before the answer came
-      onChange({ ...latest.current, aiCostUsd: result.aiCostUsd })
-      if (reviewRun.current === runId) setReview({ text, result, error: null })
-    } catch (e) {
-      const message = e instanceof Error ? e.message : String(e)
-      if (reviewRun.current === runId) setReview({ text, result: null, error: message })
-    }
-  }
-  const closeReview = (): void => {
-    reviewRun.current++
-    setReview(null)
-  }
 
   return (
     <section className="item-step">
@@ -211,11 +176,15 @@ export function ItemStep({
           Online nachschlagen
         </button>
         <button
-          disabled={busy || (!offer.description.trim() && !offer.bullets.some((b) => b.trim()))}
-          title="Die KI prüft Beschreibung und Stichpunkte und schlägt eine knappere Fassung vor. Du entscheidest, ob du sie übernimmst."
-          onClick={() => void startReview()}
+          disabled={
+            busy ||
+            reviewRunning ||
+            (!offer.description.trim() && !offer.bullets.some((b) => b.trim()))
+          }
+          title="Opus prüft Beschreibung und Stichpunkte im Hintergrund und schlägt eine knappere Fassung vor. Du arbeitest weiter; der Vorschlag erscheint, sobald er da ist, und du entscheidest, ob du ihn übernimmst."
+          onClick={onReview}
         >
-          Text prüfen lassen
+          {reviewRunning ? 'Text wird geprüft …' : 'Text prüfen lassen'}
         </button>
       </div>
       {offer.drafts.length === 0 && !busy && (
@@ -230,25 +199,8 @@ export function ItemStep({
           <span className="muted">mit dem KI-Modell darunter</span>
         </div>
       )}
-      {review && (
-        <ReviewDialog
-          text={review.text}
-          result={review.result}
-          error={review.error}
-          onApply={() => {
-            if (review.result) onChange(applyReview(latest.current, review.result.review))
-            closeReview()
-          }}
-          onClose={closeReview}
-        />
-      )}
       <div className="row ai-line">
-        <ModelChoice
-          task="draft"
-          what="den Entwurf und die Prüfung"
-          config={config}
-          onConfig={onConfig}
-        />
+        <ModelChoice task="draft" what="den Entwurf" config={config} onConfig={onConfig} />
         <span className="spacer" />
         <span className="muted">
           {offer.drafts.length} {offer.drafts.length === 1 ? 'Runde' : 'Runden'}

@@ -919,6 +919,17 @@ button.danger {
   user-select: text;
 }
 
+/* the dialog takes focus itself when it opens (Id 36); no ring around the whole box */
+.review-dialog:focus {
+  outline: none;
+}
+
+/* the review running in the background, shown in the wizard footer in every step */
+.review-status {
+  white-space: nowrap;
+  font-size: 13px;
+}
+
 .review-dialog::backdrop {
   background: rgba(0, 0, 0, 0.3);
 }

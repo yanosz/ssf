@@ -6,9 +6,11 @@ import type { ListingText, TextReviewResult } from '@shared/types'
 interface Props {
   /** The text as it was sent to the review. */
   text: ListingText
-  /** null while the AI is still working. */
+  /** The dialog opens once the answer is there: a result or an error. */
   result: TextReviewResult | null
   error: string | null
+  /** I edited description or bullets while the review ran; "Übernehmen" replaces that. */
+  changedSince: boolean
   onApply: () => void
   onClose: () => void
 }
@@ -17,10 +19,20 @@ interface Props {
  * "Text prüfen lassen" (Id 36): the current text and the AI's proposal side by side. A modal
  * dialog, because the Artikel page has no room left (Id 28). Nothing changes before "Übernehmen".
  */
-export function ReviewDialog({ text, result, error, onApply, onClose }: Props): React.JSX.Element {
+export function ReviewDialog({
+  text,
+  result,
+  error,
+  changedSince,
+  onApply,
+  onClose
+}: Props): React.JSX.Element {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     ref.current?.showModal()
+    // It opens while I may be typing elsewhere: focus the dialog, not its first button, so a
+    // space or Enter meant for a field does not discard the proposal.
+    ref.current?.focus()
   }, [])
 
   const proposal = result?.review
@@ -31,6 +43,7 @@ export function ReviewDialog({ text, result, error, onApply, onClose }: Props): 
   return (
     <dialog
       ref={ref}
+      tabIndex={-1}
       className="review-dialog"
       aria-label="Text prüfen"
       onCancel={(event) => {
@@ -40,13 +53,13 @@ export function ReviewDialog({ text, result, error, onApply, onClose }: Props): 
       }}
     >
       <h3>Textprüfung</h3>
-      {!result && !error && (
-        <p>
-          <span className="spinner" />
-          Die KI prüft Beschreibung und Stichpunkte …
+      {error && <p className="error">Prüfung fehlgeschlagen: {error}</p>}
+      {result && changedSince && (
+        <p className="error">
+          Du hast Beschreibung oder Stichpunkte geändert, während die KI geprüft hat. Links steht
+          der geprüfte Text; „Übernehmen“ ersetzt auch deine Änderungen.
         </p>
       )}
-      {error && <p className="error">Prüfung fehlgeschlagen: {error}</p>}
       {result && (
         <p className="review-note">
           {result.review.note}{' '}
@@ -103,15 +116,13 @@ export function ReviewDialog({ text, result, error, onApply, onClose }: Props): 
               </p>
             </>
           ) : (
-            <p className="muted">{error ? 'Kein Vorschlag.' : 'Kommt gleich …'}</p>
+            <p className="muted">Kein Vorschlag.</p>
           )}
         </div>
       </div>
       <div className="row">
         <span className="spacer" />
-        <button onClick={onClose}>
-          {result ? 'Verwerfen' : error ? 'Schließen' : 'Abbrechen'}
-        </button>
+        <button onClick={onClose}>{result ? 'Verwerfen' : 'Schließen'}</button>
         <button className="primary" disabled={!result} onClick={onApply}>
           Übernehmen
         </button>

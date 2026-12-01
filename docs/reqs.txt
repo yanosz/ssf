@@ -1072,7 +1072,8 @@ quality. Opus stays the default everywhere.
 
 - One choice per wizard step, as radio buttons in that step, on one line (Id 28):
   - Artikel: the draft (identification, title, text, every correction round).
-    It also covers the text review "Text prüfen lassen" (Id 36) [2026-12-01].
+    The text review "Text prüfen lassen" (Id 36) always runs on Opus [changed 2026-12-01, it
+    first used this choice too].
   - Kategorie & Merkmale: eBay's category and item specifics.
   - Preis: the price proposal.
   - Zusammenfassung: the set of pictures.
@@ -1264,6 +1265,18 @@ typical but not fixed: the Carrera set has many real details, the trisuit's deta
   they stand in the fields (unsaved edits included) to the AI and shows the answer as a
   proposal. Nothing changes before I click "Übernehmen"; "Verwerfen" (or Escape) leaves
   everything as it was. After "Übernehmen" the fields hold the new text and stay editable.
+- In the background [changed 2026-12-01, Jan: "I don't want to wait for the review of
+  description. Do the review using opus in background. Present me the review when ready"; it
+  first opened the dialog at once with a spinner, and only "Abbrechen" was possible]: the click
+  starts the review and nothing blocks. The button reads "Text wird geprüft …" and is disabled,
+  the wizard footer shows "Textprüfung läuft …" in every step, and I can edit, correct the
+  draft or go on to other steps. The review lives in the wizard, so leaving the Artikel step does
+  not lose it; closing the wizard does (the call still finishes and is counted). When the answer
+  is there, the dialog opens by itself in whatever step I am; a failed call opens it with the
+  error. The dialog takes the focus itself, not its first button, so a key meant for a field
+  does not discard the proposal. If I changed description or bullets meanwhile, the dialog says
+  so above the columns: "Jetzt" is the text that was reviewed, and "Übernehmen" replaces my
+  newer edits too. Still started by a click only (Id 35).
 - The proposal is a modal dialog (the Artikel page has no room left, Id 28): the current text
   ("Jetzt") and the proposal ("Vorschlag") side by side; lines that go away or change are
   struck through on the left, new or reworded ones marked on the right, with the count of
@@ -1309,11 +1322,11 @@ typical but not fixed: the Carrera set has many real details, the trisuit's deta
 - Text only, no pictures: the review may not add facts, so it does not need them, and pictures
   are most of a draft's cost. It gets identification, title, eBay's condition value, my
   condition text, the item specifics (only to judge repetition), description and bullets.
-- Model: the Artikel step's choice (Id 33, task "draft"), labelled "KI-Modell für den Entwurf
-  und die Prüfung"; the review only starts on a click, so I can pick the model right before.
-  Effort "medium", as for the draft. The cost cap (Id 23) is checked first; the call's cost is
-  added to the offer at the prices of the model that answered. "Abbrechen" while it runs closes
-  the dialog; the call still finishes and is counted.
+- Model: always Opus (REVIEW_MODEL in src/shared/ai/review.ts) [changed 2026-12-01, was the
+  Artikel step's choice, Id 33 task "draft"]: Haiku dropped facts and split bullets (measured
+  below) and an Opus review costs 0.05-0.07 USD. The Artikel step's model line reads "KI-Modell
+  für den Entwurf" again. Effort "medium", as for the draft. The cost cap (Id 23) is checked
+  first; the call's cost is added to the offer at Opus prices.
 - Measured 2026-12-01 in a second instance on copies of the trisuit and the Carrera set, with
   the final prompt (one run per model): Opus 4,900-5,200 input and 1,600-2,200 output tokens,
   0.05-0.07 USD per review (eBay's text added about 1,000 input tokens and the remarks some

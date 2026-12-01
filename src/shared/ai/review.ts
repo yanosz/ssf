@@ -2,12 +2,16 @@ import { z } from 'zod'
 import { PRIVATE_SALE_LINE, SCOPE_LINE } from '../listingText'
 import type { ListingText, Offer, TextReview } from '../types'
 import { DESCRIPTION_MAX } from './draft'
+import type { AiModelId } from './models'
 
 /**
  * The editorial review of the listing text (docs/reqs.txt Id 36): on my click the AI checks the
  * description and the bullet points against the criteria below and proposes a better version.
  * Text only: the review selects, merges and rewords, it never adds facts, so it needs no pictures.
  */
+
+/** Always Opus, whatever the draft runs on: it runs in the background and costs cents (Id 36). */
+export const REVIEW_MODEL: AiModelId = 'claude-opus-5-5'
 
 /** A bullet point a buyer reads at a glance, one line in the listing. A guide for the model. */
 export const BULLET_MAX = 80

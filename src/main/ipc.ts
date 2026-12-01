@@ -19,6 +19,7 @@ import { chooseCategory } from './ai/category'
 import { requestDraft } from './ai/draft'
 import { proposePriceWithAi } from './ai/price'
 import { requestTextReview } from './ai/review'
+import { REVIEW_MODEL } from '@shared/ai/review'
 import { authStatus, finishBrowserLogin, login, loginInBrowser, logout } from './ebay/auth'
 import { searchComps } from './ebay/browse'
 import { createScheduledListing, discardListing, publishNow, refreshStatuses } from './ebay/listing'
@@ -356,7 +357,7 @@ export async function registerIpc(): Promise<void> {
               (c) => c.id === offer.conditionId
             )?.name ?? null)
           : null
-      const model = (await loadConfig()).aiModels.draft
+      const model = REVIEW_MODEL
       const { review, usage } = await requestTextReview(
         text,
         {
