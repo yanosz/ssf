@@ -56,6 +56,8 @@ pnpm is installed in `~/.local/bin` (not on the default PATH of non-interactive 
 
 - `pnpm install` - install dependencies (downloads Electron)
 - `pnpm dev` - run the app with hot reload
+- `./run [production|sandbox]` - how Jan starts the app; all output (main process console) goes
+  to `log.txt` in the repo root, the previous run's to `log.old.txt`. "Check log" means read those.
 - `pnpm test` / `pnpm test:watch` - Vitest unit tests (`src/**/*.test.ts`)
 - `pnpm lint`, `pnpm typecheck`, `pnpm format`
 - `pnpm check` - lint + typecheck + test; run before every commit

@@ -3,6 +3,8 @@ dist/
 out/
 .eslintcache
 *.log*
+log.txt
+log.old.txt
 .env
 .env.*
 !.env.example

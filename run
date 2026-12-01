@@ -13,4 +13,8 @@ esac
 cd "$(dirname "$0")" || exit 1
 # pnpm lives in ~/.local/bin on the Linux dev box
 PATH="$HOME/.local/bin:$PATH"
-EBAY_ENV="$env" exec pnpm dev
+# All output goes to log.txt instead of the terminal, so it can be read later ("check log").
+# The previous run's log stays as log.old.txt, so a restart does not wipe an error.
+[ -f log.txt ] && mv log.txt log.old.txt
+echo "SSF starting ($env), log: $(pwd)/log.txt"
+EBAY_ENV="$env" exec pnpm dev >log.txt 2>&1
