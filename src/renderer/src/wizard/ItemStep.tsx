@@ -181,7 +181,7 @@ export function ItemStep({
             reviewRunning ||
             (!offer.description.trim() && !offer.bullets.some((b) => b.trim()))
           }
-          title="Opus prüft Beschreibung und Stichpunkte im Hintergrund und schlägt eine knappere Fassung vor. Du arbeitest weiter; der Vorschlag erscheint, sobald er da ist, und du entscheidest, ob du ihn übernimmst."
+          title="Läuft nach jedem Entwurf von selbst. Erneut prüfen, z.B. nach eigenen Änderungen: Opus prüft im Hintergrund, der Vorschlag erscheint, sobald er da ist, und du entscheidest, ob du ihn übernimmst."
           onClick={onReview}
         >
           {reviewRunning ? 'Text wird geprüft …' : 'Text prüfen lassen'}

@@ -1276,7 +1276,17 @@ typical but not fixed: the Carrera set has many real details, the trisuit's deta
   error. The dialog takes the focus itself, not its first button, so a key meant for a field
   does not discard the proposal. If I changed description or bullets meanwhile, the dialog says
   so above the columns: "Jetzt" is the text that was reviewed, and "Übernehmen" replaces my
-  newer edits too. Still started by a click only (Id 35).
+  newer edits too.
+- Starts by itself when text is there [changed 2026-12-01, Jan: "why does prüfen take so long?
+  I said: Do it in background, when text is there", then "repeat when text corrected"]: Opus
+  needs a while for a review (1,600-2,200 output tokens, thinking included), so waiting for it
+  after a click is still waiting. Every new draft round starts a review of its text right away:
+  the first draft, each "Korrigieren", a page taken over from "Online nachschlagen". A review
+  still running for an older round is dropped (its cost counts). Opening an offer that already
+  has drafts starts nothing, and nothing starts over the cost cap (Id 23). My own edits in the
+  fields start nothing; the button reviews them on demand. This is an exception to Id 35: the
+  review has no model choice, so there is nothing to confirm. Cost: about 0.06 USD per draft
+  round on top of the draft.
 - The proposal is a modal dialog (the Artikel page has no room left, Id 28): the current text
   ("Jetzt") and the proposal ("Vorschlag") side by side; lines that go away or change are
   struck through on the left, new or reworded ones marked on the right, with the count of

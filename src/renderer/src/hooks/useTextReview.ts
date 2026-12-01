@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { AI_COST_CAP_USD } from '@shared/ai/cost'
 import { applyReview } from '@shared/ai/review'
 import type { ListingText, Offer, TextReviewResult } from '@shared/types'
 import { api } from '../api'
@@ -11,9 +12,10 @@ export interface TextReviewState {
 }
 
 /**
- * "Text prüfen lassen" (Id 36) in the background: the click sends the text as it stands in the
- * fields and I keep working, also in other steps; the proposal waits for my confirmation once it
- * is there. Lives in the wizard, so leaving the Artikel step does not lose it. The ref holds the
+ * "Text prüfen lassen" (Id 36) in the background: it starts by itself after every draft round
+ * (first draft, correction, research) and on the button, with the text as it stands in the
+ * fields. I keep working, also in other steps; the proposal waits for my confirmation once it is
+ * there. Lives in the wizard, so leaving the Artikel step does not lose it. The ref holds the
  * newest offer, so the cost and "Übernehmen" never write back an older state.
  */
 export function useTextReview(
@@ -52,6 +54,20 @@ export function useTextReview(
       if (run.current === runId) setReview({ text, result: null, error: message })
     }
   }
+  // A new draft round brings new text: review it right away, a running review of the older text
+  // is dropped (its cost still counts). Opening an offer that already has drafts starts nothing.
+  const rounds = useRef(offer.drafts.length)
+  useEffect(() => {
+    const now = offer.drafts.length
+    const newRound = now > rounds.current
+    rounds.current = now
+    const current = latest.current
+    const hasText = current.description.trim() !== '' || current.bullets.some((b) => b.trim())
+    // over the cost cap the call would only fail; the button still says why
+    if (newRound && hasText && current.aiCostUsd < AI_COST_CAP_USD) void start()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [offer.drafts.length])
+
   const discard = (): void => {
     run.current++
     setReview(null)
