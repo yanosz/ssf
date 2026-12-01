@@ -45,6 +45,9 @@ Trading API `UploadSiteHostedPictures` or Media API, to be checked in the next s
 - `GET /buy/browse/v1/item_summary/search?q=...&filter=conditionIds:{...}&sort=price`
   with header `X-EBAY-C-MARKETPLACE-ID: EBAY_DE`. Scope `https://api.ebay.com/oauth/api_scope`
   via client-credentials token (no user login).
+- `sort=price` orders by item price plus shipping, not by `price` alone. Each summary carries
+  `shippingOptions[].shippingCost` (`{value, currency}`, `0.00` for free shipping), with or
+  without a delivery location in `X-EBAY-C-ENDUSERCTX` (checked in production, 2026-12-01).
 - Returns _active_ listings only. Sold prices need the Marketplace Insights API, which is limited
   release. So "comps" = cheapest active listings in the same condition.
 

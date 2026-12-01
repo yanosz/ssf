@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { findComps, searchWords } from './comps'
+import { cheapestShippingEur, compLine, findComps, searchWords } from './comps'
 import type { Comp } from './types'
 
 const comps = (n: number): Comp[] =>
@@ -64,5 +64,44 @@ describe('findComps', () => {
     expect(await findComps('  ', search)).toEqual({ query: '', comps: [] })
     expect(asked).toEqual([])
     expect((await findComps('Stronghold', search)).query).toBe('Stronghold')
+  })
+})
+
+describe('cheapestShippingEur', () => {
+  it('takes the cheapest cost eBay names, free shipping included', () => {
+    expect(
+      cheapestShippingEur([
+        { shippingCost: { value: '5.95', currency: 'EUR' } },
+        { shippingCost: { value: '1.80', currency: 'EUR' } }
+      ])
+    ).toBe(1.8)
+    expect(cheapestShippingEur([{ shippingCost: { value: '0.00', currency: 'EUR' } }])).toBe(0)
+  })
+
+  it('is undefined when eBay names no cost in EUR', () => {
+    expect(cheapestShippingEur(undefined)).toBeUndefined()
+    expect(cheapestShippingEur([{}])).toBeUndefined()
+    expect(
+      cheapestShippingEur([{ shippingCost: { value: '4.00', currency: 'USD' } }])
+    ).toBeUndefined()
+  })
+})
+
+describe('compLine', () => {
+  const comp: Comp = { title: 'I Robot DVD', priceEur: 3, url: 'u', condition: 'Gebraucht' }
+
+  it('names item price, shipping and the total', () => {
+    expect(compLine({ ...comp, shippingEur: 5.95 })).toBe(
+      '- 3.00 EUR + 5.95 EUR Versand = 8.95 EUR | Gebraucht | I Robot DVD'
+    )
+    expect(compLine({ ...comp, shippingEur: 0 })).toBe(
+      '- 3.00 EUR + 0.00 EUR Versand = 3.00 EUR | Gebraucht | I Robot DVD'
+    )
+  })
+
+  it('says so when eBay names no shipping', () => {
+    expect(compLine({ ...comp, condition: null })).toBe(
+      '- 3.00 EUR, Versand unbekannt oder nur Abholung | ? | I Robot DVD'
+    )
   })
 })

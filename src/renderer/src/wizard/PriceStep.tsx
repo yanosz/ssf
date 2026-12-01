@@ -90,6 +90,13 @@ export function PriceStep({ offer, config, onConfig, onChange }: Props): React.J
           {offer.comps.map((c) => (
             <li key={c.url} className="row">
               <span className="price">{eur(c.priceEur)}</span>
+              <span className="muted shipping">
+                {c.shippingEur === undefined
+                  ? ''
+                  : c.shippingEur === 0
+                    ? 'Versand gratis'
+                    : `+ ${eur(c.shippingEur)} Versand`}
+              </span>
               <a href={c.url} target="_blank" rel="noreferrer">
                 {c.title}
               </a>
@@ -103,7 +110,7 @@ export function PriceStep({ offer, config, onConfig, onChange }: Props): React.J
       {proposal && (
         <p className="muted">
           KI-Vorschlag: Startpreis {eur(proposal.startPriceEur)}, geschätzter Marktwert{' '}
-          {eur(proposal.marketValueEur)}. {proposal.reasoning}
+          {eur(proposal.marketValueEur)} (beides ohne Versand). {proposal.reasoning}
         </p>
       )}
       <label>

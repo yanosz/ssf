@@ -9,6 +9,33 @@ export function searchWords(title: string): string[] {
   return title.replace(/[(),]/g, ' ').split(/\s+/).filter(Boolean)
 }
 
+/** A shipping option of a listing as the Browse API returns it. */
+export interface EbayShippingOption {
+  shippingCost?: { value: string; currency: string }
+}
+
+/** The cheapest shipping cost eBay names for a listing; undefined when it names none. */
+export function cheapestShippingEur(options: EbayShippingOption[] | undefined): number | undefined {
+  const costs = (options ?? [])
+    .filter((o) => o.shippingCost?.currency === 'EUR')
+    .map((o) => Number(o.shippingCost!.value))
+    .filter((cost) => Number.isFinite(cost))
+  return costs.length > 0 ? Math.min(...costs) : undefined
+}
+
+/**
+ * A comp as the price AI reads it (Id 7): item price, shipping and the total a buyer compares.
+ * Sellers move part of the price into the shipping (3 EUR + 5.95 EUR), so the item price alone
+ * misleads, most of all for cheap things.
+ */
+export function compLine(comp: Comp): string {
+  const price =
+    comp.shippingEur === undefined
+      ? `${comp.priceEur.toFixed(2)} EUR, Versand unbekannt oder nur Abholung`
+      : `${comp.priceEur.toFixed(2)} EUR + ${comp.shippingEur.toFixed(2)} EUR Versand = ${(comp.priceEur + comp.shippingEur).toFixed(2)} EUR`
+  return `- ${price} | ${comp.condition ?? '?'} | ${comp.title}`
+}
+
 export interface CompSearch {
   /** The words that were searched for; shown in the Preis step. */
   query: string

@@ -384,6 +384,12 @@ button.danger {
   font-variant-numeric: tabular-nums;
 }
 
+.comps .shipping {
+  min-width: 105px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
 .comps a {
   color: var(--color-link);
   text-decoration: none;

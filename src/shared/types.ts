@@ -68,7 +68,10 @@ export interface ConditionOption {
 /** A comparable active listing on ebay.de (Browse API), for the price step (Id 7). */
 export interface Comp {
   title: string
+  /** The item price, without shipping. */
   priceEur: number
+  /** The cheapest shipping eBay names for the listing; absent when it names none (pickup only). */
+  shippingEur?: number
   url: string
   condition: string | null
 }
