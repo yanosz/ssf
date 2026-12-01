@@ -894,6 +894,8 @@ button.danger {
 /* "Text prüfen lassen" (Id 36): current text and proposal side by side, over the Artikel page,
    which has no room left (Id 28). */
 .review-dialog {
+  /* base.css resets margins; a modal dialog centres itself with auto margins */
+  margin: auto;
   width: min(960px, calc(100vw - 48px));
   max-height: calc(100vh - 48px);
   overflow-y: auto;

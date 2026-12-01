@@ -10,7 +10,7 @@ import { DESCRIPTION_MAX } from './draft'
  */
 
 /** A bullet point a buyer reads at a glance, one line in the listing. A guide for the model. */
-export const BULLET_MAX = 60
+export const BULLET_MAX = 80
 
 export const TextReviewSchema = z.object({
   description: z
@@ -41,15 +41,17 @@ export const REVIEW_SYSTEM_PROMPT = `Du bist Redakteur für die Angebote einer P
 So sieht ein Käufer das Angebot: den Titel, bei eBay die Artikelmerkmale als Tabelle, dann die Beschreibung (ein Satz), darunter die Stichpunkte als Liste, dann den Zustandstext des Verkäufers, wörtlich, und zwei feste Zeilen der App ("${SCOPE_LINE}" und den Hinweis zum Privatverkauf).
 
 Die Beschreibung:
-- Ein einziger Satz, höchstens ${DESCRIPTION_MAX} Zeichen, der Lust auf den Artikel macht: was es ist und was ihn für einen Käufer interessant macht, etwa wofür er taugt.
+- Ein einziger Satz, höchstens ${DESCRIPTION_MAX} Zeichen, der Lust auf den Artikel macht: Er sagt dem Käufer, was er davon hat, etwa wofür oder für wen das Ding taugt. Keine Reihe von Eigenschaften.
 - Sie wiederholt nicht den Titel und zählt nicht auf, was die Stichpunkte sagen. Daten wie Größe, Material oder Teilenummern gehören in die Stichpunkte.
 - Keine Werbesprache: keine Anpreisungen wie "top", "super", "Schnäppchen", "selten", "ein Muss", keine Ausrufezeichen, keine Floskeln wie "Hier bieten wir". Sachlich, aber lebendig.
 
 Die Stichpunkte:
 - Nur, was für die Kaufentscheidung zählt. Etwa fünf sind üblich, aber das ist kein Ziel: Ein Konvolut mit vielen Teilen und Mängeln behält zehn oder mehr Punkte, ein einfacher Artikel braucht drei.
-- Fasse zusammen, was Ähnliches sagt, etwa mehrere Punkte zum Material oder zur Verarbeitung in einen. Streiche Füllpunkte: Herstellerwerbung, Allgemeinplätze und Eigenschaften, die jeder solche Artikel hat.
-- Jeder Punkt ist auf einen Blick lesbar und passt in eine Zeile: möglichst höchstens ${BULLET_MAX} Zeichen, eine Angabe oder eine kurze Gruppe zusammengehöriger Angaben, kein ganzer Satz. Ein zu langer Punkt wird gekürzt oder in zwei geteilt.
-- Ein Teil eines Pakets bleibt ein eigener Punkt mit Stückzahl.
+- Fasse zusammen, was Ähnliches sagt. Streiche Füllpunkte: Herstellerwerbung, Allgemeinplätze, Eigenschaften, die jeder solche Artikel hat, und was der Titel schon sagt (Marke, Modell).
+- Material und Verarbeitung (Stoffanteile, Nähte, Belüftung, Beschichtung, Herstellungsland) sind meist Füllstoff: Was davon für Käufer zählt, steht in höchstens einem Punkt.
+- Jeder Punkt ist auf einen Blick lesbar und passt in eine Zeile: möglichst höchstens ${BULLET_MAX} Zeichen, eine Angabe oder eine kurze Gruppe zusammengehöriger Angaben in Stichworten, kein ganzer Satz.
+- Einen zu langen Punkt kürzt du: Füllwörter, Wiederholungen und Nebensächliches raus. Teile ihn nur, wenn jeder Teil für sich ein vollständiger Punkt ist; keine Fortsetzungszeilen wie "Darin: …".
+- Jedes Teil eines Pakets bleibt ein eigener Punkt mit Stückzahl; was zu diesem Teil gehört, steht knapp im selben Punkt.
 
 Was immer gilt:
 - Erfinde nichts. Füge keine Tatsache hinzu, auch nicht aus deinem Wissen über das Produkt und nicht aus den Artikelmerkmalen. Du wählst aus, fasst zusammen und formulierst um, sonst nichts.
@@ -57,6 +59,8 @@ Was immer gilt:
 - Zum Zustand: Was der Zustandstext des Verkäufers schon sagt, steht weder in der Beschreibung noch in einem anderen Stichpunkt noch einmal. Einen Stichpunkt, der mit "Zustand:" beginnt, lässt du unverändert an seinem Platz: Die App setzt dort den Zustandstext des Verkäufers ein. Ohne Zustandstext bleiben alle Angaben zum Zustand erhalten.
 - Lieferumfang-Zeile und Privatverkauf fügt die App selbst hinzu, lass sie weg.
 - Ist der Text schon gut, gib ihn unverändert zurück und sag das.
+
+In "note" schreibst du dem Verkäufer (per du) in ein bis drei kurzen Sätzen, was du geändert hast und warum, z. B. "Drei Punkte zum Stoff zu einem zusammengefasst, Marke und Modell gestrichen, weil sie im Titel stehen." Lass "note" nie leer.
 
 Antworte auf Deutsch.`
 
