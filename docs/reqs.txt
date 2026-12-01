@@ -128,10 +128,12 @@ Name: Item identification and offer drafting [decided]
   - Merge: eBay-named values replace mine of the same name (case does not matter), the AI's
     other specifics stay as extra information for buyers, the EAN from the barcode (Id 31)
     stays exactly as it is; eBay's specifics first in eBay's order, then the rest.
-  - When: after every draft round once the offer has an eBay category (also when I picked it,
-    since a round replaces the specifics), right after I pick another category by hand, and
-    on "Merkmale von der KI ausfüllen lassen" in Kategorie & Merkmale. A failure there never
-    fails the round; eBay's own check still catches a gap.
+  - When [changed 2026-12-01, Id 35]: only on a click, together with the category when I
+    enter Kategorie & Merkmale through "Weiter" (or its button "Kategorie und Merkmale
+    vorschlagen lassen"), and on "Merkmale von der KI ausfüllen lassen". Before, it ran after
+    every draft round and right after I picked another category, on whatever model was chosen
+    last. A failed fill keeps the category and the step says so; eBay's own check still
+    catches a gap.
   - The offer remembers the required names of its category (`requiredAspects`); the
     Zusammenfassung lists each missing or empty one ("Pflichtmerkmal „Produktart“ fehlt") and
     blocks "Bei eBay anlegen". Offers from before (the Adobe Flash draft) learn the list when
@@ -150,7 +152,8 @@ Name: Item identification and offer drafting [decided]
   passes. An offer in a category without required specifics (the DFB glasses) passes before
   and after. Not verified: the round and the buttons in the running app.
 - Category mapping detail [decided 2026-10-28, changed the same day]: the AI returns 2-4
-  category search terms with every draft. After a round the app asks eBay for suggestions with
+  category search terms with every draft. When I ask for the category (Id 35, no longer after
+  every round) the app asks eBay for suggestions with
   the title, those terms and the AI path's last segment, merges them (max 20 candidates) and
   lets the AI pick the best one in a small second call (about 1 cent, counted in the cap),
   unless I picked a category myself. eBay's own first hit alone is weak for niche items: the
@@ -162,7 +165,8 @@ Name: Item identification and offer drafting [decided]
 - Everything AI produces is a proposal shown in the wizard and editable before continuing.
 - The AI also returns a confidence level and open questions (what it could not tell from the
   pictures); the Artikel step shows them so I know what to correct or add [decided 2026-10-28].
-- The Artikel step starts the identification by itself on first entry; no extra click.
+- The first identification starts with the click on "Weiter" in Bilder, which shows the
+  draft's model next to it (Id 35) [changed 2026-12-01, was "by itself on first entry"].
 - Lengths that work on ebay.de [measured 2026-11-29; the AI proposes everything, so it has to
   know them]:
   - Title: limit 80. eBay's Verkäuferportal advises using the 80 characters with the terms
@@ -240,8 +244,9 @@ Name: Pricing [decided]
   Inventory API has no buy-it-now for auctions (spec checked), listings are created with the
   Trading API AddItem instead (Id 9).
 - Instead of Sofort-Kaufen I can choose Preisvorschlag in the Preis step (Id 34).
-- The Preis & Versand step fetches the comps and the proposal by itself on first entry (no
-  click); "Preis neu vorschlagen lassen" repeats it. Comps are the cheapest active listings for
+- The comps and the proposal start with the click on "Weiter" in Zustand, next to the price
+  model (Id 35) [changed 2026-12-01, was "by itself on first entry"]; "Preis neu vorschlagen
+  lassen" repeats it. Comps are the cheapest active listings for
   the title (Browse API, application token). The AI gets identification, bullets, condition,
   shipping cost and comps and returns market value, start price (rounded), whether shipping
   is worth it, and a short reasoning shown in the step [decided 2026-10-28].
@@ -676,8 +681,8 @@ coherent set. (3) Now: the optimisation sits in the last step and proposes one s
 
 - Bilder is pure selection again: click what belongs to the offer, generously. Nothing is
   optimised there and the identification round (Id 5) no longer does any picture work.
-- Zusammenfassung: when I get there and there is no proposal for the current selection, the app
-  asks the AI by itself (one call with all selected pictures and the title, no conversation;
+- Zusammenfassung: when there is no proposal for the current selection, the click on "Weiter"
+  in Versand asks the AI (Id 35; before 2026-12-01 the page asked by itself) (one call with all selected pictures and the title, no conversation;
   src/main/ai/pictures.ts, prompt and schema in src/shared/ai/pictures.ts). The AI does not edit
   pictures, it says what to do with them and the app does the pixel work:
   - the order, best picture first;
@@ -695,7 +700,8 @@ coherent set. (3) Now: the optimisation sits in the last step and proposes one s
   removes a picture; left-out pictures are shown pale with the reason and a click takes them
   back in; "Meine Originale verwenden" switches to the unchanged selection and back; "Neu
   vorschlagen" asks again. If the call fails, the page says so and the originals are used. A
-  changed selection makes the proposal stale and the next visit asks again.
+  changed selection makes the proposal stale; the next "Weiter" from Versand asks again, or
+  "Bilder zusammenstellen lassen" on the page (Id 35).
 - `ebayPictures(offer)` (src/shared/pictureVariant.ts, tested) is the one list the page and the
   upload use: the proposed set while it fits the selection and is switched on, otherwise the
   selected pictures as they are; at most 24, which is what eBay takes.
@@ -1031,15 +1037,14 @@ quality. Opus stays the default everywhere.
 
 - One choice per wizard step, as radio buttons in that step, on one line (Id 28):
   - Artikel: the draft (identification, title, text, every correction round).
-  - Kategorie & Merkmale: eBay's category and item specifics, also when they run by
-    themselves after a draft round.
+  - Kategorie & Merkmale: eBay's category and item specifics.
   - Preis: the price proposal.
   - Zusammenfassung: the set of pictures.
 - Models (src/shared/ai/models.ts, list prices per million tokens input / output, read
   2026-11-30): Opus 5.5 4 / 20 USD, Sonnet 5.5 2 / 10, Haiku 5.5 0.10 / 0.50 (five times that
   for a prompt over 100,000 tokens, about 95 pictures).
-- The choice is kept in the config for all offers and counts from the next AI call on. The
-  first draft starts by itself when I enter Artikel, so it runs on what was chosen last.
+- The choice is kept in the config for all offers and counts from the next AI call on. No
+  call starts by itself; "Weiter" shows the next step's choice and starts its call (Id 35).
 - Every draft round records its model; Artikel shows the model of the last round. The cost
   counter uses the prices of the model that answered.
 - Every call names its effort (draft and pictures "medium", which is what Opus does by itself,
@@ -1092,3 +1097,71 @@ rid of a thing that nobody bids on.
   offer: choosing Preisvorschlag hides the price field and keeps its value, the
   Zusammenfassung shows it, a new offer starts with the last choice, and both pages still fit
   the window (Id 28). Not yet seen: a real listing with the Preisvorschlag button on ebay.de.
+
+Id: 35
+Type: use-case
+Name: No AI call starts by itself; "Weiter" confirms the model [decided 2026-12-01]
+
+Reason: "Before any AI lookup that allows to specify a model, I want to click an ok button.
+ATM, the model choice is not of use, because wizard executes the default immediately." The
+first draft, the category and specifics after every draft round, the price and the picture set
+all started on entering a step, on whatever model was chosen last. Then, on the plan with a
+start button inside each step: "let me make the model confirming and moving to the next step
+with just one click."
+
+- Rule: no AI call with a model choice (Id 33) starts by itself. Each starts from a click next
+  to the model it runs on.
+- The click is "Weiter": when the step it leads to still needs its AI result, the footer shows
+  that step's model choice (compact, "KI-Modell: Opus Sonnet Haiku") next to the button, and
+  the button names the call. One click moves on and starts it on the model then selected:
+  - Bilder -> Artikel: "Weiter: Entwurf erstellen lassen" (the draft), when there is no draft.
+  - Artikel -> Kategorie & Merkmale: "Weiter: Kategorie und Merkmale vorschlagen lassen", when
+    there is no category or a draft round came after it was chosen (outdated).
+  - Zustand -> Preis: "Weiter: Preis vorschlagen lassen" (comps and proposal, one action), when
+    there is no proposal.
+  - Versand -> Zusammenfassung: "Weiter: Bilder zusammenstellen lassen", when there is no
+    picture set for the current selection and the offer is not on eBay.
+  When the next step has its result, "Weiter" only moves on, without a model choice. While
+  "Weiter" is disabled (e.g. no title yet) the footer shows neither. Which call is due is
+  `dueAiTask` in src/shared/ai/due.ts (tested); the wizard hands the step a one-time start
+  signal, nothing else starts it.
+- Fallback inside the step, for every other way in (resuming an offer at its last step, a step
+  pill, a failed call): the step shows a start button with its model choice next to it and
+  starts nothing: "Entwurf erstellen lassen" (Artikel, above the model line), "Kategorie und
+  Merkmale vorschlagen lassen" (Kategorie & Merkmale), "Preis vorschlagen lassen" (Preis, in
+  the model line), "Bilder zusammenstellen lassen" (Zusammenfassung, under the pictures; not
+  a primary button there, "Bei eBay anlegen" is the page's main action and works with my
+  original pictures too). The repeat actions stay as they were: Korrigieren, "Übernehmen" in
+  the research window, "Merkmale von der KI ausfüllen lassen", "Preis neu vorschlagen
+  lassen", "Neu vorschlagen".
+- A draft round makes only the draft; the chain of category proposal and specifics fill after
+  every round is gone. The offer notes for how many rounds category and specifics were chosen
+  (`detailsForRound`: set by the AI proposal, the AI fill and my own pick of a category). A
+  later round (Korrigieren, "Übernehmen") makes them outdated: Kategorie & Merkmale says so
+  ("Der Entwurf ist seitdem korrigiert worden; …") and offers the button again; nothing
+  re-runs by itself. Offers from before this change have no mark and are never outdated.
+- The category proposal (AI picks among eBay's suggestions) runs unless I picked the category
+  myself; then the click fills the specifics of my category. A proposal that changes the
+  category resets the condition value (Id 6). eBay's own suggestions still fill the category
+  dropdown without any AI call, but nothing is preselected: the AI pick is one click, and the
+  specifics need it anyway.
+- Picking a category by hand no longer fills the specifics by itself; eBay's required ones
+  show up as empty "Pflicht" rows and "Merkmale von der KI ausfüllen lassen" becomes the
+  primary button while one is empty.
+- Model and click do not race: the model choice is saved asynchronously, so every AI call
+  started from the renderer first waits for the last choice to be saved
+  (src/renderer/src/aiModelSave.ts).
+- Barcode reading and eBay lookups have no model choice and stay automatic.
+- Verified 2026-12-01 in a second instance on copies of the I Robot DVD offer, every model set
+  to Sonnet in the config: for each of the four "Weiter" clicks I picked Haiku in the footer
+  and clicked at once; each call ran on Haiku (draft round recorded Haiku, log lines for the
+  category and specifics on Haiku, price and picture costs at Haiku prices), the draft round
+  left the category empty, and every page fit the window except Preis with eight comps and a
+  five-line AI reasoning, which overflows by 34 px with the layout from before this change
+  too. Resuming copies at Artikel, Kategorie & Merkmale (outdated), Preis and
+  Zusammenfassung started nothing (cost unchanged) and showed the start button with its
+  model; the Artikel and Kategorie & Merkmale buttons then ran on the model picked next to
+  them, and the outdated hint went away. An offer from before this change, resumed at
+  Artikel, showed a plain "Weiter", and Kategorie & Merkmale started nothing. Eight Haiku
+  calls in all, 0.007 USD. Not tried: clicking the Preis and Zusammenfassung start buttons
+  (the same calls as through "Weiter"), and a failed specifics fill.
