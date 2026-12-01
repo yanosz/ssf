@@ -196,7 +196,7 @@ async function typeAd(
       return js<boolean>(`document.querySelector('input[name=priceType]')?.value === 'NEGOTIABLE'`)
     })
   } else {
-    missing.push('Preis (kein Preisvorschlag im Angebot)')
+    missing.push('Preis (keine Preisschätzung im Angebot)')
   }
   // The category's own fields (shipping, condition) exist only once a category is chosen.
   await step('Kategorie', async () => {

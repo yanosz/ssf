@@ -70,7 +70,7 @@ ${compList}`
     ]
   })
   if (!response.parsed_output) {
-    throw new Error(`Kein Preisvorschlag (stop_reason ${response.stop_reason}).`)
+    throw new Error(`Keine Preisschätzung (stop_reason ${response.stop_reason}).`)
   }
   const p = response.parsed_output
   return {
