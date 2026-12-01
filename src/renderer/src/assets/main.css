@@ -899,3 +899,91 @@ button.danger {
 .browser-login input {
   width: 320px;
 }
+
+/* "Text prüfen lassen" (Id 36): current text and proposal side by side, over the Artikel page,
+   which has no room left (Id 28). */
+.review-dialog {
+  /* base.css resets margins; a modal dialog centres itself with auto margins */
+  margin: auto;
+  width: min(960px, calc(100vw - 48px));
+  max-height: calc(100vh - 24px);
+  overflow-y: auto;
+  padding: 14px 20px;
+  color: var(--ev-c-text-1);
+  background: var(--color-background);
+  border: 1px solid var(--ev-c-gray-2);
+  border-radius: 8px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+  font-size: 13px;
+  line-height: 1.45;
+  user-select: text;
+}
+
+.review-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.3);
+}
+
+.review-dialog h3 {
+  font-size: 16px;
+  font-weight: 600;
+  margin: 0 0 8px;
+}
+
+.review-dialog h4 {
+  font-size: 13px;
+  font-weight: 600;
+  margin: 0 0 6px;
+  color: var(--ev-c-text-2);
+}
+
+.review-note {
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--color-background-mute);
+  border-left: 3px solid var(--color-accent);
+}
+
+/* remarks the reviewer could not put into the text: missing facts, doubts, questions */
+.review-comments {
+  margin-top: 8px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--color-background-mute);
+  border-left: 3px solid var(--color-warn);
+}
+
+.review-comments ul {
+  margin: 4px 0 0;
+  padding-left: 20px;
+}
+
+.review-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  margin: 12px 0;
+}
+
+.review-columns p {
+  margin: 0 0 8px;
+}
+
+.review-columns ul {
+  margin: 0 0 8px;
+  padding-left: 20px;
+}
+
+.review-columns li {
+  margin-bottom: 1px;
+}
+
+/* in "Jetzt": what goes away or is reworded; in "Vorschlag": what is new or reworded */
+.review-columns > div:first-child .changed {
+  color: var(--ev-c-text-3);
+  text-decoration: line-through;
+}
+
+.review-columns > div:last-child .changed {
+  background: var(--color-background-mute);
+  box-shadow: -6px 0 0 var(--color-accent);
+}

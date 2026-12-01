@@ -25,6 +25,7 @@ const api: Api = {
   saveOffer: (offer: Offer) => ipcRenderer.invoke(IPC.saveOffer, offer),
   deleteOffer: (offerId) => ipcRenderer.invoke(IPC.deleteOffer, offerId),
   draftOffer: (offerId, feedback) => ipcRenderer.invoke(IPC.draftOffer, offerId, feedback),
+  reviewText: (offerId, text) => ipcRenderer.invoke(IPC.reviewText, offerId, text),
   openResearch: (offerId) => ipcRenderer.invoke(IPC.openResearch, offerId),
   onResearchChanged: (listener) => {
     const handler = (_event: IpcRendererEvent, state: ResearchState | null): void => listener(state)

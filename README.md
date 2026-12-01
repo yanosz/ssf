@@ -39,9 +39,10 @@ pnpm build:mac  # package for macOS
 Wizard steps: Bilder (select pictures generously, click order = picture order) -> Artikel (the
 app reads a product barcode off the pictures if there is one and looks the EAN up on eBay; the AI
 identifies the item and drafts title, bullet points and description; correct it with free-text
-feedback, or look the item up in the research window and hand the product page to the AI) ->
-Kategorie & Merkmale (the AI picks the eBay category and fills eBay's item specifics) -> Zustand
--> Preis -> Versand ->
+feedback, or look the item up in the research window and hand the product page to the AI; "Text
+prüfen lassen" has the AI propose a tighter description and bullet points, which replace yours
+only on "Übernehmen") -> Kategorie & Merkmale (the AI picks the eBay category and fills eBay's
+item specifics) -> Zustand -> Preis -> Versand ->
 Zusammenfassung (the AI proposes the set of pictures for eBay: cut to the article, upright,
 without look-alikes; "Bei eBay anlegen" creates the listing scheduled 21 days ahead; review it
 on eBay, then "Jetzt online stellen" or "Verwerfen"). No AI call starts by itself: when the next

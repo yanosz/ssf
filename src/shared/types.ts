@@ -1,4 +1,4 @@
-import type { AiModels } from './ai/models'
+import type { AiModelId, AiModels } from './ai/models'
 import type { DraftRound } from './ai/draft'
 import type { EbayPicture } from './pictureVariant'
 
@@ -106,6 +106,31 @@ export interface PriceProposal {
   /** Whether offering DHL shipping makes sense at the estimated shipping cost. */
   shippingWorthIt: boolean
   createdAt: string
+}
+
+/**
+ * The AI's editorial review of the listing text (Id 36): a proposal for the description and the
+ * bullet points, a short note on what changed, and remarks that do not belong in the text
+ * (missing facts, doubts, questions, suggestions). Shown for my confirmation, never stored.
+ */
+export interface TextReview {
+  description: string
+  bullets: string[]
+  note: string
+  /** Never part of the listing; may be empty. */
+  comments: string[]
+}
+
+/** The text as it stands in the Artikel fields right now, including unsaved edits. */
+export type ListingText = Pick<Offer, 'title' | 'description' | 'bullets'>
+
+export interface TextReviewResult {
+  review: TextReview
+  /** The model that answered and what the call cost at its prices (Id 23, Id 33). */
+  model: AiModelId
+  costUsd: number
+  /** The offer's AI spend including this review, as saved. */
+  aiCostUsd: number
 }
 
 export const DURATIONS = [1, 3, 5, 7, 10] as const

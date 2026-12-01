@@ -6,15 +6,18 @@ import type {
   AppConfig,
   DurationDays,
   EbayCategory,
+  ListingText,
   Offer,
   Picture,
-  PictureFolderStatus
+  PictureFolderStatus,
+  TextReviewResult
 } from '@shared/types'
 import { loadConfig, saveConfig } from './config'
 import { fillAspectsWithAi } from './ai/aspects'
 import { chooseCategory } from './ai/category'
 import { requestDraft } from './ai/draft'
 import { proposePriceWithAi } from './ai/price'
+import { requestTextReview } from './ai/review'
 import { authStatus, finishBrowserLogin, login, loginInBrowser, logout } from './ebay/auth'
 import { searchComps } from './ebay/browse'
 import { createScheduledListing, discardListing, publishNow, refreshStatuses } from './ebay/listing'
@@ -331,6 +334,42 @@ export async function registerIpc(): Promise<void> {
       aiCostUsd: offer.aiCostUsd + costUsd(usage, model)
     })
   })
+
+  // "Text prüfen lassen" (Id 36): a proposal for description and bullets, applied only on my
+  // confirmation in the renderer. The text comes from the fields, so unsaved edits count too.
+  ipcMain.handle(
+    IPC.reviewText,
+    async (_event, id: string, text: ListingText): Promise<TextReviewResult> => {
+      const offer = await store.getOffer(id)
+      if (offer.aiCostUsd >= AI_COST_CAP_USD) {
+        throw new Error(
+          `Kostenlimit erreicht: ${formatUsd(offer.aiCostUsd)} von ${formatUsd(AI_COST_CAP_USD)} für diesen Artikel.`
+        )
+      }
+      const conditionName =
+        offer.ebayCategory && offer.conditionId
+          ? ((await conditionsForCategory(offer.ebayCategory.id).catch(() => [])).find(
+              (c) => c.id === offer.conditionId
+            )?.name ?? null)
+          : null
+      const model = (await loadConfig()).aiModels.draft
+      const { review, usage } = await requestTextReview(
+        text,
+        {
+          identification: offer.identification,
+          conditionName,
+          conditionText: offer.conditionText,
+          aspects: offer.aspects
+        },
+        model
+      )
+      const cost = costUsd(usage, model)
+      // only the cost is ours to save; the text changes when I confirm the proposal
+      const latest = await store.getOffer(id)
+      const saved = await store.saveOffer({ ...latest, aiCostUsd: latest.aiCostUsd + cost })
+      return { review, model, costUsd: cost, aiCostUsd: saved.aiCostUsd }
+    }
+  )
 
   ipcMain.handle(IPC.searchCategories, (_event, query: string) => suggestCategories(query))
   ipcMain.handle(IPC.getConditions, (_event, categoryId: string) =>
