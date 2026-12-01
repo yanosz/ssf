@@ -199,4 +199,77 @@ In the Trading API `AddItem`:
 
 `VerifyAddItem` on ebay.de: an auction (`Chinese`) with `BuyItNowPrice` and `BestOfferEnabled` fails
 with error 21919483; without `BuyItNowPrice` it passes. `MinimumBestOfferPrice` (declined by eBay
-below it) is accepted at and above the start price. See docs/reqs.txt Id 34.
+below it) is accepted at and above the start price. That was the first design (auction with
+Preisvorschlag); since 2026-12-01 Preisvorschlag is a fixed-price listing, see below and
+docs/reqs.txt Id 34.
+
+## Fixed price with Preisvorschlag (2026-12-01)
+
+Question: can my private account list a fixed-price item with Best Offer on ebay.de, with which
+duration, with the scheduled start, and what are the rules for the minimum? All in production.
+
+Listing durations per format and category (application token). The Trading call
+`GetCategoryFeatures` is gone (HTTP 410, empty body); the Metadata API has the answer:
+
+```sh
+curl -s --compressed "https://api.ebay.com/sell/metadata/v1/marketplace/EBAY_DE/get_listing_type_policies?filter=categoryIds:%7B617%7C183448%7D" \
+  -H "Authorization: Bearer $APP_TOKEN" -H "Accept-Encoding: gzip"
+```
+
+Without the filter: 14,917 categories, every one with `FIXED_PRICE_ITEM: ["GTC"]` and
+`AUCTION: ["DAYS_3","DAYS_5","DAYS_7","DAYS_10"]`. (`Days_1` is not in that list, but VerifyAddItem
+takes a one-day auction without a warning.) `get_negotiated_price_policies` for five of my
+categories: auto accept, auto decline and counter offers all enabled.
+
+The listing, validated with `VerifyAddItem` (creates nothing; never `AddItem` for a test). The
+body is what the app builds (`buildAddItemXml` in src/shared/ebay/addItem.ts) for the I Robot DVD
+offer, category 617; `$TOKEN` is the OAuth user access token:
+
+```sh
+curl -s -X POST https://api.ebay.com/ws/api.dll -H "X-EBAY-API-IAF-TOKEN: $TOKEN" \
+  -H "X-EBAY-API-SITEID: 77" -H "X-EBAY-API-COMPATIBILITY-LEVEL: 1365" \
+  -H "X-EBAY-API-CALL-NAME: VerifyAddItem" -H "Content-Type: text/xml" --data-binary @verify.xml
+```
+
+```xml
+<StartPrice>3.00</StartPrice>
+<BestOfferDetails><BestOfferEnabled>true</BestOfferEnabled></BestOfferDetails>
+<ListingDetails><MinimumBestOfferPrice>1.00</MinimumBestOfferPrice></ListingDetails>
+<ListingType>FixedPriceItem</ListingType><Quantity>1</Quantity>
+<ListingDuration>GTC</ListingDuration>
+<ScheduleTime>2026-12-22T10:51:00.000Z</ScheduleTime>
+```
+
+| Variant                                              | Answer                                                                                                                                         |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| as above (price 3, minimum 1, scheduled +21 days)    | `Ack=Warning`: 21917236 (payouts may be held) and 21920376 "Verkaufsprovision erlassen", the same two as for an auction; InsertionFee 0.50 EUR |
+| without `ScheduleTime`                               | same                                                                                                                                           |
+| without `ListingDetails` (no minimum)                | same: the minimum is optional                                                                                                                  |
+| minimum 3.00 (= price) or 5.00 (above)               | `Failure`, error 22003 "Der Betrag für die automatische Ablehnung darf nicht größer oder gleich dem Betrag des Sofort-Kaufen-Preises sein."    |
+| `ListingDuration` Days_10 or Days_30                 | passes with warning 21920214 "Als Dauer wird bei Festpreisangeboten nur „Bis auf Widerruf“ unterstützt"; eBay sets GTC itself                  |
+| without `Quantity`                                   | passes; the app sends 1 anyway                                                                                                                 |
+| plus `<BestOfferAutoAcceptPrice>2.50</…>`            | passes (in `ListingDetails`); not used by the app                                                                                              |
+| without `BestOfferDetails` (plain fixed price)       | passes                                                                                                                                         |
+| the Lego mask (183448), the trisuit (2918)           | pass (the trisuit with the extra warning 21920277, item specifics renamed)                                                                     |
+| auction, start 1, Sofort-Kaufen 3, Days_10 or Days_1 | passes, InsertionFee 0.50 EUR as before                                                                                                        |
+
+So `AddItem` takes `FixedPriceItem`; `AddFixedPriceItem` is not needed for a single item. eBay's
+help page for sellers (https://www.ebay.de/help/selling/listings/selling-buy-now/preisvorschlge-fr-verkufer?id=4144,
+read 2026-12-01): Preisvorschlag belongs to the "Festpreisformat" with an optional "Mindestbetrag"
+and an optional amount for automatic acceptance; I have 24 hours to answer a proposal; not
+available on auctions with a Sofort-Kaufen price; most buyers need not pay at once when proposing.
+
+What an existing listing is (read-only), used to check what the Lego offer was on eBay:
+
+```sh
+curl -s -X POST https://api.ebay.com/ws/api.dll -H "X-EBAY-API-IAF-TOKEN: $TOKEN" \
+  -H "X-EBAY-API-SITEID: 77" -H "X-EBAY-API-COMPATIBILITY-LEVEL: 1365" \
+  -H "X-EBAY-API-CALL-NAME: GetItem" -H "Content-Type: text/xml" \
+  -d '<?xml version="1.0" encoding="utf-8"?><GetItemRequest xmlns="urn:ebay:apis:eBLBaseComponents"><ItemID>147705075636</ItemID></GetItemRequest>'
+```
+
+Answer: `ListingType` Chinese, `StartPrice` 5.0, `BuyItNowPrice` 20.0, no `BestOfferEnabled`,
+`ListingStatus` Completed, `EndingReason` NotAvailable.
+
+Not done: a real fixed-price listing (`AddItem`), so the Preisvorschlag button on ebay.de and an
+incoming proposal are unseen.

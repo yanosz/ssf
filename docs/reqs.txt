@@ -243,7 +243,10 @@ Name: Pricing [decided]
   requires Sofort-Kaufen at least 30 % above the start price; the step enforces it. Since the
   Inventory API has no buy-it-now for auctions (spec checked), listings are created with the
   Trading API AddItem instead (Id 9).
-- Instead of Sofort-Kaufen I can choose Preisvorschlag in the Preis step (Id 34).
+- Instead of an auction I can choose a fixed price with Preisvorschlag in the Preis step
+  [changed 2026-12-01, Id 34; first built as Preisvorschlag instead of Sofort-Kaufen on the
+  auction]. Everything in this requirement about start price, the 30 % rule and the duration
+  is about the auction.
 - The comps and the proposal start with the click on "Weiter" in Zustand, next to the price
   model (Id 35) [changed 2026-12-01, was "by itself on first entry"]; "Preis neu vorschlagen
   lassen" repeats it. Comps are the cheapest active listings for
@@ -279,7 +282,8 @@ Name: Pricing [decided]
 - Duration: chosen by me per offer in the wizard (eBay options: 1, 3, 5, 7, 10 days), with the
   last used value preselected. Reason: the end date determines when I have to get to the post
   office, and that is hard to plan ahead. Optional: a scheduled start time so the auction ends
-  on a convenient day.
+  on a convenient day. A fixed-price listing (Id 34) has no duration to choose: it runs until
+  it is sold or I end it.
 
 Id: 8
 Type: use-case
@@ -364,7 +368,7 @@ Implementation:
 - The app's offer list shows every scheduled listing with its start date, so nothing goes live
   unnoticed. If I do nothing for 21 days, eBay starts the auction.
 - The Zusammenfassung page [built 2026-10-28] shows on one screen: title, eBay category,
-  condition, auction (start, Sofort-Kaufen, duration), shipping options with the ship-by date
+  condition, auction (start, Sofort-Kaufen, duration) or fixed price (Id 34), shipping options with the ship-by date
   and handling time, the scheduled date, AI cost, the pictures (hero large, variants where
   chosen) and the exact description eBay gets (src/shared/listingText.ts). A completeness
   check lists what is missing in plain German (src/shared/listingChecks.ts, tested); when
@@ -791,6 +795,15 @@ Name: Ship-by date and handling time [decided 2026-10-28, sharpened the same day
 - Default for a new offer is the ship-by date of the last offer, as long as it is today or
   later [added 2026-10-28]; otherwise none.
 - No ship-by date means eBay's default of the listing (3 business days).
+- Fixed price with Preisvorschlag (Id 34) [added 2026-12-01]: the listing has no end, so there
+  is no latest possible sale; it can sell on any day until I end it. The calendar stays, since
+  the handling time is still what eBay needs: the page says "Spätestmöglicher Verkauf: offen",
+  marks only today, and asks for the day I could hand the parcel in if it sold today. The
+  handling time computed from that (business days from today) stands in the listing for every
+  later sale, which the page says. Considered and left out [KISS]: asking for the number of
+  business days directly for fixed-price offers. Mind the remembered ship-by date: a day
+  picked for an auction two weeks away means a long handling time on a listing that may run
+  for months.
 
 Id: 27
 Type: non-functional
@@ -1063,41 +1076,90 @@ quality. Opus stays the default everywhere.
 
 Id: 34
 Type: use-case
-Name: Preisvorschlag (Best Offer) instead of Sofort-Kaufen, my choice [decided 2026-11-30]
+Name: Preisvorschlag (Best Offer): a fixed price that buyers can undercut, my choice per offer [decided 2026-11-30, rewritten 2026-12-01]
 
-A buyer proposes a price, I accept, decline or counter within 24 hours. One more way to get
-rid of a thing that nobody bids on.
+A buyer buys at my Sofort-Kaufen price at once or proposes a lower one; I accept, decline or
+counter within 24 hours. One more way to get rid of a thing that nobody bids on.
 
-- When eBay allows it (ebay.de help page and Trading API reference, read 2026-11-30):
-  - Fixed-price listings: always. The app does not create those (Id 7).
-  - Auctions: only without a Sofort-Kaufen price; a listing has one or the other. With the
-    first bid all open proposals are declined and no new ones are possible (back on if the
-    bid is withdrawn).
-  - Not in Motors, Immobilien and Tickets. Of 14,917 ebay.de categories 14,822 allow it
-    (Metadata API get_negotiated_price_policies), among them all of my offers so far.
-- My choice per offer [decided 2026-11-30, first built as "by itself whenever Sofort-Kaufen is
-  empty", changed the same day: Jan wants to decide]: the Preis step has two radio buttons
-  below the start price, "Sofort-Kaufen" and "Preisvorschlag" (`Offer.bestOffer`).
-  - Sofort-Kaufen: as before, with the price field; an empty field means neither of the two.
-  - Preisvorschlag: the listing goes out without a Sofort-Kaufen price
-    (src/shared/ebay/addItem.ts `listedBuyNowPrice`, tested). The price I or the AI entered
-    stays in the offer, so switching back brings it back, and the 30 % rule is not checked.
-  - The choice of the last offer is preselected for the next one (config `lastBestOffer`),
-    like the duration. First start and older offers: Sofort-Kaufen.
-- Proposals below the start price are declined by eBay itself (MinimumBestOfferPrice = start
-  price): the start price is my minimal tolerable price (Id 7), so there is nothing to
-  answer. No automatic accepting, I decide.
-- The Zusammenfassung shows "mit Preisvorschlag" in the Auktion line.
+History: built 2026-11-30 as an extra of the auction. The Preis step had "Sofort-Kaufen" or
+"Preisvorschlag" below the start price; with Preisvorschlag the auction went out without
+Sofort-Kaufen, with BestOfferEnabled and the start price as the minimum. Jan, 2026-12-01: "when
+selecting Preisvorschlag, Eingabe Startpreis remains. However, it needs Inputs for Sofort Kaufen
+Preis, minimal Preisvorschlag." That is Preisvorschlag as eBay's own selling form has it
+("Stellen Sie Ihren Artikel im Festpreisformat ein. … Preisvorschläge zulassen. Geben Sie den
+Mindestbetrag ein, den Sie akzeptieren.", ebay.de help page id=4144): a fixed-price listing, not
+an auction. The auction that takes Preisvorschläge is gone.
+
+- What eBay allows on ebay.de (checked 2026-12-01 in production; calls and answers in
+  docs/spikes/ebay-api.md):
+  - A fixed-price listing (Trading API `ListingType` FixedPriceItem, the price in `StartPrice`)
+    with `BestOfferEnabled`, for my private account: VerifyAddItem passes in the categories of
+    the I Robot DVD (617), the Lego mask (183448) and the trisuit (2918), with the same two
+    warnings as an auction. 14,822 of 14,917 categories allow Preisvorschlag at all (Metadata
+    API get_negotiated_price_policies, 2026-11-30), among them all of my offers so far.
+  - Duration: a fixed-price listing has exactly one, "Gültig bis auf Widerruf" (GTC), in all
+    14,917 categories (Metadata API get_listing_type_policies). It runs until it is sold or I
+    end it. Days_10 and Days_30 are not refused but turned into GTC (warning 21920214).
+  - The minimum (`ListingDetails.MinimumBestOfferPrice`, eBay declines lower proposals by
+    itself) is optional and must be below the price: at or above it VerifyAddItem fails with
+    error 22003. eBay also has a price from which it accepts by itself
+    (`BestOfferAutoAcceptPrice`, passes VerifyAddItem); not used: Jan asked for two inputs, and
+    I decide.
+  - The scheduled start (Id 9, ScheduleTime 21 days ahead) works as for an auction, and so
+    does listing without it.
+  - Fees: VerifyAddItem reports InsertionFee 0.50 EUR and the warning "Verkaufsprovision
+    erlassen", exactly as for an auction (Id 11; whether eBay bills it is still open).
+  - Auctions: Preisvorschlag only without a Sofort-Kaufen price (error 21919483), and the
+    first bid declines all proposals. The app no longer offers this.
+- My choice per offer, in the Preis step under "Format und Preis": "Verkaufen als: Auktion" or
+  "Festpreis mit Preisvorschlag" (`Offer.format`: auction | fixedPrice).
+  - Auktion: as before (Id 7): "Startpreis der Auktion", "Sofort-Kaufen-Preis" (empty =
+    without, at least 30 % above the start price), the Laufzeit. No Preisvorschlag.
+  - Festpreis mit Preisvorschlag: "Sofort-Kaufen-Preis" (needed) and "Mindestbetrag für
+    Preisvorschläge" (empty = every proposal comes to me; must be below the price). No
+    Laufzeit: the step says it runs until sold or ended.
+  - One pair of prices for both formats, so switching keeps what I entered: the least I
+    accept (`startPriceEur`: start price or minimum) and the price to buy at once
+    (`buyNowPriceEur`: Sofort-Kaufen of the auction or the fixed price). The AI's proposal
+    (Id 7) fills both the same way: its start price is the least I should accept, its
+    Sofort-Kaufen price is about market value. The proposal's prompt still speaks of an
+    auction; its reasoning can mention "Startpreis" and "Gebote" under Festpreis.
+  - The choice of the last offer is preselected for the next one (config `lastFormat`), like
+    the duration. First start and older offers: Auktion.
+- The listing (src/shared/ebay/addItem.ts `pricingFromOffer`, `pricingXml`, tested):
+  FixedPriceItem, `StartPrice` = the Sofort-Kaufen price, BestOfferEnabled,
+  MinimumBestOfferPrice if I set one, Quantity 1, ListingDuration GTC. The auction is unchanged
+  (Chinese, StartPrice, BuyItNowPrice, Days_n) and never carries BestOfferEnabled.
+- Checks (src/shared/listingChecks.ts `requiredPrice`, `priceProblems`, tested): "Weiter" in
+  Preis needs the price the format cannot do without (start price, or Sofort-Kaufen price of
+  the fixed price). The 30 % rule is checked for auctions only; for the fixed price the
+  minimum must be below the price. The Preis step and the Zusammenfassung say so.
+- Zusammenfassung: "Festpreis: Sofort-Kaufen 8,00 €, Preisvorschläge ab 4,00 €, läuft bis zum
+  Verkauf" ("in jeder Höhe" without a minimum) instead of the "Auktion" line.
+- Versand (Id 26): without an auction end there is no latest sale; see there.
+- Kleinanzeigen (Id 32) is not affected: market value, else the Sofort-Kaufen price.
 - The model choice in the Preis step (Id 33) is labelled "Preisschätzung", so that
-  "Preisvorschlag" means one thing on that page.
-- Verified 2026-11-30 with VerifyAddItem in production on the Casalux offer (validates,
-  creates nothing): Sofort-Kaufen together with Preisvorschlag fails with error 21919483
-  ("können für ein Auktionsangebot nicht gleichzeitig festgelegt werden"); without
-  Sofort-Kaufen it passes with the two usual warnings, also with the minimum at or above the
-  start price; the insertion fee stays 0.50 EUR. In a second instance on a copy of that
-  offer: choosing Preisvorschlag hides the price field and keeps its value, the
-  Zusammenfassung shows it, a new offer starts with the last choice, and both pages still fit
-  the window (Id 28). Not yet seen: a real listing with the Preisvorschlag button on ebay.de.
+  "Preisvorschlag" means one thing in the app; two messages that still said "Preisvorschlag"
+  for the AI's estimate were renamed.
+- Offers from the first design: `Offer.bestOffer` is no longer read and such offers are
+  auctions with their Sofort-Kaufen price. Checked 2026-12-01 on my 14 offers: none was ever
+  listed that way. The only one with the flag, the Lego mask, went to eBay before the feature
+  existed, as an auction with Sofort-Kaufen 20 EUR and without Preisvorschlag (GetItem
+  147705075636, ended by me on 2026-12-01); I switched the flag on afterwards. The remembered
+  choice (`lastBestOffer: true` in my config) is read once as `lastFormat` fixedPrice, since
+  "Preisvorschlag" is what I chose last.
+- Verified 2026-12-01. With VerifyAddItem in production (validates, creates nothing), request
+  bodies from the app's own builder on the I Robot DVD offer: fixed price 3 EUR with minimum
+  1 EUR, scheduled and unscheduled, and without a minimum pass; minimum 3 and 5 EUR fail with
+  22003, which the app's check catches first; the auction still passes. In a second instance
+  on copies of the DVD and the Lego offer: both choices show their two inputs and keep the
+  values when switching; the price proposal (Haiku) filled Sofort-Kaufen 9 EUR and minimum
+  1 EUR into an offer set to Festpreis; a minimum at the price shows the error; an empty price
+  switches "Weiter" off; Versand and Zusammenfassung describe the format; a new offer starts
+  with the last choice, also from the old `lastBestOffer`; the Lego offer shows as an auction;
+  Preis, Versand and Zusammenfassung fit the window at 1085x1130 and at the 1000x980 start size
+  (emulated; Id 28). Not yet seen: a real fixed-price listing with the Preisvorschlag button on ebay.de,
+  a proposal arriving, and "Jetzt online stellen" for one.
 
 Id: 35
 Type: use-case

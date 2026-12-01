@@ -42,7 +42,8 @@ identifies the item and drafts title, bullet points and description; correct it 
 feedback, or look the item up in the research window and hand the product page to the AI; "Text
 prüfen lassen" has the AI propose a tighter description and bullet points, which replace yours
 only on "Übernehmen") -> Kategorie & Merkmale (the AI picks the eBay category and fills eBay's
-item specifics) -> Zustand -> Preis -> Versand ->
+item specifics) -> Zustand -> Preis (auction with optional Sofort-Kaufen, or a fixed price that
+takes Preisvorschläge) -> Versand ->
 Zusammenfassung (the AI proposes the set of pictures for eBay: cut to the article, upright,
 without look-alikes; "Bei eBay anlegen" creates the listing scheduled 21 days ahead; review it
 on eBay, then "Jetzt online stellen" or "Verwerfen"). No AI call starts by itself: when the next
