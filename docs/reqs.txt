@@ -1072,8 +1072,8 @@ quality. Opus stays the default everywhere.
 
 - One choice per wizard step, as radio buttons in that step, on one line (Id 28):
   - Artikel: the draft (identification, title, text, every correction round).
-    The text review "Text prüfen lassen" (Id 36) always runs on Opus [changed 2026-12-01, it
-    first used this choice too].
+    The text review "Text prüfen lassen" (Id 36) always runs on Sonnet [changed 2026-12-01, it
+    first used this choice too, then always Opus].
   - Kategorie & Merkmale: eBay's category and item specifics.
   - Preis: the price proposal.
   - Zusammenfassung: the set of pictures.
@@ -1279,14 +1279,14 @@ typical but not fixed: the Carrera set has many real details, the trisuit's deta
   newer edits too.
 - Starts by itself when text is there [changed 2026-12-01, Jan: "why does prüfen take so long?
   I said: Do it in background, when text is there", then "repeat when text corrected"]: Opus
-  needs a while for a review (1,600-2,200 output tokens, thinking included), so waiting for it
+  needed a while for a review (1,600-2,200 output tokens, thinking included), so waiting for it
   after a click is still waiting. Every new draft round starts a review of its text right away:
   the first draft, each "Korrigieren", a page taken over from "Online nachschlagen". A review
   still running for an older round is dropped (its cost counts). Opening an offer that already
   has drafts starts nothing, and nothing starts over the cost cap (Id 23). My own edits in the
   fields start nothing; the button reviews them on demand. This is an exception to Id 35: the
-  review has no model choice, so there is nothing to confirm. Cost: about 0.06 USD per draft
-  round on top of the draft.
+  review has no model choice, so there is nothing to confirm. Cost: about 0.03 USD per draft
+  round on Sonnet on top of the draft.
 - The proposal is a modal dialog (the Artikel page has no room left, Id 28): the current text
   ("Jetzt") and the proposal ("Vorschlag") side by side; lines that go away or change are
   struck through on the left, new or reworded ones marked on the right, with the count of
@@ -1332,11 +1332,13 @@ typical but not fixed: the Carrera set has many real details, the trisuit's deta
 - Text only, no pictures: the review may not add facts, so it does not need them, and pictures
   are most of a draft's cost. It gets identification, title, eBay's condition value, my
   condition text, the item specifics (only to judge repetition), description and bullets.
-- Model: always Opus (REVIEW_MODEL in src/shared/ai/review.ts) [changed 2026-12-01, was the
-  Artikel step's choice, Id 33 task "draft"]: Haiku dropped facts and split bullets (measured
-  below) and an Opus review costs 0.05-0.07 USD. The Artikel step's model line reads "KI-Modell
+- Model: always Sonnet (REVIEW_MODEL in src/shared/ai/review.ts) [changed 2026-12-01, was the
+  Artikel step's choice, Id 33 task "draft", then always Opus; Jan: "use sonnet for review"]:
+  Haiku dropped facts and split bullets (measured below); Sonnet costs half of Opus, about
+  0.03 USD per review, and a review now runs after every draft round. Sonnet's reviews are not
+  measured yet: the runs below are Opus and Haiku. The Artikel step's model line reads "KI-Modell
   für den Entwurf" again. Effort "medium", as for the draft. The cost cap (Id 23) is checked
-  first; the call's cost is added to the offer at Opus prices.
+  first; the call's cost is added to the offer at Sonnet prices.
 - Measured 2026-12-01 in a second instance on copies of the trisuit and the Carrera set, with
   the final prompt (one run per model): Opus 4,900-5,200 input and 1,600-2,200 output tokens,
   0.05-0.07 USD per review (eBay's text added about 1,000 input tokens and the remarks some
