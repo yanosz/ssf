@@ -57,6 +57,8 @@ export interface Api {
   getCategoryAspects(categoryId: string): Promise<CategoryAspect[]>
   /** Has the AI fill eBay's specifics of the offer's category; returns the saved offer (Id 5). */
   fillAspects(offerId: string): Promise<Offer>
+  /** AI category (unless I picked one) plus its specifics for the current draft (Ids 5, 35). */
+  proposeDetails(offerId: string): Promise<DetailsResult>
   /** Fetches comps and runs the AI price proposal; returns the updated, saved offer (Id 7). */
   proposePrice(offerId: string): Promise<Offer>
   /** Chooses the model for one AI task (Id 33); kept for all offers until I change it. */
@@ -103,6 +105,12 @@ export interface Api {
   onPhonePictures(listener: (pictureIds: string[]) => void): () => void
 }
 
+/** Category and specifics proposed; `error` says why the specifics failed (category kept). */
+export interface DetailsResult {
+  offer: Offer
+  error: string | null
+}
+
 export interface ResearchState {
   url: string
   title: string
@@ -141,6 +149,7 @@ export const IPC = {
   getConditions: 'ebay:conditions',
   getCategoryAspects: 'ebay:category-aspects',
   fillAspects: 'offers:fill-aspects',
+  proposeDetails: 'offers:propose-details',
   proposePrice: 'offers:propose-price',
   setAiModel: 'config:set-ai-model',
   rememberDuration: 'config:remember-duration',

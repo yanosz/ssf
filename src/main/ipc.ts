@@ -1,5 +1,5 @@
 import { BrowserWindow, app, dialog, ipcMain, shell } from 'electron'
-import { IPC } from '@shared/api'
+import { IPC, type DetailsResult } from '@shared/api'
 import type {
   CategoryAspect,
   Comp,
@@ -339,7 +339,9 @@ export async function registerIpc(): Promise<void> {
   ipcMain.handle(IPC.getCategoryAspects, (_event, categoryId: string) =>
     aspectsForCategory(categoryId)
   )
-  // "Merkmale von der KI ausfüllen lassen", also after I picked another category (Id 5)
+  // "Weiter" into Kategorie & Merkmale or its start button (Id 35)
+  ipcMain.handle(IPC.proposeDetails, (_event, id: string) => runDetailsProposal(id))
+  // "Merkmale von der KI ausfüllen lassen" in Kategorie & Merkmale (Id 5)
   ipcMain.handle(IPC.fillAspects, async (_event, id: string): Promise<Offer> => {
     const offer = await store.getOffer(id)
     const fill = await fillEbayAspects(offer, offer.aiCostUsd)
@@ -348,6 +350,7 @@ export async function registerIpc(): Promise<void> {
     const latest = await store.getOffer(id)
     return store.saveOffer({
       ...applyAspectFill(latest, fill.categoryId, fill.aspects, fill.filled),
+      detailsForRound: latest.drafts.length,
       aiCostUsd: latest.aiCostUsd + fill.costUsd
     })
   })
@@ -473,25 +476,55 @@ async function runDraftRound(
     model,
     draft
   }
-  let applied = applyDraft(offer, round)
-  let cost = costUsd(usage, model)
-  if (!applied.ebayCategoryPickedByMe) {
-    const proposal = await proposeCategory(applied)
-    applied = { ...applied, ebayCategory: proposal.category }
+  // Only the draft: category and specifics run on their own model from Kategorie & Merkmale,
+  // when I ask for them there (Id 35).
+  return store.saveOffer({
+    ...applyDraft(offer, round),
+    aiCostUsd: offer.aiCostUsd + costUsd(usage, model)
+  })
+}
+
+/**
+ * Category and eBay's item specifics for the current draft (Ids 5, 35): the AI picks the
+ * category unless I picked one myself, then fills that category's specifics.
+ */
+async function runDetailsProposal(id: string): Promise<DetailsResult> {
+  const offer = await store.getOffer(id)
+  if (offer.aiCostUsd >= AI_COST_CAP_USD) {
+    throw new Error(`Kostenlimit erreicht: ${formatUsd(offer.aiCostUsd)} für diesen Artikel.`)
+  }
+  let category = offer.ebayCategory
+  let cost = 0
+  if (!category || !offer.ebayCategoryPickedByMe) {
+    const proposal = await proposeCategory(offer)
+    category = proposal.category
     cost += proposal.costUsd
   }
-  // The round's specifics are the AI's own names; eBay refuses a listing without the required
-  // ones of its category. A failure here must not cost the round: eBay's check still catches it.
+  if (!category) throw new Error('eBay schlägt keine Kategorie vor. Bitte oben eine suchen.')
+  // a failed fill keeps the category: it is chosen and paid for, the step says what failed
+  let fill: Awaited<ReturnType<typeof fillEbayAspects>> = null
+  let error: string | null = null
   try {
-    const fill = await fillEbayAspects(applied, offer.aiCostUsd + cost)
-    if (fill) {
-      applied = applyAspectFill(applied, fill.categoryId, fill.aspects, fill.filled)
-      cost += fill.costUsd
-    }
-  } catch (error) {
-    console.error('aspect fill failed', error)
+    fill = await fillEbayAspects({ ...offer, ebayCategory: category }, offer.aiCostUsd + cost)
+  } catch (e) {
+    error = e instanceof Error ? e.message : String(e)
   }
-  return store.saveOffer({ ...applied, aiCostUsd: offer.aiCostUsd + cost })
+  // the offer may have been edited while the AI worked; only category and specifics are ours
+  const latest = await store.getOffer(id)
+  const sameCategory = category.id === latest.ebayCategory?.id
+  let next: Offer = {
+    ...latest,
+    ebayCategory: category,
+    ebayCategoryPickedByMe: sameCategory && latest.ebayCategoryPickedByMe,
+    // another category has other condition values (Id 6)
+    conditionId: sameCategory ? latest.conditionId : null,
+    detailsForRound: latest.drafts.length
+  }
+  if (fill) {
+    next = applyAspectFill(next, fill.categoryId, fill.aspects, fill.filled)
+    cost += fill.costUsd
+  }
+  return { offer: await store.saveOffer({ ...next, aiCostUsd: latest.aiCostUsd + cost }), error }
 }
 
 /**

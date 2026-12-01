@@ -1,5 +1,8 @@
 import { useState } from 'react'
+import { dueAiTask } from '@shared/ai/due'
+import type { AiTask } from '@shared/ai/models'
 import type { AppConfig, Offer } from '@shared/types'
+import { ModelChoice } from '../components/ModelChoice'
 import { ConditionStep } from './ConditionStep'
 import { DetailsStep } from './DetailsStep'
 import { ItemStep } from './ItemStep'
@@ -7,7 +10,15 @@ import { PicturesStep } from './PicturesStep'
 import { PriceStep } from './PriceStep'
 import { ShippingStep } from './ShippingStep'
 import { SummaryStep } from './SummaryStep'
-import { STEPS } from './steps'
+import { STEPS, type StepKey } from './steps'
+
+/** What "Weiter" starts in the next step (Id 35). */
+const START_LABEL: Record<AiTask, string> = {
+  draft: 'Entwurf erstellen lassen',
+  details: 'Kategorie und Merkmale vorschlagen lassen',
+  price: 'Preis vorschlagen lassen',
+  pictures: 'Bilder zusammenstellen lassen'
+}
 
 interface Props {
   offer: Offer
@@ -32,11 +43,15 @@ export function Wizard({
       STEPS.findIndex((s) => s.key === offer.lastStep)
     )
   )
+  // The step entered through "Weiter" with its AI call due: it starts that call once (Id 35).
+  const [startIn, setStartIn] = useState<StepKey | null>(null)
   const step = STEPS[stepIndex]
-  const goTo = (index: number): void => {
+  const goTo = (index: number, start = false): void => {
+    setStartIn(start ? STEPS[index].key : null)
     setStepIndex(index)
     onChange({ ...offer, lastStep: STEPS[index].key })
   }
+  const startNow = startIn === step.key
   const canContinue =
     step.key === 'pictures'
       ? offer.pictureIds.length > 0
@@ -49,6 +64,9 @@ export function Wizard({
             : step.key === 'price'
               ? offer.startPriceEur !== null && offer.startPriceEur > 0
               : true
+  // the next step's AI call, started by "Weiter" on the model chosen next to it (Id 35)
+  const next = STEPS[stepIndex + 1]
+  const nextTask = next && canContinue ? dueAiTask(next.key, offer) : null
 
   return (
     <div className="wizard">
@@ -69,31 +87,57 @@ export function Wizard({
         {step.key === 'pictures' ? (
           <PicturesStep offer={offer} otherOffers={otherOffers} onChange={onChange} />
         ) : step.key === 'item' ? (
-          <ItemStep offer={offer} config={config} onConfig={onConfig} onChange={onChange} />
+          <ItemStep
+            offer={offer}
+            config={config}
+            onConfig={onConfig}
+            onChange={onChange}
+            startNow={startNow}
+          />
         ) : step.key === 'details' ? (
-          <DetailsStep offer={offer} config={config} onConfig={onConfig} onChange={onChange} />
+          <DetailsStep
+            offer={offer}
+            config={config}
+            onConfig={onConfig}
+            onChange={onChange}
+            startNow={startNow}
+          />
         ) : step.key === 'condition' ? (
           <ConditionStep offer={offer} onChange={onChange} />
         ) : step.key === 'price' ? (
-          <PriceStep offer={offer} config={config} onConfig={onConfig} onChange={onChange} />
+          <PriceStep
+            offer={offer}
+            config={config}
+            onConfig={onConfig}
+            onChange={onChange}
+            startNow={startNow}
+          />
         ) : step.key === 'shipping' ? (
           <ShippingStep offer={offer} onChange={onChange} />
         ) : (
-          <SummaryStep offer={offer} config={config} onConfig={onConfig} onChange={onChange} />
+          <SummaryStep
+            offer={offer}
+            config={config}
+            onConfig={onConfig}
+            onChange={onChange}
+            startNow={startNow}
+          />
         )}
       </div>
       <footer className="wizard-footer">
         <button onClick={onClose}>Schließen</button>
         <span className="spacer" />
+        {nextTask && <ModelChoice task={nextTask} config={config} onConfig={onConfig} compact />}
         <button disabled={stepIndex === 0} onClick={() => goTo(stepIndex - 1)}>
           Zurück
         </button>
         <button
           className="primary"
           disabled={!canContinue || stepIndex === STEPS.length - 1}
-          onClick={() => goTo(stepIndex + 1)}
+          title={nextTask ? 'Geht weiter und startet die KI mit dem gewählten Modell' : undefined}
+          onClick={() => goTo(stepIndex + 1, nextTask !== null)}
         >
-          Weiter
+          {nextTask ? `Weiter: ${START_LABEL[nextTask]}` : 'Weiter'}
         </button>
       </footer>
     </div>

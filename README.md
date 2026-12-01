@@ -38,12 +38,15 @@ pnpm build:mac  # package for macOS
 
 Wizard steps: Bilder (select pictures generously, click order = picture order) -> Artikel (the
 app reads a product barcode off the pictures if there is one and looks the EAN up on eBay; the AI
-identifies the item and drafts title, bullet points, description, category and item specifics;
-correct it with free-text feedback, or look the item up in the research window and hand the
-product page to the AI) -> Kategorie & Merkmale -> Zustand -> Preis -> Versand ->
+identifies the item and drafts title, bullet points and description; correct it with free-text
+feedback, or look the item up in the research window and hand the product page to the AI) ->
+Kategorie & Merkmale (the AI picks the eBay category and fills eBay's item specifics) -> Zustand
+-> Preis -> Versand ->
 Zusammenfassung (the AI proposes the set of pictures for eBay: cut to the article, upright,
 without look-alikes; "Bei eBay anlegen" creates the listing scheduled 21 days ahead; review it
-on eBay, then "Jetzt online stellen" or "Verwerfen").
+on eBay, then "Jetzt online stellen" or "Verwerfen"). No AI call starts by itself: when the next
+step needs one, the footer shows its model choice next to "Weiter", and that click moves on and
+starts it (e.g. "Weiter: Entwurf erstellen lassen").
 
 Things that cannot be shipped go to Kleinanzeigen instead: "Bei Kleinanzeigen einstellen …" in
 the Zusammenfassung opens Kleinanzeigen's own form in a window (log in there once), fills it

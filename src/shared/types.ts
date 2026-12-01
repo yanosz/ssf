@@ -173,9 +173,14 @@ export interface Offer {
   drafts: DraftRound[]
   /** Wizard page I was on last time, so the wizard resumes there (Id 3). */
   lastStep: string
-  /** ebay.de category; set from eBay's suggestions after a round unless I picked one myself. */
+  /** ebay.de category; proposed by the AI among eBay's suggestions unless I picked one myself. */
   ebayCategory: EbayCategory | null
   ebayCategoryPickedByMe: boolean
+  /**
+   * Number of draft rounds when the category and specifics were last chosen (Id 35); a later
+   * round makes them outdated. Absent until then, and in offers from before this mark.
+   */
+  detailsForRound?: number
   /** eBay condition id (e.g. "3000"); the allowed values depend on the category (Id 6). */
   conditionId: string | null
   /** Price & shipping (Ids 7, 8). */

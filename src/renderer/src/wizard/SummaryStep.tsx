@@ -14,6 +14,7 @@ import { handlingDaysFor, parseIsoDate } from '@shared/shipping/handling'
 import type { AppConfig, ConditionOption, EbaySet, Offer } from '@shared/types'
 import { api } from '../api'
 import { EbayPictureThumbnail } from '../components/EbayPictureThumbnail'
+import { modelChoiceSaved } from '../aiModelSave'
 import { ModelChoice } from '../components/ModelChoice'
 import { useCategoryAspects } from '../hooks/useCategoryAspects'
 
@@ -22,6 +23,8 @@ interface Props {
   config: AppConfig
   onConfig: (config: AppConfig) => void
   onChange: (offer: Offer) => void
+  /** Entered through "Weiter" without a picture set for the selection: ask for one (Id 35). */
+  startNow?: boolean
 }
 
 function eur(value: number): string {
@@ -33,7 +36,13 @@ function fmt(date: Date): string {
 }
 
 /** Zusammenfassung (Id 9): everything that goes to eBay, on one page, plus what is missing. */
-export function SummaryStep({ offer, config, onConfig, onChange }: Props): React.JSX.Element {
+export function SummaryStep({
+  offer,
+  config,
+  onConfig,
+  onChange,
+  startNow = false
+}: Props): React.JSX.Element {
   const [conditions, setConditions] = useState<ConditionOption[]>([])
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -89,19 +98,19 @@ export function SummaryStep({ offer, config, onConfig, onChange }: Props): React
     }
   }, [categoryId])
 
-  // The pictures for eBay (Id 24): the AI composes one set from everything I selected. Asked
-  // for by itself when I get here and there is no proposal for the current selection yet.
+  // The pictures for eBay (Id 24): the AI composes one set from everything I selected. Only on
+  // a click (Id 35): "Weiter" into this step or the button below the pictures.
   const [proposing, setProposing] = useState(false)
   const [pictureError, setPictureError] = useState<string | null>(null)
   const editable = offer.status === 'draft' || offer.status === 'discarded'
   const set = offer.ebaySet ?? null
   const current = isCurrentSet(set, offer.pictureIds)
-  const selectionKey = [...offer.pictureIds].sort().join(',')
-  const askedFor = useRef<string | null>(null)
+  const started = useRef(false)
   const propose = async (): Promise<void> => {
     setProposing(true)
     setPictureError(null)
     try {
+      await modelChoiceSaved()
       onChange(await api.proposePictures(offer.id))
     } catch (e) {
       setPictureError(e instanceof Error ? e.message : String(e))
@@ -110,13 +119,11 @@ export function SummaryStep({ offer, config, onConfig, onChange }: Props): React
     }
   }
   useEffect(() => {
-    if (!editable || current || offer.pictureIds.length === 0) return
-    if (askedFor.current === selectionKey) return
-    askedFor.current = selectionKey
+    if (!startNow || started.current) return
+    started.current = true
     void propose()
-    // only the selection decides whether a new proposal is due
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectionKey, current, editable])
+  }, [])
   const changeSet = (next: EbaySet): void => onChange({ ...offer, ebaySet: next })
   const forEbay = ebayPictures(offer)
   const proposed = set !== null && current && set.use && set.pictures.length > 0
@@ -247,11 +254,14 @@ export function SummaryStep({ offer, config, onConfig, onChange }: Props): React
                   {set.use ? 'Meine Originale verwenden' : 'Vorschlag der KI verwenden'}
                 </button>
               )}{' '}
-              {offer.pictureIds.length > 0 && (
-                <button className="link" onClick={() => void propose()}>
-                  Neu vorschlagen
-                </button>
-              )}
+              {offer.pictureIds.length > 0 &&
+                (current ? (
+                  <button className="link" onClick={() => void propose()}>
+                    Neu vorschlagen
+                  </button>
+                ) : (
+                  <button onClick={() => void propose()}>Bilder zusammenstellen lassen</button>
+                ))}
             </p>
           )}
           {editable && (

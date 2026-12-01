@@ -1,8 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { detailsOutdated } from '@shared/ai/due'
 import { aspectKey, requiredAspectNames } from '@shared/ebay/aspects'
 import type { AppConfig, Offer } from '@shared/types'
 import { api } from '../api'
 import { CategoryPicker } from '../components/CategoryPicker'
+import { modelChoiceSaved } from '../aiModelSave'
 import { ModelChoice } from '../components/ModelChoice'
 import { useCategoryAspects } from '../hooks/useCategoryAspects'
 
@@ -11,35 +13,64 @@ interface Props {
   config: AppConfig
   onConfig: (config: AppConfig) => void
   onChange: (offer: Offer) => void
+  /** Entered through "Weiter" with category and specifics due: start them (Id 35). */
+  startNow?: boolean
 }
 
 type Aspect = Offer['aspects'][number]
 
 /** Kategorie & Merkmale (Ids 5, 28): the eBay category, item specifics, size and weight. */
-export function DetailsStep({ offer, config, onConfig, onChange }: Props): React.JSX.Element {
+export function DetailsStep({
+  offer,
+  config,
+  onConfig,
+  onChange,
+  startNow = false
+}: Props): React.JSX.Element {
   const ebayAspects = useCategoryAspects(offer, onChange)
-  const [filling, setFilling] = useState(false)
+  const [filling, setFilling] = useState<'details' | 'aspects' | null>(null)
   const [fillError, setFillError] = useState<string | null>(null)
+  const started = useRef(false)
 
-  // eBay's own specifics of the category, filled in by the AI. `picked` is a category I just
-  // chose: it is saved first, since the main process works on the stored offer.
-  const fill = async (picked?: Offer): Promise<void> => {
-    setFilling(true)
+  // Category (unless I picked one) and its specifics, or the specifics alone, by the AI. Only
+  // on a click: "Weiter" into this step or a button here (Id 35).
+  const run = async (what: 'details' | 'aspects'): Promise<void> => {
+    setFilling(what)
     setFillError(null)
     try {
-      if (picked) await api.saveOffer(picked)
-      onChange(await api.fillAspects(offer.id))
+      await modelChoiceSaved()
+      if (what === 'aspects') {
+        onChange(await api.fillAspects(offer.id))
+      } else {
+        const result = await api.proposeDetails(offer.id)
+        onChange(result.offer)
+        if (result.error) {
+          setFillError(
+            `Kategorie gewählt, aber die Merkmale hat die KI nicht ausgefüllt: ${result.error}`
+          )
+        }
+      }
     } catch (e) {
-      setFillError(e instanceof Error ? e.message : String(e))
+      const reason = e instanceof Error ? e.message : String(e)
+      setFillError(
+        `${what === 'details' ? 'Kategorie und Merkmale vorschlagen' : 'Merkmale ausfüllen'} hat nicht geklappt: ${reason}`
+      )
     } finally {
-      setFilling(false)
+      setFilling(null)
     }
   }
-  const pickCategory = (next: Offer): void => {
-    onChange(next)
-    // every category has its own specifics; those of the new one are filled right away
-    void fill(next)
-  }
+  useEffect(() => {
+    if (startNow && !started.current) {
+      started.current = true
+      void run('details')
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  // a category I pick is the one for the current draft; its specifics are filled on a click
+  const pickCategory = (next: Offer): void =>
+    onChange({ ...next, detailsForRound: next.drafts.length })
+  const outdated = detailsOutdated(offer)
+  const proposeCategory = !offer.ebayCategory || (outdated && !offer.ebayCategoryPickedByMe)
 
   const required = requiredAspectNames(offer)
   const requiredKeys = new Set(required.map(aspectKey))
@@ -59,11 +90,20 @@ export function DetailsStep({ offer, config, onConfig, onChange }: Props): React
     (ebayAspects ?? []).map((a, i) => [aspectKey(a.name), `aspect-values-${i}`])
   )
   const usedLists = new Set(rows.map((row) => aspectKey(row.name)).filter((k) => listIds.has(k)))
+  const requiredMissing = rows.some(
+    (row) => requiredKeys.has(aspectKey(row.name)) && !row.value.trim()
+  )
 
   return (
     <section className="item-step">
       <h2>Kategorie &amp; Merkmale</h2>
       <CategoryPicker offer={offer} onChange={pickCategory} />
+      {outdated && !filling && (
+        <p className="notice">
+          Der Entwurf ist seitdem korrigiert worden; Kategorie und Merkmale passen vielleicht nicht
+          mehr.
+        </p>
+      )}
       <div className="aspects">
         <span>
           Artikelmerkmale{' '}
@@ -120,9 +160,19 @@ export function DetailsStep({ offer, config, onConfig, onChange }: Props): React
             </datalist>
           ))}
         <div className="row">
-          <button disabled={filling || !offer.ebayCategory} onClick={() => void fill()}>
-            Merkmale von der KI ausfüllen lassen
-          </button>
+          {proposeCategory ? (
+            <button className="primary" disabled={!!filling} onClick={() => void run('details')}>
+              Kategorie und Merkmale vorschlagen lassen
+            </button>
+          ) : (
+            <button
+              className={outdated || requiredMissing ? 'primary' : undefined}
+              disabled={!!filling}
+              onClick={() => void run('aspects')}
+            >
+              Merkmale von der KI ausfüllen lassen
+            </button>
+          )}
           <button className="link" onClick={() => setRows([...rows, { name: '', value: '' }])}>
             + Merkmal
           </button>
@@ -137,12 +187,12 @@ export function DetailsStep({ offer, config, onConfig, onChange }: Props): React
       {filling && (
         <p className="notice busy">
           <span className="spinner" aria-hidden="true" />
-          Die KI füllt die Merkmale aus, die eBay für diese Kategorie kennt …
+          {filling === 'details'
+            ? 'Die KI wählt die eBay-Kategorie und füllt ihre Merkmale aus …'
+            : 'Die KI füllt die Merkmale aus, die eBay für diese Kategorie kennt …'}
         </p>
       )}
-      {!filling && fillError && (
-        <p className="notice error">Merkmale ausfüllen hat nicht geklappt: {fillError}</p>
-      )}
+      {!filling && fillError && <p className="notice error">{fillError}</p>}
       <p className="muted">
         Geschätzt:{' '}
         {offer.dimensionsCm

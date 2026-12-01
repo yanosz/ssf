@@ -5,6 +5,7 @@ import type { ResearchState } from '@shared/api'
 import { aiModelLabel } from '@shared/ai/models'
 import type { AppConfig, Offer } from '@shared/types'
 import { api } from '../api'
+import { modelChoiceSaved } from '../aiModelSave'
 import { ModelChoice } from '../components/ModelChoice'
 import { SpellField } from '../components/SpellField'
 
@@ -13,11 +14,19 @@ interface Props {
   config: AppConfig
   onConfig: (config: AppConfig) => void
   onChange: (offer: Offer) => void
+  /** Entered through "Weiter" with the draft due: start it on the model chosen there (Id 35). */
+  startNow?: boolean
 }
 
 const CONFIDENCE_LABEL = { low: 'unsicher', medium: 'ziemlich sicher', high: 'sicher' } as const
 
-export function ItemStep({ offer, config, onConfig, onChange }: Props): React.JSX.Element {
+export function ItemStep({
+  offer,
+  config,
+  onConfig,
+  onChange,
+  startNow = false
+}: Props): React.JSX.Element {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [feedback, setFeedback] = useState('')
@@ -37,7 +46,8 @@ export function ItemStep({ offer, config, onConfig, onChange }: Props): React.JS
       setBusy(false)
     }
   }
-  const runDraft = (text: string | null): Promise<void> => run(() => api.draftOffer(offer.id, text))
+  const runDraft = (text: string | null): Promise<void> =>
+    run(() => modelChoiceSaved().then(() => api.draftOffer(offer.id, text)))
 
   useEffect(() => api.onResearchChanged(setResearch), [])
   useEffect(
@@ -45,9 +55,9 @@ export function ItemStep({ offer, config, onConfig, onChange }: Props): React.JS
     [offer.id, onChange]
   )
 
-  // First visit with pictures but no draft yet: identify right away, no extra click.
+  // Only when "Weiter" asked for it; otherwise the button below starts the first draft (Id 35).
   useEffect(() => {
-    if (!started.current && offer.drafts.length === 0 && offer.pictureIds.length > 0) {
+    if (startNow && !started.current) {
       started.current = true
       void runDraft(null)
     }
@@ -161,6 +171,18 @@ export function ItemStep({ offer, config, onConfig, onChange }: Props): React.JS
           Online nachschlagen
         </button>
       </div>
+      {offer.drafts.length === 0 && !busy && (
+        <div className="row">
+          <button
+            className="primary"
+            disabled={offer.pictureIds.length === 0}
+            onClick={() => runDraft(null)}
+          >
+            Entwurf erstellen lassen
+          </button>
+          <span className="muted">mit dem KI-Modell darunter</span>
+        </div>
+      )}
       <div className="row ai-line">
         <ModelChoice task="draft" what="den Entwurf" config={config} onConfig={onConfig} />
         <span className="spacer" />

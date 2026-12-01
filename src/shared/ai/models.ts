@@ -29,8 +29,8 @@ export const DEFAULT_AI_MODEL: AiModelId = 'claude-opus-5-5'
 
 /**
  * What the AI does, one choice per wizard step: the draft in Artikel, eBay's category and item
- * specifics in Kategorie & Merkmale (also when they run by themselves after a draft round), the
- * price proposal in Preis, the set of pictures in the Zusammenfassung.
+ * specifics in Kategorie & Merkmale, the price proposal in Preis, the set of pictures in the
+ * Zusammenfassung. None of them starts by itself (Id 35).
  */
 export const AI_TASKS = ['draft', 'details', 'price', 'pictures'] as const
 export type AiTask = (typeof AI_TASKS)[number]

@@ -449,6 +449,15 @@ button.danger {
   margin: 0 0 8px;
 }
 
+/* the next step's model next to "Weiter" (Id 35): one line, like the rest of the footer */
+.wizard-footer .model-choice {
+  flex-wrap: nowrap;
+}
+
+.wizard-footer button {
+  white-space: nowrap;
+}
+
 .item-step select {
   display: block;
   width: 100%;

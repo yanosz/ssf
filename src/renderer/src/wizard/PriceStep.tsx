@@ -3,6 +3,7 @@ import { AI_COST_CAP_USD, formatUsd } from '@shared/ai/cost'
 import { minBuyNow } from '@shared/listingChecks'
 import { DURATIONS, type AppConfig, type DurationDays, type Offer } from '@shared/types'
 import { api } from '../api'
+import { modelChoiceSaved } from '../aiModelSave'
 import { ModelChoice } from '../components/ModelChoice'
 
 interface Props {
@@ -10,6 +11,8 @@ interface Props {
   config: AppConfig
   onConfig: (config: AppConfig) => void
   onChange: (offer: Offer) => void
+  /** Entered through "Weiter" without a proposal: start comps and proposal (Id 35). */
+  startNow?: boolean
 }
 
 function eur(value: number): string {
@@ -17,7 +20,13 @@ function eur(value: number): string {
 }
 
 /** Preis & Versand (Ids 7, 8): comps, AI start price, duration, DHL tier and shipping yes/no. */
-export function PriceStep({ offer, config, onConfig, onChange }: Props): React.JSX.Element {
+export function PriceStep({
+  offer,
+  config,
+  onConfig,
+  onChange,
+  startNow = false
+}: Props): React.JSX.Element {
   const { lastDurationDays } = config
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -27,6 +36,7 @@ export function PriceStep({ offer, config, onConfig, onChange }: Props): React.J
     setBusy(true)
     setError(null)
     try {
+      await modelChoiceSaved()
       onChange(await api.proposePrice(offer.id))
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
@@ -35,11 +45,11 @@ export function PriceStep({ offer, config, onConfig, onChange }: Props): React.J
     }
   }
 
-  // First visit: fetch comps and the proposal right away; preselect the last used duration.
+  // Comps and proposal only on a click: "Weiter" into this step or the button below (Id 35).
   useEffect(() => {
-    if (started.current) return
+    if (!startNow || started.current) return
     started.current = true
-    if (!offer.priceProposal) void Promise.resolve().then(propose)
+    void Promise.resolve().then(propose)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -178,9 +188,11 @@ export function PriceStep({ offer, config, onConfig, onChange }: Props): React.J
           Sofort-Kaufen muss mindestens {eur(minBuyNow(offer.startPriceEur ?? 0))} sein.
         </p>
       )}
-      <button className="link" disabled={busy} onClick={propose}>
-        Preis neu vorschlagen lassen
-      </button>
+      {proposal && (
+        <button className="link" disabled={busy} onClick={propose}>
+          Preis neu vorschlagen lassen
+        </button>
+      )}
 
       <h3>Laufzeit</h3>
       <div className="row durations">
@@ -201,6 +213,11 @@ export function PriceStep({ offer, config, onConfig, onChange }: Props): React.J
       </div>
 
       <div className="row ai-line">
+        {!proposal && (
+          <button className="primary" disabled={busy} onClick={propose}>
+            Preis vorschlagen lassen
+          </button>
+        )}
         <ModelChoice task="price" what="die Preisschätzung" config={config} onConfig={onConfig} />
         <span className="spacer" />
         <span className="muted">
