@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
+  canBeListed,
   listingProblems,
   minBuyNow,
   priceProblems,
   requiredPrice,
-  scheduledStart
+  scheduledStart,
+  shipByProblem
 } from './listingChecks'
 import { originalPicture } from './pictureVariant'
 import { isoDate, parseIsoDate } from './shipping/handling'
@@ -125,5 +127,40 @@ describe('scheduledStart / minBuyNow', () => {
     expect(isoDate(scheduledStart(parseIsoDate('2026-10-28')))).toBe('2026-11-18')
     expect(minBuyNow(20)).toBe(26)
     expect(minBuyNow(9)).toBe(12)
+  })
+})
+
+describe('canBeListed', () => {
+  it('is true while nothing of the offer is on eBay or planned there', () => {
+    expect(canBeListed('draft')).toBe(true)
+    expect(canBeListed('discarded')).toBe(true)
+    // ended without a sale: I can list it again
+    expect(canBeListed('ended')).toBe(true)
+  })
+
+  it('is false for a planned, running or sold listing', () => {
+    expect(canBeListed('scheduled')).toBe(false)
+    expect(canBeListed('live')).toBe(false)
+    expect(canBeListed('sold')).toBe(false)
+  })
+})
+
+describe('ship-by day that has passed (Id 26)', () => {
+  const now = new Date(2026, 11, 20, 9, 0)
+
+  it('is a problem, named with the day', () => {
+    expect(shipByProblem({ shipByDate: '2026-12-16' }, now)).toBe(
+      'Der Versandtag (16.12.2026) ist vorbei. Bitte im Schritt Versand einen neuen Tag wählen.'
+    )
+    expect(listingProblems({ ...ready, shipByDate: '2026-12-16' }, now)).toEqual([
+      'Der Versandtag (16.12.2026) ist vorbei. Bitte im Schritt Versand einen neuen Tag wählen.'
+    ])
+  })
+
+  it('is none for today, a later day or no day', () => {
+    expect(shipByProblem({ shipByDate: '2026-12-20' }, now)).toBeNull()
+    expect(shipByProblem({ shipByDate: '2026-12-22' }, now)).toBeNull()
+    expect(shipByProblem({ shipByDate: null }, now)).toBeNull()
+    expect(listingProblems({ ...ready, shipByDate: '2026-12-22' }, now)).toEqual([])
   })
 })

@@ -1,3 +1,4 @@
+import { canBeListed } from '../listingChecks'
 import { isCurrentSet } from '../pictureVariant'
 import type { Offer } from '../types'
 import type { AiTask } from './models'
@@ -27,7 +28,7 @@ export function dueAiTask(step: string, offer: Offer): AiTask | null {
     case 'price':
       return offer.priceProposal === null ? 'price' : null
     case 'summary':
-      return (offer.status === 'draft' || offer.status === 'discarded') &&
+      return canBeListed(offer.status) &&
         offer.pictureIds.length > 0 &&
         !isCurrentSet(offer.ebaySet, offer.pictureIds)
         ? 'pictures'

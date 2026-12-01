@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { formatUsd } from '@shared/ai/cost'
-import { listingProblems, scheduledStart } from '@shared/listingChecks'
+import { canBeListed, listingProblems, scheduledStart, shipByProblem } from '@shared/listingChecks'
 import {
   kleinanzeigenAdUrl,
   kleinanzeigenPrice,
@@ -33,6 +33,16 @@ function eur(value: number): string {
 
 function fmt(date: Date): string {
   return date.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'long' })
+}
+
+/** What the line about the listing's state on eBay is called, per status (Id 9). */
+const STAGE_LABEL: Record<Offer['status'], string> = {
+  draft: 'Geplant',
+  discarded: 'Geplant',
+  ended: 'Geplant',
+  scheduled: 'Geplant',
+  live: 'Online',
+  sold: 'Verkauft'
 }
 
 /** Zusammenfassung (Id 9): everything that goes to eBay, on one page, plus what is missing. */
@@ -102,7 +112,8 @@ export function SummaryStep({
   // a click (Id 35): "Weiter" into this step or the button below the pictures.
   const [proposing, setProposing] = useState(false)
   const [pictureError, setPictureError] = useState<string | null>(null)
-  const editable = offer.status === 'draft' || offer.status === 'discarded'
+  // nothing of it is on eBay or planned there: the listing can be created, also again (Id 9)
+  const editable = canBeListed(offer.status)
   const set = offer.ebaySet ?? null
   const current = isCurrentSet(set, offer.pictureIds)
   const started = useRef(false)
@@ -131,7 +142,9 @@ export function SummaryStep({
   const joined = proposed ? forEbay.filter((spec) => spec.beside && spec.beside.length > 0) : []
 
   const now = new Date()
-  const problems = listingProblems(offer)
+  const problems = listingProblems(offer, now)
+  // a planned listing whose ship-by day has passed must not go online like that (Id 26)
+  const shipByGone = shipByProblem(offer, now)
   const conditionName =
     conditions.find((c) => c.id === offer.conditionId)?.name ?? offer.conditionId
   const tiers = offeredTiers(offer)
@@ -152,7 +165,11 @@ export function SummaryStep({
     working(`${busy} …`)
   ) : error ? (
     <p className="notice error">{error}</p>
-  ) : !editable ? null : proposing ? (
+  ) : !editable ? (
+    offer.status === 'scheduled' && shipByGone ? (
+      <p className="notice error">{shipByGone}</p>
+    ) : null
+  ) : proposing ? (
     working('Die KI stellt die Bilder für eBay zusammen … (etwa 10 Sekunden)')
   ) : problems.length > 0 ? (
     <ul className="notice error problems">
@@ -202,12 +219,18 @@ export function SummaryStep({
               : 'nur Abholung'}
             {offer.shipByDate &&
               handlingDays !== null &&
+              !shipByGone &&
               `; Versand am ${fmt(parseIsoDate(offer.shipByDate))}, Bearbeitungszeit ${handlingDays} Werktage`}
           </dd>
-          <dt>Geplant</dt>
+          <dt>{STAGE_LABEL[offer.status]}</dt>
           <dd>
-            Wird bei eBay für den {fmt(scheduledStart(now))} geplant und ist bis dahin nur für dich
-            sichtbar; online geht es erst mit „Jetzt online stellen“.
+            {editable
+              ? `Wird bei eBay für den ${fmt(scheduledStart(now))} geplant und ist bis dahin nur für dich sichtbar. Mit „Jetzt online stellen“ geht es sofort online, sonst startet eBay es an dem Tag von selbst.`
+              : offer.status === 'scheduled'
+                ? `Bei eBay für den ${offer.ebay.scheduledFor ? fmt(new Date(offer.ebay.scheduledFor)) : '–'} geplant und bis dahin nur für dich sichtbar. Mit „Jetzt online stellen“ geht es sofort online, sonst startet eBay es an dem Tag von selbst.`
+                : offer.status === 'live'
+                  ? `Seit dem ${offer.ebay.liveSince ? fmt(new Date(offer.ebay.liveSince)) : '–'} für alle sichtbar.`
+                  : 'Bei eBay verkauft.'}
           </dd>
           <dt>KI-Kosten</dt>
           <dd>{formatUsd(offer.aiCostUsd)}</dd>
@@ -298,7 +321,7 @@ export function SummaryStep({
         </div>
       </div>
       {status}
-      {offer.status === 'draft' || offer.status === 'discarded' ? (
+      {editable ? (
         <div className="row">
           <button
             className="primary"
@@ -314,11 +337,18 @@ export function SummaryStep({
           {offer.status === 'discarded' && (
             <span className="muted">Vorher verworfen; neu anlegen möglich.</span>
           )}
+          {offer.status === 'ended' && (
+            <span className="muted">Bei eBay ohne Verkauf beendet; hier legst du es neu an.</span>
+          )}
         </div>
       ) : (
         <div className="row">
           <span>
-            {offer.status === 'scheduled' ? 'Bei eBay geplant' : 'Bei eBay online'}
+            {offer.status === 'scheduled'
+              ? 'Bei eBay geplant'
+              : offer.status === 'sold'
+                ? 'Bei eBay verkauft'
+                : 'Bei eBay online'}
             {offer.ebay.itemId && <span className="muted"> (Artikel {offer.ebay.itemId})</span>}
           </span>
           {offer.ebay.url && (
@@ -328,7 +358,7 @@ export function SummaryStep({
             <>
               <button
                 className="primary"
-                disabled={busy !== null}
+                disabled={busy !== null || shipByGone !== null}
                 onClick={() =>
                   window.confirm(
                     'Jetzt online stellen? Das Angebot läuft dann sofort und ist für alle sichtbar.'

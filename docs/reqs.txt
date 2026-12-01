@@ -377,6 +377,21 @@ Implementation:
 - Offer status in the app: draft -> scheduled -> live / sold / ended / discarded. When the
   offer list opens, the app asks eBay about scheduled and live listings and updates sold/ended
   by itself [built 2026-10-28].
+- An offer that ended on eBay without a sale can be listed again [fixed 2026-12-01]: the
+  Zusammenfassung offered "Bei eBay anlegen" only for drafts and discarded offers and called an
+  ended one "Bei eBay online", so the three offers I had ended myself (to list them again
+  another way) were stuck. Ended now counts like discarded (`canBeListed` in
+  src/shared/listingChecks.ts, tested): the page is editable, "Bei eBay anlegen" creates a new
+  scheduled listing, the offer can be deleted. Sold stays closed and reads "Bei eBay verkauft".
+- The line about the schedule says what is true for the offer's state [fixed 2026-12-01]. It
+  used to say "online geht es erst mit „Jetzt online stellen“" for every offer, although eBay
+  starts a scheduled listing by itself on its day (see above). Now: before creating and while
+  scheduled, the day (for a scheduled one the day eBay has, not today + 21) and "Mit „Jetzt
+  online stellen“ geht es sofort online, sonst startet eBay es an dem Tag von selbst"; a running
+  listing reads "Online: Seit dem … für alle sichtbar".
+- "Jetzt online stellen" builds the new listing before it ends the scheduled one [fixed
+  2026-12-01], so an offer that cannot be listed as it is (Id 26: ship-by day passed) leaves
+  the scheduled listing in place.
 - Still to confirm by Jan on www.sandbox.ebay.de: the listing appears under "Geplant" and is
   editable there; whether ebay.de charges private sellers for a scheduled start.
 - Fallback if scheduling is unusable: browser automation that fills the ebay.de listing form
@@ -792,6 +807,13 @@ Name: Ship-by date and handling time [decided 2026-10-28, sharpened the same day
   "Bearbeitungszeit n Werktage". More than 30 business days away is not possible on eBay and
   gives a warning.
 - The Summary step recomputes the handling time when I actually put the listing online.
+- A ship-by day that has passed must be picked anew [fixed 2026-12-01]. Counted from today it
+  gave a handling time of 0, a promise to ship on the day of payment, e.g. when I put a
+  scheduled listing online after its ship-by day or list an ended offer again. Now the
+  Zusammenfassung lists it as a problem ("Der Versandtag (…) ist vorbei. Bitte im Schritt
+  Versand einen neuen Tag wählen."), "Bei eBay anlegen" and "Jetzt online stellen" stay off
+  until then, the Versand step says the day is over, and the listing builder refuses such an
+  offer (`shipByProblem`, `shipByPassed`, tested). The ship-by day itself still gives 0.
 - Default for a new offer is the ship-by date of the last offer, as long as it is today or
   later [added 2026-10-28]; otherwise none.
 - No ship-by date means eBay's default of the listing (3 business days).

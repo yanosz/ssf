@@ -96,10 +96,12 @@ export async function publishNow(offerId: string): Promise<Offer> {
   if (!offer.ebay.itemId) throw new Error('Kein geplantes Angebot bei eBay.')
   const setup = await sellerOrThrow()
   const token = await userAccessToken()
+  // Built first: if the offer cannot be listed as it is (e.g. the ship-by day has passed), the
+  // planned listing must still be there afterwards.
+  const input = listingInputFromOffer(offer, offer.ebay.pictureUrls, setup, new Date(), null)
   const ended = await tradingCall('EndItem', buildEndItemXml(offer.ebay.itemId), token)
   if (ended.ack === 'Failure')
     throw new Error(`Geplantes Angebot konnte nicht beendet werden:\n${errorText(ended)}`)
-  const input = listingInputFromOffer(offer, offer.ebay.pictureUrls, setup, new Date(), null)
   const added = await tradingCall('AddItem', buildAddItemXml('AddItem', input), token)
   const itemId = added.get('ItemID')
   if (!itemId) throw new Error(`eBay hat das Angebot nicht online gestellt:\n${errorText(added)}`)

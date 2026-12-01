@@ -39,6 +39,16 @@ export function businessDaysBetween(from: Date, to: Date): number {
 export const HANDLING_DAYS_MAX = 30
 
 /**
+ * The ship-by day lies before today. Counted from today it would give a handling time of 0, a
+ * promise to ship on the day of payment that I did not make, so a passed day has to be picked
+ * anew before a listing goes out (Id 26).
+ */
+export function shipByPassed(shipByDate: string | null, now: Date): boolean {
+  if (!shipByDate) return false
+  return parseIsoDate(shipByDate) < new Date(now.getFullYear(), now.getMonth(), now.getDate())
+}
+
+/**
  * The eBay handling time to declare so that shipping on `shipBy` keeps the promise even for a
  * Sofort-Kaufen on the first day: business days from the earliest possible sale to the ship-by
  * date, rounded up to an allowed value. null when more than eBay's maximum of 30 would be needed.

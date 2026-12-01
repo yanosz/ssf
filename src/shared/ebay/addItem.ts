@@ -3,7 +3,7 @@ import { composeDescription } from '../listingText'
 import { offeredTiers } from '../shipping/dhl'
 import { EBAY_PICKUP_SERVICE } from '../shipping/dhlPrices'
 import { handlingDaysFor, parseIsoDate } from '../shipping/handling'
-import { requiredPrice } from '../listingChecks'
+import { requiredPrice, shipByProblem } from '../listingChecks'
 import type { Offer } from '../types'
 import { tag } from './xml'
 
@@ -76,6 +76,9 @@ export function listingInputFromOffer(
   if (!offer.ebayCategory || !offer.conditionId || pricing === null) {
     throw new Error('Angebot unvollständig: Kategorie, Zustand und Preis sind nötig.')
   }
+  // a passed ship-by day would become "ships on the day of payment" (Id 26)
+  const shipBy = shipByProblem(offer, now)
+  if (shipBy) throw new Error(shipBy)
   const tiers = offeredTiers(offer)
   return {
     title: offer.title.trim().slice(0, 80),

@@ -1,13 +1,28 @@
 import { missingRequiredAspects } from './ebay/aspects'
 import { EBAY_MAX_PICTURES, wantedEbayPictures } from './pictureVariant'
-import { addDays } from './shipping/handling'
-import type { Offer } from './types'
+import { addDays, parseIsoDate, shipByPassed } from './shipping/handling'
+import type { Offer, OfferStatus } from './types'
 
 /** eBay allows scheduling at most 21 days ahead (Id 9); the app always uses the maximum. */
 export const SCHEDULE_DAYS_AHEAD = 21
 
 export function scheduledStart(now: Date): Date {
   return addDays(now, SCHEDULE_DAYS_AHEAD)
+}
+
+/**
+ * Nothing of the offer is on eBay or planned there (Id 9): never created, discarded while it was
+ * planned, or ended without a sale. Only then can a listing be created, also again.
+ */
+export function canBeListed(status: OfferStatus): boolean {
+  return status === 'draft' || status === 'discarded' || status === 'ended'
+}
+
+/** A ship-by day that has passed, in plain German; null = fine (Id 26). */
+export function shipByProblem(offer: Pick<Offer, 'shipByDate'>, now: Date): string | null {
+  if (!offer.shipByDate || !shipByPassed(offer.shipByDate, now)) return null
+  const day = parseIsoDate(offer.shipByDate).toLocaleDateString('de-DE')
+  return `Der Versandtag (${day}) ist vorbei. Bitte im Schritt Versand einen neuen Tag wählen.`
 }
 
 /** eBay's rule: Sofort-Kaufen at least 30 % above the auction start price. */
@@ -51,7 +66,7 @@ export function priceProblems(offer: Prices): string[] {
  * What is still missing or wrong before the listing can be created (Id 9). Empty = ready.
  * Plain German sentences, shown as a list in the Zusammenfassung.
  */
-export function listingProblems(offer: Offer): string[] {
+export function listingProblems(offer: Offer, now: Date = new Date()): string[] {
   const problems: string[] = []
   if (offer.pictureIds.length === 0) problems.push('Keine Bilder ausgewählt.')
   // Counted is what would go to eBay: in a bundle the proposed set joins pictures of one part.
@@ -69,5 +84,7 @@ export function listingProblems(offer: Offer): string[] {
   }
   if (!offer.conditionId) problems.push('Kein Zustand gewählt.')
   problems.push(...priceProblems(offer))
+  const shipBy = shipByProblem(offer, now)
+  if (shipBy) problems.push(shipBy)
   return problems
 }

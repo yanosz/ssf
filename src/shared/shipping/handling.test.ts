@@ -4,7 +4,8 @@ import {
   expectedAuctionEnd,
   handlingDaysFor,
   isoDate,
-  parseIsoDate
+  parseIsoDate,
+  shipByPassed
 } from './handling'
 
 describe('isoDate / parseIsoDate', () => {
@@ -38,5 +39,19 @@ describe('handlingDaysFor', () => {
 describe('expectedAuctionEnd', () => {
   it('adds the duration', () => {
     expect(isoDate(expectedAuctionEnd(parseIsoDate('2026-10-28'), 7))).toBe('2026-11-04')
+  })
+})
+
+describe('shipByPassed', () => {
+  const now = new Date(2026, 11, 20, 15, 30)
+
+  it('is true only for a day before today', () => {
+    expect(shipByPassed('2026-12-19', now)).toBe(true)
+    expect(shipByPassed('2026-12-20', now)).toBe(false)
+    expect(shipByPassed('2026-12-21', now)).toBe(false)
+  })
+
+  it('is false without a ship-by day', () => {
+    expect(shipByPassed(null, now)).toBe(false)
   })
 })

@@ -32,6 +32,19 @@ const offer = {
 
 const setup = { postalCode: '10115', city: 'Berlin' }
 
+describe('listingInputFromOffer with a ship-by day that has passed (Id 26)', () => {
+  it('refuses instead of promising to ship on the day of payment', () => {
+    expect(() =>
+      listingInputFromOffer(offer, ['https://img/1.jpg'], setup, new Date(2026, 10, 10), null)
+    ).toThrow('Der Versandtag (9.11.2026) ist vorbei')
+  })
+
+  it('takes the ship-by day itself: handling time 0', () => {
+    const input = listingInputFromOffer(offer, [], setup, new Date(2026, 10, 9, 18), null)
+    expect(input.handlingDays).toBe(0)
+  })
+})
+
 describe('listingInputFromOffer', () => {
   const input = listingInputFromOffer(
     offer,

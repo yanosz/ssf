@@ -10,7 +10,8 @@ import {
   expectedAuctionEnd,
   handlingDaysFor,
   isoDate,
-  parseIsoDate
+  parseIsoDate,
+  shipByPassed
 } from '@shared/shipping/handling'
 import type { Offer } from '@shared/types'
 import { api } from '../api'
@@ -44,6 +45,7 @@ export function ShippingStep({ offer, onChange }: Props): React.JSX.Element {
   const handlingDays = offer.shipByDate
     ? handlingDaysFor(today, parseIsoDate(offer.shipByDate))
     : null
+  const passed = shipByPassed(offer.shipByDate, today)
   const estimate = estimateShipping(offer.dimensionsCm, offer.weightKg)
   const offered = offeredTiers(offer)
   const proposal = offer.priceProposal
@@ -154,10 +156,12 @@ export function ShippingStep({ offer, onChange }: Props): React.JSX.Element {
               : 'Klick den Tag, an dem du das Paket abgeben könntest, wenn es heute verkauft würde. Die Bearbeitungszeit daraus gilt für jeden späteren Verkauf genauso.'}
           </p>
           {offer.shipByDate && (
-            <p className={handlingDays === null ? 'error' : ''}>
-              {handlingDays === null
-                ? 'Mehr als 30 Werktage ab heute lässt eBay nicht zu; bitte einen früheren Tag wählen.'
-                : `Versand am ${fmt(parseIsoDate(offer.shipByDate))}: Bearbeitungszeit ${handlingDays} Werktag${handlingDays === 1 ? '' : 'e'} nach Zahlungseingang.`}
+            <p className={handlingDays === null || passed ? 'error' : ''}>
+              {passed
+                ? `Der gewählte Tag (${fmt(parseIsoDate(offer.shipByDate))}) ist vorbei; bitte einen neuen wählen.`
+                : handlingDays === null
+                  ? 'Mehr als 30 Werktage ab heute lässt eBay nicht zu; bitte einen früheren Tag wählen.'
+                  : `Versand am ${fmt(parseIsoDate(offer.shipByDate))}: Bearbeitungszeit ${handlingDays} Werktag${handlingDays === 1 ? '' : 'e'} nach Zahlungseingang.`}
             </p>
           )}
         </div>

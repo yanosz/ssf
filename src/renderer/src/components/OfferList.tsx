@@ -1,3 +1,4 @@
+import { canBeListed } from '@shared/listingChecks'
 import type { Offer } from '@shared/types'
 
 interface Props {
@@ -45,7 +46,7 @@ export function OfferList({ offers, onNew, onOpen, onDelete }: Props): React.JSX
                   Auf eBay ansehen
                 </button>
               )}
-              {(offer.status === 'draft' || offer.status === 'discarded') && (
+              {canBeListed(offer.status) && (
                 <button
                   className="danger"
                   onClick={() =>
