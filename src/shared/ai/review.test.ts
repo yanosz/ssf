@@ -62,12 +62,18 @@ describe('REVIEW_SYSTEM_PROMPT', () => {
     expect(REVIEW_SYSTEM_PROMPT).toContain('"Zustand:"')
     expect(REVIEW_SYSTEM_PROMPT).toContain(SCOPE_LINE)
   })
+
+  it('sends what cannot go into the text to the comments', () => {
+    expect(REVIEW_SYSTEM_PROMPT).toContain('In "comments"')
+    expect(REVIEW_SYSTEM_PROMPT).toContain('dafür müsste ich X wissen')
+  })
 })
 
 describe('TextReviewSchema', () => {
   it('accepts the answer shape and rejects garbage', () => {
     expect(
-      TextReviewSchema.safeParse({ description: 'a', bullets: ['b'], note: 'c' }).success
+      TextReviewSchema.safeParse({ description: 'a', bullets: ['b'], note: 'c', comments: [] })
+        .success
     ).toBe(true)
     expect(TextReviewSchema.safeParse({ description: 'a', bullets: 'b' }).success).toBe(false)
   })
@@ -87,12 +93,14 @@ describe('normalizeReview', () => {
           'Lieferumfang wie abgebildet',
           PRIVATE_SALE_LINE
         ],
-        note: ' Gekürzt. '
+        note: ' Gekürzt. ',
+        comments: ['- Passt das Netzteil zu 230 V? ', ' ']
       })
     ).toEqual({
       description: 'Ein Satz.',
       bullets: ['Größe: L', 'Material: Polyester', 'Reißverschluss vorne', '1x Trafo'],
-      note: 'Gekürzt.'
+      note: 'Gekürzt.',
+      comments: ['Passt das Netzteil zu 230 V?']
     })
   })
 })
@@ -100,7 +108,12 @@ describe('normalizeReview', () => {
 describe('applyReview', () => {
   it('replaces description and bullets and leaves everything else alone', () => {
     const offer = { ...text, conditionText: 'Selten getragen', aiCostUsd: 0.4 }
-    const applied = applyReview(offer, { description: 'Neu.', bullets: ['A', 'B'], note: 'x' })
+    const applied = applyReview(offer, {
+      description: 'Neu.',
+      bullets: ['A', 'B'],
+      note: 'x',
+      comments: ['Frage']
+    })
     expect(applied).toEqual({ ...offer, description: 'Neu.', bullets: ['A', 'B'] })
     expect(offer.bullets).toHaveLength(4)
   })

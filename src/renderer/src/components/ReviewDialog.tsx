@@ -55,6 +55,16 @@ export function ReviewDialog({ text, result, error, onApply, onClose }: Props): 
           </span>
         </p>
       )}
+      {result && result.review.comments.length > 0 && (
+        <div className="review-comments">
+          <strong>Hinweise (nicht im Angebot):</strong>
+          <ul>
+            {result.review.comments.map((comment, i) => (
+              <li key={i}>{comment}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       <div className="review-columns">
         <div>
           <h4>Jetzt</h4>

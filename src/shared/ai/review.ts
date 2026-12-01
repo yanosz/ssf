@@ -23,8 +23,19 @@ export const TextReviewSchema = z.object({
     .string()
     .describe(
       'Ein bis drei kurze Sätze auf Deutsch an den Verkäufer: was du geändert hast und warum.'
+    ),
+  comments: z
+    .array(z.string())
+    .describe(
+      'Hinweise an den Verkäufer, die nicht in den Text gehören, je Eintrag einer: fehlende Angaben, nach denen Käufer fragen würden, Widersprüche oder Zweifelhaftes, Fragen, Vorschläge zu Titel, Bildern oder Merkmalen. Leer, wenn es nichts gibt.'
     )
 })
+
+/**
+ * eBay's own recommendations for listing descriptions, distilled, with their sources (Id 36).
+ * Part of the review prompt when not empty.
+ */
+export const EBAY_GUIDANCE: string = ''
 
 /** What the review needs to know about the offer besides the text in the fields. */
 export interface ReviewContext {
@@ -58,9 +69,13 @@ Was immer gilt:
 - Streiche nie, was ein Käufer wissen muss: Mängel, Gebrauchsspuren, fehlende Teile, Größe, was dabei ist (mit Stückzahlen), Kompatibilität, wichtige Maße. Im Zweifel bleibt ein Punkt.
 - Zum Zustand: Was der Zustandstext des Verkäufers schon sagt, steht weder in der Beschreibung noch in einem anderen Stichpunkt noch einmal. Einen Stichpunkt, der mit "Zustand:" beginnt, lässt du unverändert an seinem Platz: Die App setzt dort den Zustandstext des Verkäufers ein. Ohne Zustandstext bleiben alle Angaben zum Zustand erhalten.
 - Lieferumfang-Zeile und Privatverkauf fügt die App selbst hinzu, lass sie weg.
-- Ist der Text schon gut, gib ihn unverändert zurück und sag das.
+- Ist der Text schon gut, gib ihn unverändert zurück und sag das.${
+  EBAY_GUIDANCE ? `\n\nEmpfehlungen von eBay für Artikelbeschreibungen:\n${EBAY_GUIDANCE}` : ''
+}
 
-In "note" schreibst du dem Verkäufer (per du) in ein bis drei kurzen Sätzen, was du geändert hast und warum, z. B. "Drei Punkte zum Stoff zu einem zusammengefasst, Marke und Modell gestrichen, weil sie im Titel stehen." Lass "note" nie leer.
+Du sprichst den Verkäufer mit du an.
+- In "note" schreibst du in ein bis drei kurzen Sätzen, was du geändert hast und warum, z. B. "Drei Punkte zum Stoff zu einem zusammengefasst, Marke und Modell gestrichen, weil sie im Titel stehen." Lass "note" nie leer.
+- In "comments" steht, was dir auffällt, aber nicht in den Text gehört: Angaben, die zu fehlen scheinen und nach denen Käufer fragen würden (z. B. "Passt das Netzteil zu 230 V?"), Aussagen, die sich widersprechen oder zweifelhaft wirken, Fragen an den Verkäufer, Vorschläge zu Titel, Bildern oder Artikelmerkmalen. Weil du dem Text nichts hinzufügen darfst, gehört "dafür müsste ich X wissen" hierher. Je Eintrag ein Hinweis, kurz. Gibt es nichts, bleibt die Liste leer; erfinde keine Hinweise.
 
 Antworte auf Deutsch.`
 
@@ -96,14 +111,17 @@ const FIXED_LINES = [SCOPE_LINE, PRIVATE_SALE_LINE].map((line) =>
   line.toLowerCase().replace(/\.$/, '')
 )
 
+const unmark = (line: string): string => line.replace(BULLET_MARK, '').trim()
+
 /** Cleans up the parsed answer: no bullet marks, no empty points, no lines the app adds itself. */
 export function normalizeReview(review: TextReview): TextReview {
   return {
     description: review.description.trim(),
     bullets: review.bullets
-      .map((b) => b.replace(BULLET_MARK, '').trim())
+      .map(unmark)
       .filter((b) => b && !FIXED_LINES.includes(b.toLowerCase().replace(/\.$/, ''))),
-    note: review.note.trim()
+    note: review.note.trim(),
+    comments: review.comments.map(unmark).filter(Boolean)
   }
 }
 

@@ -110,12 +110,15 @@ export interface PriceProposal {
 
 /**
  * The AI's editorial review of the listing text (Id 36): a proposal for the description and the
- * bullet points plus a short note on what changed. Shown for my confirmation, never stored.
+ * bullet points, a short note on what changed, and remarks that do not belong in the text
+ * (missing facts, doubts, questions, suggestions). Shown for my confirmation, never stored.
  */
 export interface TextReview {
   description: string
   bullets: string[]
   note: string
+  /** Never part of the listing; may be empty. */
+  comments: string[]
 }
 
 /** The text as it stands in the Artikel fields right now, including unsaved edits. */
