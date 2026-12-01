@@ -1031,6 +1031,7 @@ quality. Opus stays the default everywhere.
 
 - One choice per wizard step, as radio buttons in that step, on one line (Id 28):
   - Artikel: the draft (identification, title, text, every correction round).
+    It also covers the text review "Text prüfen lassen" (Id 36) [2026-12-01].
   - Kategorie & Merkmale: eBay's category and item specifics, also when they run by
     themselves after a draft round.
   - Preis: the price proposal.
@@ -1092,3 +1093,78 @@ rid of a thing that nobody bids on.
   offer: choosing Preisvorschlag hides the price field and keeps its value, the
   Zusammenfassung shows it, a new offer starts with the last choice, and both pages still fit
   the window (Id 28). Not yet seen: a real listing with the Preisvorschlag button on ebay.de.
+
+Id: 36
+Type: use-case
+Name: Text prüfen lassen: an editorial review of description and bullets [decided 2026-12-01]
+
+Reason (Jan): "The description is still redundant and not catchy. The Details-List contains
+similar bullet points, some can wrap and puts mental load on the reader." Around five bullets is
+typical but not fixed: the Carrera set has many real details, the trisuit's details were padding
+(many bullets about the fabric).
+
+- Button "Text prüfen lassen" in the Artikel step. It sends the description and the bullets as
+  they stand in the fields (unsaved edits included) to the AI and shows the answer as a
+  proposal. Nothing changes before I click "Übernehmen"; "Verwerfen" (or Escape) leaves
+  everything as it was. After "Übernehmen" the fields hold the new text and stay editable.
+- The proposal is a modal dialog (the Artikel page has no room left, Id 28): the current text
+  ("Jetzt") and the proposal ("Vorschlag") side by side; lines that go away or change are
+  struck through on the left, new or reworded ones marked on the right, with the count of
+  bullets on each side. Above them: the AI's note on what it changed and why, with the model
+  and the cost of the call, and, if any, remarks that do not belong in the text ("Hinweise
+  (nicht im Angebot)": facts that seem to be missing and a buyer would ask about, doubts and
+  contradictions, questions to me, suggestions for title, pictures or item specifics). The
+  review may not add facts, so "I would need to know X" goes there. The proposal is renderer
+  state only, not stored in the offer.
+- Criteria (prompt and cleanup in src/shared/ai/review.ts, tested):
+  - Description: one sentence (at most 160 characters, as in the draft) that makes a buyer want
+    the thing: what it is good for or whom it suits, not a row of properties; no repetition of
+    the title or the bullets; no advertising phrases.
+  - Bullets: only what matters for the decision; about five is usual, a bundle with many parts
+    and defects keeps ten or more, a simple item three. Similar points merged; padding dropped
+    (manufacturer marketing, commonplaces, what every such item has, what the title already
+    says such as brand and model); material and finish (fabric shares, seams, ventilation,
+    country of origin) in at most one bullet. Each bullet readable at a glance, at most about 80
+    characters, keywords, no sentences; a long one is shortened, split only into complete
+    points, never into continuation lines; every part of a bundle stays its own bullet with its
+    count.
+  - Never adds a fact (not from the model's knowledge, not from the item specifics) and never
+    drops what a buyer must know: defects, wear, missing parts, size, what is included with
+    counts, compatibility, important dimensions.
+  - Condition said once (Id 6): what my condition text says is not repeated; a bullet
+    "Zustand: …" stays where it is, since the listing puts my text there. Without a condition
+    text all statements about the condition stay.
+  - The lines the app adds itself (Lieferumfang, private sale) are dropped if the answer
+    repeats them.
+- Text only, no pictures: the review may not add facts, so it does not need them, and pictures
+  are most of a draft's cost. It gets identification, title, eBay's condition value, my
+  condition text, the item specifics (only to judge repetition), description and bullets.
+- Model: the Artikel step's choice (Id 33, task "draft"), labelled "KI-Modell für den Entwurf
+  und die Prüfung"; the review only starts on a click, so I can pick the model right before.
+  Effort "medium", as for the draft. The cost cap (Id 23) is checked first; the call's cost is
+  added to the offer at the prices of the model that answered. "Abbrechen" while it runs closes
+  the dialog; the call still finishes and is counted.
+- Measured 2026-12-01 in a second instance on copies of the trisuit and the Carrera set (one
+  run per model after tuning): Opus about 3,000-3,300 input and 1,300-1,800 output tokens,
+  0.04-0.05 USD per review; Haiku the same input and 1,800-4,200 output, about 0.002 USD.
+  - Trisuit, Opus: 15 bullets to 6, the fabric, seam, ventilation and origin bullets merged into
+    one, brand and model dropped (in the title), the condition repetition left the description.
+    Haiku similar (6 bullets).
+  - Carrera set, Opus: 8 bullets to 9, every part, number and count kept, the damaged boxes moved
+    from the description into a bullet of their own (my condition text does not say it), but
+    the bullets of the two base sets stay long (about 120 characters) because their contents
+    are kept. Haiku was rougher: it dropped the damaged boxes and some contents (claiming the
+    condition text covers them) and split the four cars into "4x" plus "1x". So the proposal
+    needs reading before "Übernehmen", especially on Haiku.
+  - The first prompt left Material/Nähte/Belüftung as four bullets and split long Carrera
+    bullets into "Darin: …" fragments (16 bullets); the rules on material and on splitting came
+    from that.
+  - In the window: no AI call when the Artikel step opens an offer with a draft; the proposal
+    appears without changing the fields; Verwerfen, Abbrechen and Escape leave them as they
+    were; Übernehmen replaces description and bullets, saved; the cost counter rose by the
+    model's price; the page and the dialog fit the window (1085x1098 and the 1000x980 start
+    size). The Carrera Artikel page does not fit at 1000x980 with or without this change
+    (966 px for 952; the longer model label adds a second line there, as "(letzte: Opus)" in the
+    cost line already does for every newer offer).
+- Not changed: the draft prompt still asks for every detail in the bullets and for the bullets
+  to repeat the description, which is where much of the redundancy comes from.
