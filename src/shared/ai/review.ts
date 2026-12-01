@@ -32,10 +32,38 @@ export const TextReviewSchema = z.object({
 })
 
 /**
- * eBay's own recommendations for listing descriptions, distilled, with their sources (Id 36).
- * Part of the review prompt when not empty.
+ * eBay's own rules for the listing description (Id 36), verbatim in German as eBay writes them,
+ * copied 2026-12-01 from:
+ * - https://www.ebay.de/help/selling/listings/ein-angebot-erstellen?id=4105 (sections
+ *   Artikelbeschreibung, Artikelzustand, Kurzbeschreibung für Mobilgeräte)
+ * - https://www.ebay.de/help/policies/listing-policies/grundsatz-zur-artikelbeschreibung?id=4372
+ * Only the labels naming page and section are ours. Neither page names a number of bullets, a
+ * length or bullets versus prose. Jan's criteria in the prompt are the main rules.
  */
-export const EBAY_GUIDANCE: string = ''
+export const EBAY_GUIDANCE = `Aus „Ein Angebot erstellen“, Abschnitt „Artikelbeschreibung“:
+Eine Artikelbeschreibung ist dann perfekt, wenn sie Ihren Käufern beim Überfliegen all das vermittelt, was diese über den Artikel wissen müssen, gleichzeitig aber so detailliert ist, dass keine Unklarheiten bleiben.
+Folgendes sollte enthalten sein:
+- die wichtigsten Argumente, die für Ihren Artikel sprechen
+- genaue Angaben dazu, was Bestandteil Ihres Angebots ist (wenn Sie z.B. gebrauchte Elektronikartikel verkaufen, sollten Sie angeben, welche Kabel beiliegen)
+- vollständige Sätze mit korrekter Rechtschreibung und Zeichensetzung
+
+Abschnitt „Artikelzustand“:
+Wichtig ist nur, dass Sie den Zustand Ihres Artikels ehrlich und wahrheitsgemäß beschreiben, damit Ihre Käufer genau wissen, was sie bekommen.
+
+Abschnitt „Kurzbeschreibung für Mobilgeräte“:
+Wir zeigen Käufern auf der Artikelseite für Mobilgeräte eine kurze Beschreibung Ihres Artikels an. Zu diesem Zweck wird ein eBay-Algorithmus eingesetzt, der den Abschnitt mit den relevantesten 250 Zeichen Ihrer Artikelbeschreibung auswählt. Der Text wird als Vorschau auf der Artikelseite für Mobilgeräte angezeigt.
+
+Aus „Grundsatz zur Artikelbeschreibung“:
+Die Artikelbeschreibung ist ein sehr wichtiger Teil Ihres Angebots. Sie hilft Käufern zu entscheiden, ob sie einen Artikel kaufen und was sie erwarten können, wenn sie diesen kaufen.
+Was besagt der Grundsatz?
+- Sämtliche Inhalte eines Angebots müssen sich direkt auf den Artikel oder die Verkaufsbedingungen des Verkäufers beziehen
+- Artikelbeschreibungen müssen korrekt sein
+- Der ausgewählte Artikelzustand muss dem tatsächlichen Zustand des Artikels entsprechen und er muss an allen Stellen des Angebots (also in der Artikelbezeichnung, in der Beschreibung und in den Artikelmerkmalen) einheitlich angegeben sein
+- Folgendes ist nicht zulässig:
+  - tiefgestellte oder hochgestellte Zeichen oder Sonderzeichen
+  - Symbole anstelle von Begriffen (verwenden Sie z.B. anstelle von „©“ „Copyright“)
+  - verwirrende oder uneindeutige Artikelbezeichnungen oder Untertitel
+- Artikelbeschreibungen müssen in der Hauptsprache der eBay-Website verfasst werden, auf der der Artikel eingestellt wird`
 
 /** What the review needs to know about the offer besides the text in the fields. */
 export interface ReviewContext {
@@ -66,12 +94,16 @@ Die Stichpunkte:
 
 Was immer gilt:
 - Erfinde nichts. Füge keine Tatsache hinzu, auch nicht aus deinem Wissen über das Produkt und nicht aus den Artikelmerkmalen. Du wählst aus, fasst zusammen und formulierst um, sonst nichts.
-- Streiche nie, was ein Käufer wissen muss: Mängel, Gebrauchsspuren, fehlende Teile, Größe, was dabei ist (mit Stückzahlen), Kompatibilität, wichtige Maße. Im Zweifel bleibt ein Punkt.
+- Streiche nie, was ein Käufer wissen muss: Mängel, Gebrauchsspuren, fehlende Teile, Größe, was dabei ist (mit Stückzahlen), Kompatibilität, wichtige Maße. Im Zweifel bleibt ein Punkt. Mängel schwächst du nicht ab: Wörter wie "deutlich", "stark" oder "defekt" bleiben stehen.
 - Zum Zustand: Was der Zustandstext des Verkäufers schon sagt, steht weder in der Beschreibung noch in einem anderen Stichpunkt noch einmal. Einen Stichpunkt, der mit "Zustand:" beginnt, lässt du unverändert an seinem Platz: Die App setzt dort den Zustandstext des Verkäufers ein. Ohne Zustandstext bleiben alle Angaben zum Zustand erhalten.
 - Lieferumfang-Zeile und Privatverkauf fügt die App selbst hinzu, lass sie weg.
-- Ist der Text schon gut, gib ihn unverändert zurück und sag das.${
-  EBAY_GUIDANCE ? `\n\nEmpfehlungen von eBay für Artikelbeschreibungen:\n${EBAY_GUIDANCE}` : ''
-}
+- Ist der Text schon gut, gib ihn unverändert zurück und sag das.
+
+eBays Vorgaben zur Artikelbeschreibung (wörtlich von ebay.de):
+${EBAY_GUIDANCE}
+
+Die Regeln oben sind die Hauptregeln und gehen vor, wo beides auseinandergeht. eBays „vollständige Sätze“ gelten für den Beschreibungssatz; die Stichpunkte bleiben kurze Stichworte. „So detailliert, dass keine Unklarheiten bleiben“ heißt: Es fehlt nichts, was ein Käufer wissen muss, nicht: mehr Stichpunkte. Die 250 Zeichen für Mobilgeräte heißen: Das Wichtigste steht früh und knapp.
+Was du nicht durch Umformulieren beheben kannst (z. B. ein Zustand, der im Titel anders steht, ein unklarer Lieferumfang, ein Symbol im Titel), gehört in "comments".
 
 Du sprichst den Verkäufer mit du an.
 - In "note" schreibst du in ein bis drei kurzen Sätzen, was du geändert hast und warum, z. B. "Drei Punkte zum Stoff zu einem zusammengefasst, Marke und Modell gestrichen, weil sie im Titel stehen." Lass "note" nie leer.

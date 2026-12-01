@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { PRIVATE_SALE_LINE, SCOPE_LINE } from '../listingText'
 import {
+  EBAY_GUIDANCE,
   REVIEW_SYSTEM_PROMPT,
   TextReviewSchema,
   applyReview,
@@ -61,6 +62,13 @@ describe('REVIEW_SYSTEM_PROMPT', () => {
     expect(REVIEW_SYSTEM_PROMPT).toContain('Streiche nie, was ein Käufer wissen muss')
     expect(REVIEW_SYSTEM_PROMPT).toContain('"Zustand:"')
     expect(REVIEW_SYSTEM_PROMPT).toContain(SCOPE_LINE)
+  })
+
+  it("carries eBay's guidance below the criteria", () => {
+    expect(REVIEW_SYSTEM_PROMPT).toContain(EBAY_GUIDANCE)
+    expect(REVIEW_SYSTEM_PROMPT.indexOf(EBAY_GUIDANCE)).toBeGreaterThan(
+      REVIEW_SYSTEM_PROMPT.indexOf('Erfinde nichts')
+    )
   })
 
   it('sends what cannot go into the text to the comments', () => {
