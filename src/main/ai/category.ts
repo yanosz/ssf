@@ -1,9 +1,8 @@
-import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod'
 import { z } from 'zod'
 import type { TokenUsage } from '@shared/ai/cost'
 import type { AiModelId } from '@shared/ai/models'
 import type { EbayCategory } from '@shared/types'
-import { getClient, logUsage, modelParams } from './client'
+import { askAi } from './client'
 
 const ChoiceSchema = z.object({
   categoryId: z
@@ -23,12 +22,13 @@ export async function chooseCategory(
   model: AiModelId
 ): Promise<{ category: EbayCategory | null; usage: TokenUsage }> {
   const list = candidates.map((c) => `- id ${c.id}: ${c.path}`).join('\n')
-  const startedAt = Date.now()
-  const response = await getClient().messages.parse({
-    ...modelParams(model),
-    // thinking counts towards this; a tight limit can end the answer before it starts
-    max_tokens: 2000,
-    output_config: { effort: 'low', format: zodOutputFormat(ChoiceSchema) },
+  // an answer that does not fit means no category; the caller then takes eBay's first suggestion
+  const { output: choice, usage } = await askAi({
+    what: 'category',
+    model,
+    effort: 'low',
+    // a tight limit can end the answer before it starts
+    maxTokens: 2000,
     system:
       'Du ordnest einen gebrauchten Artikel der passendsten ebay.de-Kategorie zu. Wähle nur aus der Liste. Eine spezifische Kategorie schlägt eine allgemeine; eine allgemeine passende (z.B. "Sonstige" im richtigen Bereich) schlägt eine spezifische falsche. Wenn nichts passt, antworte mit null.',
     messages: [
@@ -36,11 +36,11 @@ export async function chooseCategory(
         role: 'user',
         content: `Artikel: ${item.identification}\nTitel: ${item.title}\nKategorie laut Vorschlag: ${item.categoryPath}\n\nKandidaten:\n${list}`
       }
-    ]
+    ],
+    schema: ChoiceSchema,
+    optional: true
   })
-  const choice = response.parsed_output
   const category = candidates.find((c) => c.id === choice?.categoryId) ?? null
-  logUsage('category', model, startedAt, response.usage)
   console.log('ai category', category?.path, '|', choice?.reason)
-  return { category, usage: response.usage }
+  return { category, usage }
 }

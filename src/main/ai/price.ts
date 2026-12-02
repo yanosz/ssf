@@ -1,10 +1,9 @@
-import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod'
 import { z } from 'zod'
 import type { TokenUsage } from '@shared/ai/cost'
 import type { AiModelId } from '@shared/ai/models'
 import { compLine } from '@shared/comps'
 import type { Comp, Offer, PriceProposal } from '@shared/types'
-import { getClient, logUsage, modelParams } from './client'
+import { askAi } from './client'
 
 const ProposalSchema = z.object({
   marketValueEur: z
@@ -43,12 +42,12 @@ export async function proposePriceWithAi(
   model: AiModelId
 ): Promise<{ proposal: PriceProposal; usage: TokenUsage }> {
   const compList = comps.length > 0 ? comps.map(compLine).join('\n') : '(keine gefunden)'
-  const startedAt = Date.now()
-  const response = await getClient().messages.parse({
-    ...modelParams(model),
-    // thinking counts towards this; a tight limit can end the answer before it starts
-    max_tokens: 4000,
-    output_config: { effort: 'low', format: zodOutputFormat(ProposalSchema) },
+  const { output: p, usage } = await askAi({
+    what: 'price',
+    model,
+    effort: 'low',
+    // a tight limit can end the answer before it starts
+    maxTokens: 4000,
     system:
       'Du hilfst einer Privatperson, gebrauchte Dinge auf ebay.de per Auktion schnell loszuwerden. Ziel ist nicht der Höchstpreis, sondern ein minimal akzeptabler Startpreis, bei dem sicher geboten wird. Vergleichsangebote sind aktive Angebote (Wunschpreise, keine Verkaufspreise) und meist zu hoch angesetzt; nutze sie nur als Orientierung. Käufer vergleichen den Gesamtpreis aus Artikelpreis und Versand, und manche Verkäufer verlagern einen Teil des Preises in den Versand. Marktwert, Startpreis und Sofort-Kaufen-Preis sind Artikelpreise ohne Versand: der Käufer zahlt die unten genannten Versandkosten zusätzlich. Antworte auf Deutsch.',
     messages: [
@@ -64,13 +63,9 @@ Versandkosten (zahlt der Käufer zusätzlich zum Preis): ${shippingCostEur !== n
 Aktive Vergleichsangebote auf ebay.de (Artikelpreis + Versand = Gesamtpreis, nach Gesamtpreis günstigste zuerst):
 ${compList}`
       }
-    ]
+    ],
+    schema: ProposalSchema
   })
-  if (!response.parsed_output) {
-    throw new Error(`Keine Preisschätzung (stop_reason ${response.stop_reason}).`)
-  }
-  logUsage('price', model, startedAt, response.usage)
-  const p = response.parsed_output
   return {
     proposal: {
       marketValueEur: Math.max(0, p.marketValueEur),
@@ -83,6 +78,6 @@ ${compList}`
       reasoning: p.reasoning.trim(),
       createdAt: new Date().toISOString()
     },
-    usage: response.usage
+    usage
   }
 }

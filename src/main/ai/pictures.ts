@@ -1,5 +1,3 @@
-import type Anthropic from '@anthropic-ai/sdk'
-import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod'
 import type { TokenUsage } from '@shared/ai/cost'
 import type { AiModelId } from '@shared/ai/models'
 import {
@@ -9,7 +7,7 @@ import {
   picturesUserPrompt,
   type PictureProposal
 } from '@shared/ai/pictures'
-import { getClient, logUsage, modelParams } from './client'
+import { askAi } from './client'
 import { imageBlocks } from '@shared/ai/draft'
 
 /**
@@ -21,34 +19,24 @@ export async function requestPictureSet(
   title: string,
   model: AiModelId
 ): Promise<{ proposal: PictureProposal; usage: TokenUsage }> {
-  const messages: Anthropic.MessageParam[] = [
-    {
-      role: 'user',
-      content: [
-        ...imageBlocks(imagesBase64),
-        { type: 'text', text: picturesUserPrompt(imagesBase64.length, title) }
-      ]
-    }
-  ]
-  const startedAt = Date.now()
-  const response = await getClient().messages.parse({
-    ...modelParams(model),
-    // thinking counts towards this; the proposal itself is well below 1000 tokens
-    max_tokens: 8000,
-    system: PICTURES_SYSTEM_PROMPT,
-    messages,
+  const { output, usage } = await askAi({
+    what: 'pictures',
+    model,
     // medium is what Opus does by itself; said aloud so every model works equally hard (Id 33)
-    output_config: { effort: 'medium', format: zodOutputFormat(PictureSetSchema) }
+    effort: 'medium',
+    // the proposal itself is well below 1000 tokens
+    maxTokens: 8000,
+    system: PICTURES_SYSTEM_PROMPT,
+    messages: [
+      {
+        role: 'user',
+        content: [
+          ...imageBlocks(imagesBase64),
+          { type: 'text', text: picturesUserPrompt(imagesBase64.length, title) }
+        ]
+      }
+    ],
+    schema: PictureSetSchema
   })
-  if (response.stop_reason === 'refusal') {
-    throw new Error('Die KI hat die Anfrage abgelehnt.')
-  }
-  if (!response.parsed_output) {
-    throw new Error(`Keine verwertbare Antwort (stop_reason ${response.stop_reason}).`)
-  }
-  logUsage('pictures', model, startedAt, response.usage)
-  return {
-    proposal: normalizeProposal(response.parsed_output, imagesBase64.length),
-    usage: response.usage
-  }
+  return { proposal: normalizeProposal(output, imagesBase64.length), usage }
 }
