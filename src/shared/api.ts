@@ -1,6 +1,5 @@
 import type { DetailsOutcome, DraftOutcome, PicturesOutcome, PriceOutcome } from './ai/outcomes'
 import type { EbayPicture } from './pictureVariant'
-import type { SpellMatch } from './spellcheck'
 import type {
   AppConfig,
   CategoryAspect,
@@ -100,11 +99,6 @@ export interface Api {
   kleinanzeigenLogin(): Promise<boolean>
   kleinanzeigenLogout(): Promise<boolean>
   openExternal(url: string): Promise<void>
-  /** Spellcheck (Id 27): findings for a text via the configured LanguageTool server. */
-  spellcheck(text: string): Promise<SpellMatch[]>
-  saveLanguageToolUrl(url: string | null): Promise<AppConfig>
-  /** Tries the server; resolves with its name and version, rejects with the reason. */
-  testLanguageTool(url: string): Promise<string>
   /** API keys for the packaged app (Id 15): status per key and saving new values. */
   secretsStatus(): Promise<SecretsStatus>
   saveSecrets(values: Partial<Record<keyof SecretsStatus, string>>): Promise<SecretsStatus>
@@ -175,9 +169,6 @@ export const IPC = {
   kleinanzeigenLogin: 'kleinanzeigen:login',
   kleinanzeigenLogout: 'kleinanzeigen:logout',
   openExternal: 'shell:open-external',
-  spellcheck: 'spellcheck:check',
-  saveLanguageToolUrl: 'config:save-languagetool-url',
-  testLanguageTool: 'spellcheck:test',
   secretsStatus: 'secrets:status',
   saveSecrets: 'secrets:save',
   refreshListingStatuses: 'offers:refresh-statuses',

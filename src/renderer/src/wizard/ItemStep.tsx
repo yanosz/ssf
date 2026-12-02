@@ -5,7 +5,6 @@ import type { ResearchState } from '@shared/api'
 import { aiModelLabel } from '@shared/ai/models'
 import type { AppConfig, Offer } from '@shared/types'
 import { api } from '../api'
-import { SpellField } from '../components/SpellField'
 import type { AiCalls } from '../hooks/useAiCalls'
 
 interface Props {
@@ -108,32 +107,43 @@ export function ItemStep({
         <span className="muted">
           ({offer.title.length}/{TITLE_MAX})
         </span>
-        <SpellField
-          singleLine
+        <input
+          spellCheck
+          lang="de"
           value={offer.title}
           maxLength={TITLE_MAX}
-          onChange={(t) => field('title', t)}
+          onChange={(e) => field('title', e.target.value)}
         />
       </label>
       <label>
         Beschreibung <span className="muted">(ein Satz, steht über den Stichpunkten)</span>
-        <SpellField rows={2} value={offer.description} onChange={(t) => field('description', t)} />
+        <textarea
+          spellCheck
+          lang="de"
+          rows={2}
+          value={offer.description}
+          onChange={(e) => field('description', e.target.value)}
+        />
       </label>
       <label>
         Stichpunkte <span className="muted">(alle Details, eine Zeile pro Punkt)</span>
-        <SpellField
+        <textarea
+          spellCheck
+          lang="de"
           rows={6}
           value={offer.bullets.join('\n')}
-          onChange={(t) => onChange({ ...offer, bullets: t.split('\n') })}
+          onChange={(e) => onChange({ ...offer, bullets: e.target.value.split('\n') })}
         />
       </label>
       <label>
         Stimmt was nicht? Korrektur an die KI
-        <SpellField
+        <textarea
+          spellCheck
+          lang="de"
           rows={2}
           placeholder="z.B. Das ist kein Neoprenanzug, sondern ein UV-Schwimmanzug"
           value={feedback}
-          onChange={setFeedback}
+          onChange={(e) => setFeedback(e.target.value)}
         />
       </label>
       <div className="row">

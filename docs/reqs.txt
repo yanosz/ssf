@@ -334,8 +334,7 @@ Name: Security and secrets
 - Anthropic: a plain API key (Workload Identity Federation needs an OIDC issuer this desktop
   app does not have). No spend limit is configured; the key runs on promo credits. Revisit
   when the account moves to paid usage.
-- No telemetry, no cloud besides the Anthropic and eBay APIs (and the LanguageTool server I
-  host myself, Id 27).
+- No telemetry, no cloud besides the Anthropic and eBay APIs.
 
 Id: 16
 Type: constraint
@@ -366,9 +365,6 @@ Not yet seen in real use, as far as the notes say; strike what has been seen sin
   for the phone upload, the "Seite öffnen" links.
 - Known gaps against Id 28 at the start size 1000x980: Preis with eight comps and a long
   reasoning, Bilder with 20 pictures, Artikel for an offer with many bullet points.
-- Spellcheck without a LanguageTool server (Id 27): Einstellungen says "leer =
-  Systemprüfung", but the fields switch the built-in spellchecker off, so nothing is checked.
-  Either make the fallback work or drop it from Einstellungen.
 - Pictures changed after a listing was scheduled do not reach eBay with "Jetzt online
   stellen" (Id 9); text and prices do.
 - The price proposal's prompt speaks of an auction also for a fixed price (Id 34).
@@ -533,16 +529,10 @@ Id: 27
 Type: non-functional
 Name: Spellchecking
 
-- All text fields (title, description, bullet points, condition, feedback) are checked
-  against a LanguageTool server I host myself (API /v2/check, de-DE). The URL is set in
-  Einstellungen ("Testen" shows the server's version). TLS is verified normally, never
-  weakened. Without a server nothing is checked (the built-in spellchecker was meant as the
-  fallback, Id 17).
-- Findings are underlined inside the field 800 ms after the last keystroke; a click on the
-  word opens a bubble with the message, the suggestions as buttons and "Ignorieren". Nothing
-  is changed automatically.
-- No personal dictionary [KISS]: brand names get flagged, "Ignorieren" is enough.
-- My server: https://lt.oslo.jluehr.de.
+The text fields (title, description, bullet points, condition, feedback) are plain fields with
+the built-in spellchecker of Electron (the system's on macOS), in German. Misspelled words are
+underlined; nothing is changed automatically. LanguageTool support (an own server, findings
+with suggestions in a bubble) was removed on 2026-12-02 [KISS]: not worth its code.
 
 Id: 28
 Type: non-functional

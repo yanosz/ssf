@@ -33,7 +33,6 @@ Optional, all in Einstellungen:
 - **Picture folder**: "iCloud-Fotos verwenden" shows the Photos library of the Mac (needs
   "Originale auf diesen Mac laden" in Photos > Einstellungen > iCloud), "Anderen Ordner
   wählen…" any other folder. Subfolders are included, new pictures appear while the app runs.
-- **Spellcheck**: the URL of a LanguageTool server; click an underlined word for suggestions.
 - **Kleinanzeigen**: "Bei Kleinanzeigen anmelden…".
 
 ## Selling one thing

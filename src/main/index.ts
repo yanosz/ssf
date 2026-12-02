@@ -79,7 +79,7 @@ app.whenReady().then(async () => {
   loadDotEnv()
   await applyStoredSecrets()
   applyDefaultEbayEnv()
-  // Fallback spellchecker (Id 27) when no LanguageTool server is configured.
+  // German for the built-in spellchecker of the text fields (Id 27); macOS uses the system's.
   session.defaultSession.setSpellCheckerLanguages(['de-DE'])
   await registerIpc()
   await createWindow()

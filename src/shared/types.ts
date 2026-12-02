@@ -268,8 +268,6 @@ export interface AppConfig {
   lastFormat: ListingFormat
   /** Ship-by date of the last offer (ISO date), preselected while it is still in the future (Id 26). */
   lastShipByDate: string | null
-  /** Self-hosted LanguageTool server for spellchecking (Id 27); null = system spellchecker. */
-  languageToolUrl: string | null
   /** My location for the listing (Item.Location / PostalCode). */
   seller: { postalCode: string; city: string }
   /** Last window size and position, restored on start. */

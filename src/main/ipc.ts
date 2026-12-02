@@ -52,7 +52,6 @@ import {
   setResearchBusy
 } from './research'
 import { saveSecrets, secretsStatus } from './secrets'
-import { spellcheck, testLanguageTool } from './spellcheck'
 import * as store from './store'
 
 async function setPictureFolder(folder: string): Promise<AppConfig> {
@@ -206,14 +205,9 @@ export async function registerIpc(): Promise<void> {
   ipcMain.handle(IPC.saveSecrets, (_event, values: Parameters<typeof saveSecrets>[0]) =>
     saveSecrets(values)
   )
-  ipcMain.handle(IPC.spellcheck, (_event, text: string) => spellcheck(text))
-  ipcMain.handle(IPC.testLanguageTool, (_event, url: string) => testLanguageTool(url))
 
   // settings remembered from the UI
   ipcMain.handle(IPC.saveSeller, (_event, seller: AppConfig['seller']) => updateConfig({ seller }))
-  ipcMain.handle(IPC.saveLanguageToolUrl, (_event, url: string | null) =>
-    updateConfig({ languageToolUrl: url?.trim() || null })
-  )
   ipcMain.handle(IPC.rememberShipByDate, (_event, iso: string) =>
     updateConfig({ lastShipByDate: iso })
   )

@@ -6,7 +6,6 @@ export const DEFAULT_CONFIG: AppConfig = {
   lastDurationDays: 7,
   lastFormat: 'auction',
   lastShipByDate: null,
-  languageToolUrl: null,
   seller: { postalCode: '', city: '' },
   windowBounds: null,
   phoneUploadToken: null,

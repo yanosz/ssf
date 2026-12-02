@@ -48,7 +48,6 @@ export function Settings({ config, onChange }: Props): React.JSX.Element {
   const [browserLogin, setBrowserLogin] = useState(false)
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
   const [seller, setSeller] = useState(config.seller)
-  const [ltUrl, setLtUrl] = useState(config.languageToolUrl ?? '')
   const [secrets, setSecrets] = useState<SecretsStatus | null>(null)
   const [folder, setFolder] = useState<PictureFolderStatus | null>(null)
   const [keyInput, setKeyInput] = useState<Partial<Record<keyof SecretsStatus, string>>>({})
@@ -362,30 +361,6 @@ export function Settings({ config, onChange }: Props): React.JSX.Element {
             Bei Kleinanzeigen anmelden…
           </button>
         )}
-      </div>
-      <h3>Rechtschreibprüfung</h3>
-      <div className="row">
-        <label className="grow">
-          LanguageTool-Server (leer = Systemprüfung)
-          <input
-            placeholder="https://lt.example.de"
-            value={ltUrl}
-            onChange={(e) => setLtUrl(e.target.value)}
-            onBlur={() => api.saveLanguageToolUrl(ltUrl).then(onChange)}
-          />
-        </label>
-        <button
-          disabled={busy || !ltUrl.trim()}
-          onClick={() =>
-            run('Server testen', async () => {
-              const info = await api.testLanguageTool(ltUrl.trim())
-              onChange(await api.saveLanguageToolUrl(ltUrl))
-              return `${info} antwortet`
-            })
-          }
-        >
-          Testen
-        </button>
       </div>
       {missing.length === 0 && keysSection}
     </section>
