@@ -1,4 +1,3 @@
-import { useEffect, useRef, useState } from 'react'
 import { AI_COST_CAP_USD, formatUsd } from '@shared/ai/cost'
 import { priceProblems, requiredPrice } from '@shared/listingChecks'
 import {
@@ -8,17 +7,16 @@ import {
   type ListingFormat,
   type Offer
 } from '@shared/types'
-import { applyPriceOutcome } from '@shared/ai/outcomes'
 import { api } from '../api'
+import type { AiCalls } from '../hooks/useAiCalls'
 
 interface Props {
   offer: Offer
   config: AppConfig
   onConfig: (config: AppConfig) => void
   onChange: (offer: Offer) => void
-  onUpdate: (change: (offer: Offer) => Offer) => void
-  /** Entered through "Weiter" without a proposal: start comps and proposal (Id 35). */
-  startNow?: boolean
+  /** The wizard's AI calls (Id 37); "Weiter" from Zustand starts the price there (Id 35). */
+  ai: AiCalls
 }
 
 function eur(value: number): string {
@@ -42,39 +40,11 @@ function PriceInput(props: {
 }
 
 /** Preis (Ids 7, 34): comps, the AI's proposal, auction or fixed price, the prices, duration. */
-export function PriceStep({
-  offer,
-  config,
-  onConfig,
-  onChange,
-  onUpdate,
-  startNow = false
-}: Props): React.JSX.Element {
+export function PriceStep({ offer, config, onConfig, onChange, ai }: Props): React.JSX.Element {
   const { lastDurationDays } = config
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const started = useRef(false)
-
-  const propose = async (): Promise<void> => {
-    setBusy(true)
-    setError(null)
-    try {
-      const outcome = await api.proposePrice(offer.id)
-      onUpdate((latest) => applyPriceOutcome(latest, outcome))
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  // Comps and proposal only on a click: "Weiter" into this step or the button below (Id 35).
-  useEffect(() => {
-    if (!startNow || started.current) return
-    started.current = true
-    void Promise.resolve().then(propose)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  const busy = ai.running('price')
+  const error = ai.state.price?.error ?? null
+  const propose = ai.price
 
   const fixed = offer.format === 'fixedPrice'
   // A missing price just keeps "Weiter" off; prices that do not go together are said here.

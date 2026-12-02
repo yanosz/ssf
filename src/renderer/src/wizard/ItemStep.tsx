@@ -1,20 +1,19 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { AI_COST_CAP_USD, formatUsd } from '@shared/ai/cost'
 import { TITLE_MAX, isBundle } from '@shared/ai/draft'
 import type { ResearchState } from '@shared/api'
 import { aiModelLabel } from '@shared/ai/models'
-import { applyDraftOutcome, type DraftOutcome } from '@shared/ai/outcomes'
 import type { AppConfig, Offer } from '@shared/types'
 import { api } from '../api'
 import { SpellField } from '../components/SpellField'
+import type { AiCalls } from '../hooks/useAiCalls'
 
 interface Props {
   offer: Offer
   config: AppConfig
   onChange: (offer: Offer) => void
-  onUpdate: (change: (offer: Offer) => Offer) => void
-  /** Entered through "Weiter" with the draft due: start it on the model chosen there (Id 35). */
-  startNow?: boolean
+  /** The wizard's AI calls (Id 37): the draft runs there, so it survives leaving the step. */
+  ai: AiCalls
   /** "Text prüfen lassen" (Id 36), run by the wizard in the background. */
   reviewRunning: boolean
   onReview: () => void
@@ -26,43 +25,21 @@ export function ItemStep({
   offer,
   config,
   onChange,
-  onUpdate,
-  startNow = false,
+  ai,
   reviewRunning,
   onReview
 }: Props): React.JSX.Element {
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
   const [feedback, setFeedback] = useState('')
   const [research, setResearch] = useState<ResearchState | null>(null)
-  const started = useRef(false)
   const lastRound = offer.drafts[offer.drafts.length - 1]
+  const busy = ai.running('draft')
+  const error = ai.state.draft?.error ?? null
 
-  const run = async (call: () => Promise<DraftOutcome>): Promise<void> => {
-    setBusy(true)
-    setError(null)
-    try {
-      const outcome = await call()
-      onUpdate((latest) => applyDraftOutcome(latest, outcome))
-      setFeedback('')
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
-    } finally {
-      setBusy(false)
-    }
-  }
-  const runDraft = (text: string | null): Promise<void> => run(() => api.draftOffer(offer.id, text))
+  // "Weiter" from Bilder or the button below starts the first draft (Id 35)
+  const runDraft = (text: string | null): void =>
+    void ai.draft(text).then((worked) => worked && text !== null && setFeedback(''))
 
   useEffect(() => api.onResearchChanged(setResearch), [])
-
-  // Only when "Weiter" asked for it; otherwise the button below starts the first draft (Id 35).
-  useEffect(() => {
-    if (startNow && !started.current) {
-      started.current = true
-      void runDraft(null)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
 
   const field = (key: 'title' | 'description' | 'categoryPath', value: string): void =>
     onChange({ ...offer, [key]: value })

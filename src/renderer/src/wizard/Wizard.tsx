@@ -3,6 +3,7 @@ import { dueAiTask, type StepAiTask } from '@shared/ai/due'
 import { requiredPrice } from '@shared/listingChecks'
 import type { AppConfig, Offer } from '@shared/types'
 import { ReviewDialog } from '../components/ReviewDialog'
+import { useAiCalls } from '../hooks/useAiCalls'
 import { textChangedSince, useTextReview } from '../hooks/useTextReview'
 import { ConditionStep } from './ConditionStep'
 import { DetailsStep } from './DetailsStep'
@@ -19,6 +20,14 @@ const START_LABEL: Record<StepAiTask, string> = {
   details: 'Kategorie und Merkmale vorschlagen lassen',
   price: 'Preis vorschlagen lassen',
   pictures: 'Bilder zusammenstellen lassen'
+}
+
+/** How the footer names a call that runs in the background, and the step that shows it. */
+const BACKGROUND: Record<StepAiTask, { label: string; step: StepKey }> = {
+  draft: { label: 'Entwurf', step: 'item' },
+  details: { label: 'Kategorie & Merkmale', step: 'details' },
+  price: { label: 'Preis', step: 'price' },
+  pictures: { label: 'Bilder', step: 'summary' }
 }
 
 interface Props {
@@ -47,17 +56,15 @@ export function Wizard({
       STEPS.findIndex((s) => s.key === offer.lastStep)
     )
   )
-  // The step entered through "Weiter" with its AI call due: it starts that call once (Id 35).
-  const [startIn, setStartIn] = useState<StepKey | null>(null)
   const step = STEPS[stepIndex]
-  const goTo = (index: number, start = false): void => {
-    setStartIn(start ? STEPS[index].key : null)
+  const goTo = (index: number): void => {
     setStepIndex(index)
-    onChange({ ...offer, lastStep: STEPS[index].key })
+    onUpdate((latest) => ({ ...latest, lastStep: STEPS[index].key }))
   }
-  const startNow = startIn === step.key
-  // "Text prüfen lassen" (Id 36) runs here, not in the Artikel step, so I can move on meanwhile
+  // "Text prüfen lassen" (Id 36) and the steps' AI calls (Id 37) run here, not in the steps, so
+  // I can move on meanwhile and a step shows a call that started before I got there
   const textReview = useTextReview(offer, onUpdate)
+  const ai = useAiCalls(offer, onUpdate)
   const review = textReview.review
   const canContinue =
     step.key === 'pictures'
@@ -71,9 +78,20 @@ export function Wizard({
             : step.key === 'price'
               ? requiredPrice(offer) !== null
               : true
-  // the next step's AI call, started by "Weiter" on the model chosen next to it (Id 35)
+  // the next step's AI call, started by "Weiter" unless it already runs (Id 35)
   const next = STEPS[stepIndex + 1]
-  const nextTask = next && canContinue ? dueAiTask(next.key, offer) : null
+  const due = next && canContinue ? dueAiTask(next.key, offer) : null
+  const nextTask = due && !ai.running(due) ? due : null
+  // one status line for everything that runs in the background (Ids 25, 28); a call is shown by
+  // its own step while I am there
+  const background = [
+    ...(textReview.running ? ['Textprüfung'] : []),
+    ...(Object.keys(BACKGROUND) as StepAiTask[])
+      .filter((task) => ai.running(task) && BACKGROUND[task].step !== step.key)
+      .map((task) =>
+        task === 'details' && ai.state.details?.fillOnly ? 'Merkmale' : BACKGROUND[task].label
+      )
+  ]
 
   return (
     <div className="wizard">
@@ -98,13 +116,12 @@ export function Wizard({
             offer={offer}
             config={config}
             onChange={onChange}
-            onUpdate={onUpdate}
-            startNow={startNow}
+            ai={ai}
             reviewRunning={textReview.running}
             onReview={() => void textReview.start()}
           />
         ) : step.key === 'details' ? (
-          <DetailsStep offer={offer} onChange={onChange} onUpdate={onUpdate} startNow={startNow} />
+          <DetailsStep offer={offer} onChange={onChange} ai={ai} />
         ) : step.key === 'condition' ? (
           <ConditionStep offer={offer} onChange={onChange} />
         ) : step.key === 'price' ? (
@@ -113,13 +130,12 @@ export function Wizard({
             config={config}
             onConfig={onConfig}
             onChange={onChange}
-            onUpdate={onUpdate}
-            startNow={startNow}
+            ai={ai}
           />
         ) : step.key === 'shipping' ? (
           <ShippingStep offer={offer} onChange={onChange} />
         ) : (
-          <SummaryStep offer={offer} onChange={onChange} onUpdate={onUpdate} startNow={startNow} />
+          <SummaryStep offer={offer} onChange={onChange} ai={ai} />
         )}
       </div>
       {review && (review.result || review.error) && (
@@ -134,10 +150,13 @@ export function Wizard({
       )}
       <footer className="wizard-footer">
         <button onClick={onClose}>Schließen</button>
-        {textReview.running && (
-          <span className="muted review-status">
+        {background.length > 0 && (
+          <span
+            className="muted background-status"
+            title={`Im Hintergrund: ${background.join(', ')}`}
+          >
             <span className="spinner" aria-hidden="true" />
-            Textprüfung läuft …
+            Im Hintergrund: {background.join(', ')} …
           </span>
         )}
         <span className="spacer" />
@@ -148,7 +167,10 @@ export function Wizard({
           className="primary"
           disabled={!canContinue || stepIndex === STEPS.length - 1}
           title={nextTask ? 'Geht weiter und startet die KI' : undefined}
-          onClick={() => goTo(stepIndex + 1, nextTask !== null)}
+          onClick={() => {
+            goTo(stepIndex + 1)
+            if (nextTask) ai.start(nextTask)
+          }}
         >
           {nextTask ? `Weiter: ${START_LABEL[nextTask]}` : 'Weiter'}
         </button>

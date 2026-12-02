@@ -20,7 +20,8 @@ export type StepAiTask = Exclude<AiTask, 'review'>
 
 /**
  * The AI call a wizard step still needs before it is any use, null when its result is there
- * (Id 35). Nothing runs by itself: "Weiter" into the step or the step's start button runs it.
+ * (Id 35). "Weiter" into the step starts it unless it already runs; category and specifics and
+ * the picture set also start by themselves after every draft round (Id 37).
  */
 export function dueAiTask(step: string, offer: Offer): StepAiTask | null {
   switch (step) {

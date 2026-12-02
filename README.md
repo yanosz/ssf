@@ -46,8 +46,12 @@ item specifics) -> Zustand -> Preis (auction with optional Sofort-Kaufen, or a f
 takes Preisvorschläge) -> Versand ->
 Zusammenfassung (the AI proposes the set of pictures for eBay: cut to the article, upright,
 without look-alikes; "Bei eBay anlegen" creates the listing scheduled 21 days ahead; review it
-on eBay, then "Jetzt online stellen" or "Verwerfen"). When the next step needs an AI call,
-"Weiter" names it, moves on and starts it (e.g. "Weiter: Entwurf erstellen lassen").
+on eBay, then "Jetzt online stellen" or "Verwerfen"). After every draft (the first one, each
+correction, a page taken over from the research window) the category and item specifics, the set
+of pictures and the text review start by themselves in the background, side by side; the footer
+says what runs ("Im Hintergrund: …"), and their steps are ready when you get there. When the next
+step still needs an AI call that is not running, "Weiter" names it, moves on and starts it (e.g.
+"Weiter: Entwurf erstellen lassen", "Weiter: Preis vorschlagen lassen").
 
 AI models: which model does what is set in the settings file, not in the wizard. On macOS it is
 `~/Library/Application Support/ebay-sell/config.json` (where `./run` and `pnpm dev` keep their

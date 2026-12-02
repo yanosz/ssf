@@ -1,65 +1,27 @@
-import { useEffect, useRef, useState } from 'react'
 import { detailsOutdated } from '@shared/ai/due'
 import { aspectKey, requiredAspectNames } from '@shared/ebay/aspects'
-import { applyDetailsOutcome } from '@shared/ai/outcomes'
 import type { Offer } from '@shared/types'
-import { api } from '../api'
 import { CategoryPicker } from '../components/CategoryPicker'
+import type { AiCalls } from '../hooks/useAiCalls'
 import { useCategoryAspects } from '../hooks/useCategoryAspects'
 
 interface Props {
   offer: Offer
   onChange: (offer: Offer) => void
-  onUpdate: (change: (offer: Offer) => Offer) => void
-  /** Entered through "Weiter" with category and specifics due: start them (Id 35). */
-  startNow?: boolean
+  /** The wizard's AI calls (Id 37): category and specifics may already run when I get here. */
+  ai: AiCalls
 }
 
 type Aspect = Offer['aspects'][number]
 
 /** Kategorie & Merkmale (Ids 5, 28): the eBay category, item specifics, size and weight. */
-export function DetailsStep({
-  offer,
-  onChange,
-  onUpdate,
-  startNow = false
-}: Props): React.JSX.Element {
+export function DetailsStep({ offer, onChange, ai }: Props): React.JSX.Element {
   const ebayAspects = useCategoryAspects(offer, onChange)
-  const [filling, setFilling] = useState<'details' | 'aspects' | null>(null)
-  const [fillError, setFillError] = useState<string | null>(null)
-  const started = useRef(false)
-
-  // Category (unless I picked one) and its specifics, or the specifics alone, by the AI. Only
-  // on a click: "Weiter" into this step or a button here (Id 35).
-  const run = async (what: 'details' | 'aspects'): Promise<void> => {
-    setFilling(what)
-    setFillError(null)
-    try {
-      const result = await (what === 'aspects'
-        ? api.fillAspects(offer.id)
-        : api.proposeDetails(offer.id))
-      onUpdate((latest) => applyDetailsOutcome(latest, result))
-      if (result.error) {
-        setFillError(
-          `Kategorie gewählt, aber die Merkmale hat die KI nicht ausgefüllt: ${result.error}`
-        )
-      }
-    } catch (e) {
-      const reason = e instanceof Error ? e.message : String(e)
-      setFillError(
-        `${what === 'details' ? 'Kategorie und Merkmale vorschlagen' : 'Merkmale ausfüllen'} hat nicht geklappt: ${reason}`
-      )
-    } finally {
-      setFilling(null)
-    }
-  }
-  useEffect(() => {
-    if (startNow && !started.current) {
-      started.current = true
-      void run('details')
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  // Category (unless I picked one) and its specifics, or the specifics alone, by the AI: started
+  // after every draft round, by "Weiter" into this step or by a button here (Ids 35, 37).
+  const call = ai.state.details
+  const filling = call?.running ? (call.fillOnly ? 'aspects' : 'details') : null
+  const fillError = call?.error ?? null
   // a category I pick is the one for the current draft; its specifics are filled on a click
   const pickCategory = (next: Offer): void =>
     onChange({ ...next, detailsForRound: next.drafts.length })
@@ -155,14 +117,14 @@ export function DetailsStep({
           ))}
         <div className="row">
           {proposeCategory ? (
-            <button className="primary" disabled={!!filling} onClick={() => void run('details')}>
+            <button className="primary" disabled={!!filling} onClick={ai.details}>
               Kategorie und Merkmale vorschlagen lassen
             </button>
           ) : (
             <button
               className={outdated || requiredMissing ? 'primary' : undefined}
               disabled={!!filling}
-              onClick={() => void run('aspects')}
+              onClick={ai.aspects}
             >
               Merkmale von der KI ausfüllen lassen
             </button>

@@ -899,8 +899,12 @@ button.danger {
 }
 
 /* the review running in the background, shown in the wizard footer in every step */
-.review-status {
+/* what runs in the background (Id 37): one line, cut off rather than wrapped (Id 28) */
+.background-status {
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
   font-size: 13px;
 }
 

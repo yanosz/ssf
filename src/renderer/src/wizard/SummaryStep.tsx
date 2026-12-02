@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { formatUsd } from '@shared/ai/cost'
 import { canBeListed, listingProblems, scheduledStart, shipByProblem } from '@shared/listingChecks'
 import {
@@ -8,21 +8,20 @@ import {
 } from '@shared/kleinanzeigen'
 import { composeDescription } from '@shared/listingText'
 import { removeFromSet, takeBackIn } from '@shared/ai/pictures'
-import { applyPicturesOutcome } from '@shared/ai/outcomes'
 import { EBAY_MAX_PICTURES, ebayPictures, isCurrentSet } from '@shared/pictureVariant'
 import { offeredTiers } from '@shared/shipping/dhl'
 import { handlingDaysFor, parseIsoDate } from '@shared/shipping/handling'
 import type { ConditionOption, EbaySet, Offer } from '@shared/types'
 import { api } from '../api'
 import { EbayPictureThumbnail } from '../components/EbayPictureThumbnail'
+import type { AiCalls } from '../hooks/useAiCalls'
 import { useCategoryAspects } from '../hooks/useCategoryAspects'
 
 interface Props {
   offer: Offer
   onChange: (offer: Offer) => void
-  onUpdate: (change: (offer: Offer) => Offer) => void
-  /** Entered through "Weiter" without a picture set for the selection: ask for one (Id 35). */
-  startNow?: boolean
+  /** The wizard's AI calls (Id 37): the picture set may already run when I get here. */
+  ai: AiCalls
 }
 
 function eur(value: number): string {
@@ -44,12 +43,7 @@ const STAGE_LABEL: Record<Offer['status'], string> = {
 }
 
 /** Zusammenfassung (Id 9): everything that goes to eBay, on one page, plus what is missing. */
-export function SummaryStep({
-  offer,
-  onChange,
-  onUpdate,
-  startNow = false
-}: Props): React.JSX.Element {
+export function SummaryStep({ offer, onChange, ai }: Props): React.JSX.Element {
   const [conditions, setConditions] = useState<ConditionOption[]>([])
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -105,33 +99,15 @@ export function SummaryStep({
     }
   }, [categoryId])
 
-  // The pictures for eBay (Id 24): the AI composes one set from everything I selected. Only on
-  // a click (Id 35): "Weiter" into this step or the button below the pictures.
-  const [proposing, setProposing] = useState(false)
-  const [pictureError, setPictureError] = useState<string | null>(null)
+  // The pictures for eBay (Id 24): the AI composes one set from everything I selected. It starts
+  // after a draft round, by "Weiter" into this step or by the button below the pictures (Id 37).
+  const proposing = ai.running('pictures')
+  const pictureError = ai.state.pictures?.error ?? null
   // nothing of it is on eBay or planned there: the listing can be created, also again (Id 9)
   const editable = canBeListed(offer.status)
   const set = offer.ebaySet ?? null
   const current = isCurrentSet(set, offer.pictureIds)
-  const started = useRef(false)
-  const propose = async (): Promise<void> => {
-    setProposing(true)
-    setPictureError(null)
-    try {
-      const outcome = await api.proposePictures(offer.id)
-      onUpdate((latest) => applyPicturesOutcome(latest, outcome))
-    } catch (e) {
-      setPictureError(e instanceof Error ? e.message : String(e))
-    } finally {
-      setProposing(false)
-    }
-  }
-  useEffect(() => {
-    if (!startNow || started.current) return
-    started.current = true
-    void propose()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  const propose = ai.pictures
   const changeSet = (next: EbaySet): void => onChange({ ...offer, ebaySet: next })
   const forEbay = ebayPictures(offer)
   const proposed = set !== null && current && set.use && set.pictures.length > 0
