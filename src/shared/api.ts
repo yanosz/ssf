@@ -1,3 +1,4 @@
+import type { DetailsOutcome, DraftOutcome, PicturesOutcome, PriceOutcome } from './ai/outcomes'
 import type { EbayPicture } from './pictureVariant'
 import type { SpellMatch } from './spellcheck'
 import type {
@@ -31,26 +32,32 @@ export interface Api {
   /** Thumbnail of the eBay variant (cropped, square) of a picture in an offer (Id 24). */
   /** Preview of a picture as it goes to eBay. */
   getEbayPictureThumbnail(spec: EbayPicture): Promise<string | null>
+  /*
+   * The AI calls return what the AI produced and its cost, and save nothing: the renderer applies
+   * the outcome to the offer as it stands then (src/shared/ai/outcomes.ts, Id 37).
+   */
   /** Has the AI compose the set of pictures for eBay from the offer's selection (Id 24). */
-  proposePictures(offerId: string): Promise<Offer>
+  proposePictures(offerId: string): Promise<PicturesOutcome>
   onPicturesChanged(listener: (pictures: Picture[]) => void): () => void
   listOffers(): Promise<Offer[]>
   createOffer(): Promise<Offer>
   saveOffer(offer: Offer): Promise<Offer>
   deleteOffer(offerId: string): Promise<void>
-  /** Runs one AI identification round and returns the updated, saved offer (Id 5, Id 19). */
-  draftOffer(offerId: string, feedback: string | null): Promise<Offer>
+  /** Runs one AI identification round (Id 5, Id 19). */
+  draftOffer(offerId: string, feedback: string | null): Promise<DraftOutcome>
   /**
-   * Has the AI review description and bullets as they stand in the fields (Id 36). Saves only
-   * the cost; the proposal comes back for my confirmation.
+   * Has the AI review description and bullets as they stand in the fields (Id 36). The proposal
+   * comes back for my confirmation, with the cost of the call.
    */
   reviewText(offerId: string, text: ListingText): Promise<TextReviewResult>
   /** Opens the research browser window with a web search for the offer's item. */
   openResearch(offerId: string): Promise<void>
   /** State of the research window; null when it is closed. */
   onResearchChanged(listener: (state: ResearchState | null) => void): () => void
-  /** Fired when the main process changed an offer (e.g. a round started from the toolbar). */
+  /** Fired when the main process changed an offer (e.g. the Kleinanzeigen ad number). */
   onOfferUpdated(listener: (offer: Offer) => void): () => void
+  /** Fired when a draft round started from the research toolbar ("Übernehmen") is there. */
+  onDraftOutcome(listener: (offerId: string, outcome: DraftOutcome) => void): () => void
   /** Research toolbar: address bar input, history, and handing the page to the AI. */
   researchNavigate(input: string): Promise<void>
   researchBack(): Promise<void>
@@ -62,12 +69,12 @@ export interface Api {
   getConditions(categoryId: string): Promise<ConditionOption[]>
   /** Item specifics eBay defines for a category, required ones marked (Id 5). */
   getCategoryAspects(categoryId: string): Promise<CategoryAspect[]>
-  /** Has the AI fill eBay's specifics of the offer's category; returns the saved offer (Id 5). */
-  fillAspects(offerId: string): Promise<Offer>
+  /** Has the AI fill eBay's specifics of the offer's category (Id 5). */
+  fillAspects(offerId: string): Promise<DetailsOutcome>
   /** AI category (unless I picked one) plus its specifics for the current draft (Ids 5, 35). */
-  proposeDetails(offerId: string): Promise<DetailsResult>
-  /** Fetches comps and runs the AI price proposal; returns the updated, saved offer (Id 7). */
-  proposePrice(offerId: string): Promise<Offer>
+  proposeDetails(offerId: string): Promise<DetailsOutcome>
+  /** Fetches comps and runs the AI price proposal (Id 7). */
+  proposePrice(offerId: string): Promise<PriceOutcome>
   /** Remembers the auction duration for the next offer. */
   rememberDuration(days: DurationDays): Promise<AppConfig>
   /** Remembers auction or fixed price with Preisvorschlag for the next offer (Id 34). */
@@ -110,12 +117,6 @@ export interface Api {
   onPhonePictures(listener: (pictureIds: string[]) => void): () => void
 }
 
-/** Category and specifics proposed; `error` says why the specifics failed (category kept). */
-export interface DetailsResult {
-  offer: Offer
-  error: string | null
-}
-
 export interface ResearchState {
   url: string
   title: string
@@ -151,6 +152,7 @@ export const IPC = {
   researchForward: 'research:forward',
   researchTake: 'research:take',
   offerUpdated: 'offers:updated',
+  draftOutcome: 'offers:draft-outcome',
   searchCategories: 'ebay:search-categories',
   getConditions: 'ebay:conditions',
   getCategoryAspects: 'ebay:category-aspects',

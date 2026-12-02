@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron'
 import type { IpcRendererEvent } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
 import { IPC, type Api, type ResearchState } from '@shared/api'
+import type { DraftOutcome } from '@shared/ai/outcomes'
 import type { Offer, Picture } from '@shared/types'
 
 const api: Api = {
@@ -39,6 +40,16 @@ const api: Api = {
     ipcRenderer.on(IPC.offerUpdated, handler)
     return () => {
       ipcRenderer.removeListener(IPC.offerUpdated, handler)
+    }
+  },
+  onDraftOutcome: (listener) => {
+    const handler = (
+      _event: IpcRendererEvent,
+      payload: { offerId: string; outcome: DraftOutcome }
+    ): void => listener(payload.offerId, payload.outcome)
+    ipcRenderer.on(IPC.draftOutcome, handler)
+    return () => {
+      ipcRenderer.removeListener(IPC.draftOutcome, handler)
     }
   },
   researchNavigate: (input) => ipcRenderer.invoke(IPC.researchNavigate, input),

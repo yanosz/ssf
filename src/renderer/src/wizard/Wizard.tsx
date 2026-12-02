@@ -27,6 +27,8 @@ interface Props {
   config: AppConfig
   onConfig: (config: AppConfig) => void
   onChange: (offer: Offer) => void
+  /** Changes the offer as it stands at that moment: how AI results are applied (Id 37). */
+  onUpdate: (change: (offer: Offer) => Offer) => void
   onClose: () => void
 }
 
@@ -36,6 +38,7 @@ export function Wizard({
   config,
   onConfig,
   onChange,
+  onUpdate,
   onClose
 }: Props): React.JSX.Element {
   const [stepIndex, setStepIndex] = useState(() =>
@@ -54,7 +57,7 @@ export function Wizard({
   }
   const startNow = startIn === step.key
   // "Text prüfen lassen" (Id 36) runs here, not in the Artikel step, so I can move on meanwhile
-  const textReview = useTextReview(offer, onChange)
+  const textReview = useTextReview(offer, onUpdate)
   const review = textReview.review
   const canContinue =
     step.key === 'pictures'
@@ -95,12 +98,13 @@ export function Wizard({
             offer={offer}
             config={config}
             onChange={onChange}
+            onUpdate={onUpdate}
             startNow={startNow}
             reviewRunning={textReview.running}
             onReview={() => void textReview.start()}
           />
         ) : step.key === 'details' ? (
-          <DetailsStep offer={offer} onChange={onChange} startNow={startNow} />
+          <DetailsStep offer={offer} onChange={onChange} onUpdate={onUpdate} startNow={startNow} />
         ) : step.key === 'condition' ? (
           <ConditionStep offer={offer} onChange={onChange} />
         ) : step.key === 'price' ? (
@@ -109,12 +113,13 @@ export function Wizard({
             config={config}
             onConfig={onConfig}
             onChange={onChange}
+            onUpdate={onUpdate}
             startNow={startNow}
           />
         ) : step.key === 'shipping' ? (
           <ShippingStep offer={offer} onChange={onChange} />
         ) : (
-          <SummaryStep offer={offer} onChange={onChange} startNow={startNow} />
+          <SummaryStep offer={offer} onChange={onChange} onUpdate={onUpdate} startNow={startNow} />
         )}
       </div>
       {review && (review.result || review.error) && (

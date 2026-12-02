@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { AI_COST_CAP_USD } from '@shared/ai/cost'
+import { addAiCost } from '@shared/ai/outcomes'
 import { applyReview } from '@shared/ai/review'
 import type { ListingText, Offer, TextReviewResult } from '@shared/types'
 import { api } from '../api'
@@ -15,12 +16,12 @@ export interface TextReviewState {
  * "Text prüfen lassen" (Id 36) in the background: it starts by itself after every draft round
  * (first draft, correction, research) and on the button, with the text as it stands in the
  * fields. I keep working, also in other steps; the proposal waits for my confirmation once it is
- * there. Lives in the wizard, so leaving the Artikel step does not lose it. The ref holds the
- * newest offer, so the cost and "Übernehmen" never write back an older state.
+ * there. Lives in the wizard, so leaving the Artikel step does not lose it. The cost and
+ * "Übernehmen" are applied to the offer as it stands then, never to an older state (Id 37).
  */
 export function useTextReview(
   offer: Offer,
-  onChange: (offer: Offer) => void
+  onUpdate: (change: (offer: Offer) => Offer) => void
 ): {
   review: TextReviewState | null
   running: boolean
@@ -47,7 +48,7 @@ export function useTextReview(
     try {
       const result = await api.reviewText(current.id, text)
       // the call is paid for even when I discarded it before the answer came
-      onChange({ ...latest.current, aiCostUsd: result.aiCostUsd })
+      onUpdate((now) => addAiCost(now, result.costUsd))
       if (run.current === runId) setReview({ text, result, error: null })
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e)
@@ -73,7 +74,8 @@ export function useTextReview(
     setReview(null)
   }
   const apply = (): void => {
-    if (review?.result) onChange(applyReview(latest.current, review.result.review))
+    const result = review?.result
+    if (result) onUpdate((now) => applyReview(now, result.review))
     discard()
   }
 

@@ -8,6 +8,7 @@ import {
 } from '@shared/kleinanzeigen'
 import { composeDescription } from '@shared/listingText'
 import { removeFromSet, takeBackIn } from '@shared/ai/pictures'
+import { applyPicturesOutcome } from '@shared/ai/outcomes'
 import { EBAY_MAX_PICTURES, ebayPictures, isCurrentSet } from '@shared/pictureVariant'
 import { offeredTiers } from '@shared/shipping/dhl'
 import { handlingDaysFor, parseIsoDate } from '@shared/shipping/handling'
@@ -19,6 +20,7 @@ import { useCategoryAspects } from '../hooks/useCategoryAspects'
 interface Props {
   offer: Offer
   onChange: (offer: Offer) => void
+  onUpdate: (change: (offer: Offer) => Offer) => void
   /** Entered through "Weiter" without a picture set for the selection: ask for one (Id 35). */
   startNow?: boolean
 }
@@ -42,7 +44,12 @@ const STAGE_LABEL: Record<Offer['status'], string> = {
 }
 
 /** Zusammenfassung (Id 9): everything that goes to eBay, on one page, plus what is missing. */
-export function SummaryStep({ offer, onChange, startNow = false }: Props): React.JSX.Element {
+export function SummaryStep({
+  offer,
+  onChange,
+  onUpdate,
+  startNow = false
+}: Props): React.JSX.Element {
   const [conditions, setConditions] = useState<ConditionOption[]>([])
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -111,7 +118,8 @@ export function SummaryStep({ offer, onChange, startNow = false }: Props): React
     setProposing(true)
     setPictureError(null)
     try {
-      onChange(await api.proposePictures(offer.id))
+      const outcome = await api.proposePictures(offer.id)
+      onUpdate((latest) => applyPicturesOutcome(latest, outcome))
     } catch (e) {
       setPictureError(e instanceof Error ? e.message : String(e))
     } finally {

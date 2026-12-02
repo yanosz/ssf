@@ -3,6 +3,7 @@ import { AI_COST_CAP_USD, formatUsd } from '@shared/ai/cost'
 import { TITLE_MAX, isBundle } from '@shared/ai/draft'
 import type { ResearchState } from '@shared/api'
 import { aiModelLabel } from '@shared/ai/models'
+import { applyDraftOutcome, type DraftOutcome } from '@shared/ai/outcomes'
 import type { AppConfig, Offer } from '@shared/types'
 import { api } from '../api'
 import { SpellField } from '../components/SpellField'
@@ -11,6 +12,7 @@ interface Props {
   offer: Offer
   config: AppConfig
   onChange: (offer: Offer) => void
+  onUpdate: (change: (offer: Offer) => Offer) => void
   /** Entered through "Weiter" with the draft due: start it on the model chosen there (Id 35). */
   startNow?: boolean
   /** "Text prüfen lassen" (Id 36), run by the wizard in the background. */
@@ -24,6 +26,7 @@ export function ItemStep({
   offer,
   config,
   onChange,
+  onUpdate,
   startNow = false,
   reviewRunning,
   onReview
@@ -35,11 +38,12 @@ export function ItemStep({
   const started = useRef(false)
   const lastRound = offer.drafts[offer.drafts.length - 1]
 
-  const run = async (call: () => Promise<Offer>): Promise<void> => {
+  const run = async (call: () => Promise<DraftOutcome>): Promise<void> => {
     setBusy(true)
     setError(null)
     try {
-      onChange(await call())
+      const outcome = await call()
+      onUpdate((latest) => applyDraftOutcome(latest, outcome))
       setFeedback('')
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
@@ -50,10 +54,6 @@ export function ItemStep({
   const runDraft = (text: string | null): Promise<void> => run(() => api.draftOffer(offer.id, text))
 
   useEffect(() => api.onResearchChanged(setResearch), [])
-  useEffect(
-    () => api.onOfferUpdated((updated) => updated.id === offer.id && onChange(updated)),
-    [offer.id, onChange]
-  )
 
   // Only when "Weiter" asked for it; otherwise the button below starts the first draft (Id 35).
   useEffect(() => {

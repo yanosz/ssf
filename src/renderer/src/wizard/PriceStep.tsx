@@ -8,6 +8,7 @@ import {
   type ListingFormat,
   type Offer
 } from '@shared/types'
+import { applyPriceOutcome } from '@shared/ai/outcomes'
 import { api } from '../api'
 
 interface Props {
@@ -15,6 +16,7 @@ interface Props {
   config: AppConfig
   onConfig: (config: AppConfig) => void
   onChange: (offer: Offer) => void
+  onUpdate: (change: (offer: Offer) => Offer) => void
   /** Entered through "Weiter" without a proposal: start comps and proposal (Id 35). */
   startNow?: boolean
 }
@@ -45,6 +47,7 @@ export function PriceStep({
   config,
   onConfig,
   onChange,
+  onUpdate,
   startNow = false
 }: Props): React.JSX.Element {
   const { lastDurationDays } = config
@@ -56,7 +59,8 @@ export function PriceStep({
     setBusy(true)
     setError(null)
     try {
-      onChange(await api.proposePrice(offer.id))
+      const outcome = await api.proposePrice(offer.id)
+      onUpdate((latest) => applyPriceOutcome(latest, outcome))
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     } finally {

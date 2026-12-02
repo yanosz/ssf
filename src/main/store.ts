@@ -67,7 +67,25 @@ export async function listOffers(): Promise<Offer[]> {
   return offers.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
 }
 
+/**
+ * Writes of an offer still in flight, per id. Saves of one offer run one after the other, and a
+ * read waits for them, so an AI call started right after a change reads that change (Id 37).
+ */
+const writing = new Map<string, Promise<unknown>>()
+
+function queueWrite<T>(id: string, write: () => Promise<T>): Promise<T> {
+  const done = (writing.get(id) ?? Promise.resolve()).catch(() => undefined).then(write)
+  writing.set(id, done)
+  void done
+    .catch(() => undefined)
+    .then(() => {
+      if (writing.get(id) === done) writing.delete(id)
+    })
+  return done
+}
+
 export async function getOffer(id: string): Promise<Offer> {
+  await writing.get(id)?.catch(() => undefined)
   return readOffer(offerFile(id))
 }
 
@@ -80,11 +98,15 @@ export async function createOffer(
 }
 
 export async function saveOffer(offer: Offer): Promise<Offer> {
-  const saved = { ...offer, updatedAt: new Date().toISOString() }
-  await writeFileAtomic(offerFile(saved.id), JSON.stringify(saved, null, 2))
-  return saved
+  const file = offerFile(offer.id)
+  return queueWrite(offer.id, async () => {
+    const saved = { ...offer, updatedAt: new Date().toISOString() }
+    await writeFileAtomic(file, JSON.stringify(saved, null, 2))
+    return saved
+  })
 }
 
 export async function deleteOffer(id: string): Promise<void> {
-  await fs.rm(offerFile(id), { force: true })
+  const file = offerFile(id)
+  return queueWrite(id, () => fs.rm(file, { force: true }))
 }

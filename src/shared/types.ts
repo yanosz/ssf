@@ -130,8 +130,6 @@ export interface TextReviewResult {
   /** The model that answered and what the call cost at its prices (Id 23, Id 33). */
   model: AiModelId
   costUsd: number
-  /** The offer's AI spend including this review, as saved. */
-  aiCostUsd: number
 }
 
 export const DURATIONS = [1, 3, 5, 7, 10] as const

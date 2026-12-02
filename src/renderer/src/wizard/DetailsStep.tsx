@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { detailsOutdated } from '@shared/ai/due'
 import { aspectKey, requiredAspectNames } from '@shared/ebay/aspects'
+import { applyDetailsOutcome } from '@shared/ai/outcomes'
 import type { Offer } from '@shared/types'
 import { api } from '../api'
 import { CategoryPicker } from '../components/CategoryPicker'
@@ -9,6 +10,7 @@ import { useCategoryAspects } from '../hooks/useCategoryAspects'
 interface Props {
   offer: Offer
   onChange: (offer: Offer) => void
+  onUpdate: (change: (offer: Offer) => Offer) => void
   /** Entered through "Weiter" with category and specifics due: start them (Id 35). */
   startNow?: boolean
 }
@@ -16,7 +18,12 @@ interface Props {
 type Aspect = Offer['aspects'][number]
 
 /** Kategorie & Merkmale (Ids 5, 28): the eBay category, item specifics, size and weight. */
-export function DetailsStep({ offer, onChange, startNow = false }: Props): React.JSX.Element {
+export function DetailsStep({
+  offer,
+  onChange,
+  onUpdate,
+  startNow = false
+}: Props): React.JSX.Element {
   const ebayAspects = useCategoryAspects(offer, onChange)
   const [filling, setFilling] = useState<'details' | 'aspects' | null>(null)
   const [fillError, setFillError] = useState<string | null>(null)
@@ -28,16 +35,14 @@ export function DetailsStep({ offer, onChange, startNow = false }: Props): React
     setFilling(what)
     setFillError(null)
     try {
-      if (what === 'aspects') {
-        onChange(await api.fillAspects(offer.id))
-      } else {
-        const result = await api.proposeDetails(offer.id)
-        onChange(result.offer)
-        if (result.error) {
-          setFillError(
-            `Kategorie gewählt, aber die Merkmale hat die KI nicht ausgefüllt: ${result.error}`
-          )
-        }
+      const result = await (what === 'aspects'
+        ? api.fillAspects(offer.id)
+        : api.proposeDetails(offer.id))
+      onUpdate((latest) => applyDetailsOutcome(latest, result))
+      if (result.error) {
+        setFillError(
+          `Kategorie gewählt, aber die Merkmale hat die KI nicht ausgefüllt: ${result.error}`
+        )
       }
     } catch (e) {
       const reason = e instanceof Error ? e.message : String(e)

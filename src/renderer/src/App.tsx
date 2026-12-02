@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { applyDraftOutcome } from '@shared/ai/outcomes'
 import type { AppConfig, Offer } from '@shared/types'
 import { missingKeys } from '@shared/secrets'
 import { api } from './api'
@@ -27,12 +28,39 @@ function App(): React.JSX.Element {
     reloadOffers().then(refreshStatuses)
   }, [reloadOffers, refreshStatuses])
 
+  // The newest state of every offer, also before React has rendered it: AI results are applied
+  // to it, so a result never overwrites another one or my typing (Id 37).
+  const latest = useRef(new Map<string, Offer>())
+  useEffect(() => {
+    latest.current = new Map(offers.map((o) => [o.id, o]))
+  }, [offers])
+
   const updateOffer = useCallback((offer: Offer) => {
+    latest.current.set(offer.id, offer)
     setOffers((list) => list.map((o) => (o.id === offer.id ? offer : o)))
-    api
-      .saveOffer(offer)
-      .then((saved) => setOffers((list) => list.map((o) => (o.id === saved.id ? saved : o))))
+    api.saveOffer(offer).then((saved) => {
+      // only while nothing newer came meanwhile; an older save must not undo a newer change
+      if (latest.current.get(saved.id) !== offer) return
+      latest.current.set(saved.id, saved)
+      setOffers((list) => list.map((o) => (o === offer ? saved : o)))
+    })
   }, [])
+  /** Changes the offer as it stands right now, e.g. by applying the outcome of an AI call. */
+  const applyToOffer = useCallback(
+    (id: string, change: (offer: Offer) => Offer) => {
+      const offer = latest.current.get(id)
+      if (offer) updateOffer(change(offer))
+    },
+    [updateOffer]
+  )
+  // a draft round from the research window's "Übernehmen" (Id 13), whatever the app shows
+  useEffect(
+    () =>
+      api.onDraftOutcome((offerId, outcome) =>
+        applyToOffer(offerId, (offer) => applyDraftOutcome(offer, outcome))
+      ),
+    [applyToOffer]
+  )
 
   if (!config) return <main />
 
@@ -62,6 +90,7 @@ function App(): React.JSX.Element {
           config={config}
           onConfig={setConfig}
           onChange={updateOffer}
+          onUpdate={(change) => applyToOffer(current.id, change)}
           onClose={() => setView({ kind: 'list' })}
         />
       ) : (
@@ -69,6 +98,7 @@ function App(): React.JSX.Element {
           offers={offers}
           onNew={() =>
             api.createOffer().then((offer) => {
+              latest.current.set(offer.id, offer)
               setOffers((list) => [offer, ...list])
               setView({ kind: 'wizard', offerId: offer.id })
             })

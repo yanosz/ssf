@@ -1,5 +1,5 @@
 import { BrowserWindow, app, dialog, ipcMain, shell } from 'electron'
-import { IPC, type DetailsResult } from '@shared/api'
+import { IPC } from '@shared/api'
 import type {
   CategoryAspect,
   Comp,
@@ -30,10 +30,16 @@ import {
 } from './kleinanzeigen'
 import { AI_COST_CAP_USD, costUsd, formatUsd } from '@shared/ai/cost'
 import { findComps } from '@shared/comps'
-import { applyAspectFill, hasAskedAspects } from '@shared/ai/aspects'
-import { applyDraft, type PageContext } from '@shared/ai/draft'
+import { hasAskedAspects } from '@shared/ai/aspects'
+import type { PageContext } from '@shared/ai/draft'
+import type {
+  DetailsOutcome,
+  DraftOutcome,
+  PicturesOutcome,
+  PriceOutcome
+} from '@shared/ai/outcomes'
 import { leafName, mergeCategories } from '@shared/ebay/categories'
-import { NO_TIER, offeredTiers } from '@shared/shipping/dhl'
+import { offeredTiers } from '@shared/shipping/dhl'
 import { downscaleForAi } from './pictures/downscale'
 import { loadUpright } from './pictures/upright'
 import { readProductBarcodes } from './platform/barcode'
@@ -58,7 +64,6 @@ import { getThumbnailDataUrl } from './pictures/thumbnails'
 import { saveSecrets, secretsStatus } from './secrets'
 import { spellcheck, testLanguageTool } from './spellcheck'
 import { ebayPictureThumbnail } from './pictures/variants'
-import { buildEbaySet } from '@shared/ai/pictures'
 import type { EbayPicture } from '@shared/pictureVariant'
 import { requestPictureSet } from './ai/pictures'
 import * as store from './store'
@@ -284,8 +289,9 @@ export async function registerIpc(): Promise<void> {
     return next
   })
 
-  // Price step (Id 7): comps from the Browse API, then the AI's start price proposal.
-  ipcMain.handle(IPC.proposePrice, async (_event, id: string): Promise<Offer> => {
+  // Price step (Id 7): comps from the Browse API, then the AI's start price proposal. Like every
+  // AI call it saves nothing: the renderer applies the outcome to the latest offer (Id 37).
+  ipcMain.handle(IPC.proposePrice, async (_event, id: string): Promise<PriceOutcome> => {
     const offer = await store.getOffer(id)
     if (offer.aiCostUsd >= AI_COST_CAP_USD) {
       throw new Error(`Kostenlimit erreicht: ${formatUsd(offer.aiCostUsd)} für diesen Artikel.`)
@@ -312,20 +318,7 @@ export async function registerIpc(): Promise<void> {
       cheapest?.priceEur ?? null,
       model
     )
-    // The AI's verdict only sets the options I have not decided yet.
-    const noShipping = !proposal.shippingWorthIt || cheapest === null
-    return store.saveOffer({
-      ...offer,
-      comps,
-      compsQuery,
-      priceProposal: proposal,
-      startPriceEur: offer.startPriceEur ?? proposal.startPriceEur,
-      buyNowPriceEur: offer.buyNowPriceEur ?? proposal.buyNowPriceEur,
-      shippingCheapTierId: offer.shippingCheapTierId ?? (noShipping ? NO_TIER : null),
-      shippingInsuredTierId: offer.shippingInsuredTierId ?? (noShipping ? NO_TIER : null),
-      shippingHermesTierId: offer.shippingHermesTierId ?? (noShipping ? NO_TIER : null),
-      aiCostUsd: offer.aiCostUsd + costUsd(usage, model)
-    })
+    return { comps, compsQuery, proposal, costUsd: costUsd(usage, model) }
   })
 
   // "Text prüfen lassen" (Id 36): a proposal for description and bullets, applied only on my
@@ -356,11 +349,8 @@ export async function registerIpc(): Promise<void> {
         },
         model
       )
-      const cost = costUsd(usage, model)
-      // only the cost is ours to save; the text changes when I confirm the proposal
-      const latest = await store.getOffer(id)
-      const saved = await store.saveOffer({ ...latest, aiCostUsd: latest.aiCostUsd + cost })
-      return { review, model, costUsd: cost, aiCostUsd: saved.aiCostUsd }
+      // the renderer adds the cost; the text changes when I confirm the proposal
+      return { review, model, costUsd: costUsd(usage, model) }
     }
   )
 
@@ -374,17 +364,18 @@ export async function registerIpc(): Promise<void> {
   // "Weiter" into Kategorie & Merkmale or its start button (Id 35)
   ipcMain.handle(IPC.proposeDetails, (_event, id: string) => runDetailsProposal(id))
   // "Merkmale von der KI ausfüllen lassen" in Kategorie & Merkmale (Id 5)
-  ipcMain.handle(IPC.fillAspects, async (_event, id: string): Promise<Offer> => {
+  ipcMain.handle(IPC.fillAspects, async (_event, id: string): Promise<DetailsOutcome> => {
     const offer = await store.getOffer(id)
     const fill = await fillEbayAspects(offer, offer.aiCostUsd)
-    if (!fill) throw new Error('Erst eine eBay-Kategorie wählen.')
-    // the offer may have been edited while the AI worked; only the specifics are ours to set
-    const latest = await store.getOffer(id)
-    return store.saveOffer({
-      ...applyAspectFill(latest, fill.categoryId, fill.aspects, fill.filled),
-      detailsForRound: latest.drafts.length,
-      aiCostUsd: latest.aiCostUsd + fill.costUsd
-    })
+    if (!fill || !offer.ebayCategory) throw new Error('Erst eine eBay-Kategorie wählen.')
+    const { costUsd: cost, ...filled } = fill
+    return {
+      category: offer.ebayCategory,
+      fill: filled,
+      error: null,
+      forRound: offer.drafts.length,
+      costUsd: cost
+    }
   })
   ipcMain.handle(IPC.researchNavigate, (_event, input: string) => navigate(input))
   ipcMain.handle(IPC.researchBack, () => goBack())
@@ -398,10 +389,9 @@ export async function registerIpc(): Promise<void> {
     focusMainWindow()
     try {
       const page = await currentPageContext()
-      const offer = await runDraftRound(id, { page })
-      for (const win of BrowserWindow.getAllWindows()) {
-        win.webContents.send(IPC.offerUpdated, offer)
-      }
+      const outcome = await runDraftRound(id, { page })
+      // the app applies it to the offer as it stands then, like any other draft round (Id 37)
+      broadcast(IPC.draftOutcome, { offerId: id, outcome })
       setResearchBusy(false, { message: 'Übernommen ✓ – Entwurf im Hauptfenster prüfen' })
     } catch (e) {
       setResearchBusy(false, { error: e instanceof Error ? e.message : String(e) })
@@ -424,18 +414,12 @@ async function picturesForAi(offer: Offer): Promise<string[]> {
 }
 
 /** The AI composes the set of pictures for eBay from the offer's selection (Id 24). */
-async function runPictureProposal(id: string): Promise<Offer> {
+async function runPictureProposal(id: string): Promise<PicturesOutcome> {
   const offer = await store.getOffer(id)
   const images = await picturesForAi(offer)
   const model = (await loadConfig()).models.pictures
   const { proposal, usage } = await requestPictureSet(images, offer.title, model)
-  // the offer may have been edited while the AI worked; only the pictures are ours to set
-  const latest = await store.getOffer(id)
-  return store.saveOffer({
-    ...latest,
-    ebaySet: buildEbaySet(offer.pictureIds, proposal),
-    aiCostUsd: latest.aiCostUsd + costUsd(usage, model)
-  })
+  return { pictureIds: offer.pictureIds, proposal, costUsd: costUsd(usage, model) }
 }
 
 /**
@@ -489,7 +473,7 @@ const BARCODES_MAX = 8
 async function runDraftRound(
   id: string,
   input: { feedback: string } | { page: PageContext } | null
-): Promise<Offer> {
+): Promise<DraftOutcome> {
   const stored = await store.getOffer(id)
   const images = await picturesForAi(stored)
   const offer = await withBarcodeCheck(stored)
@@ -508,19 +492,14 @@ async function runDraftRound(
     model,
     draft
   }
-  // Only the draft: category and specifics run on their own model from Kategorie & Merkmale,
-  // when I ask for them there (Id 35).
-  return store.saveOffer({
-    ...applyDraft(offer, round),
-    aiCostUsd: offer.aiCostUsd + costUsd(usage, model)
-  })
+  return { round, barcodeCheck: offer.barcodeCheck ?? null, costUsd: costUsd(usage, model) }
 }
 
 /**
  * Category and eBay's item specifics for the current draft (Ids 5, 35): the AI picks the
  * category unless I picked one myself, then fills that category's specifics.
  */
-async function runDetailsProposal(id: string): Promise<DetailsResult> {
+async function runDetailsProposal(id: string): Promise<DetailsOutcome> {
   const offer = await store.getOffer(id)
   if (offer.aiCostUsd >= AI_COST_CAP_USD) {
     throw new Error(`Kostenlimit erreicht: ${formatUsd(offer.aiCostUsd)} für diesen Artikel.`)
@@ -541,22 +520,14 @@ async function runDetailsProposal(id: string): Promise<DetailsResult> {
   } catch (e) {
     error = e instanceof Error ? e.message : String(e)
   }
-  // the offer may have been edited while the AI worked; only category and specifics are ours
-  const latest = await store.getOffer(id)
-  const sameCategory = category.id === latest.ebayCategory?.id
-  let next: Offer = {
-    ...latest,
-    ebayCategory: category,
-    ebayCategoryPickedByMe: sameCategory && latest.ebayCategoryPickedByMe,
-    // another category has other condition values (Id 6)
-    conditionId: sameCategory ? latest.conditionId : null,
-    detailsForRound: latest.drafts.length
+  if (fill) cost += fill.costUsd
+  return {
+    category,
+    fill: fill && { categoryId: fill.categoryId, aspects: fill.aspects, filled: fill.filled },
+    error,
+    forRound: offer.drafts.length,
+    costUsd: cost
   }
-  if (fill) {
-    next = applyAspectFill(next, fill.categoryId, fill.aspects, fill.filled)
-    cost += fill.costUsd
-  }
-  return { offer: await store.saveOffer({ ...next, aiCostUsd: latest.aiCostUsd + cost }), error }
 }
 
 /**
