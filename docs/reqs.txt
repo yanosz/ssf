@@ -365,8 +365,6 @@ Not yet seen in real use, as far as the notes say; strike what has been seen sin
   for the phone upload, the "Seite öffnen" links.
 - Known gaps against Id 28 at the start size 1000x980: Preis with eight comps and a long
   reasoning, Bilder with 20 pictures, Artikel for an offer with many bullet points.
-- Pictures changed after a listing was scheduled do not reach eBay with "Jetzt online
-  stellen" (Id 9); text and prices do.
 - The price proposal's prompt speaks of an auction also for a fixed price (Id 34).
 - The draft prompt asks for every detail in the bullet points; the text review (Id 36) then
   removes the redundancy. Tightening the draft itself is untried.
