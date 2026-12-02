@@ -1,3 +1,4 @@
+import { readFileSync } from 'fs'
 import { describe, expect, it } from 'vitest'
 import { configFromFile } from '../config'
 import { costUsd } from './cost'
@@ -44,19 +45,22 @@ describe('resolveAiModels', () => {
   })
 })
 
+describe('ai-models.json', () => {
+  it('names a known model for every task and equals the defaults', () => {
+    const file = JSON.parse(
+      readFileSync(new URL('../../../ai-models.json', import.meta.url), 'utf8')
+    )
+    // a typo in the file would silently fall back to the default, so compare with the raw content
+    expect(resolveAiModels(file)).toEqual(file)
+    expect(resolveAiModels(file)).toEqual(DEFAULT_AI_MODELS)
+  })
+})
+
 describe('configFromFile', () => {
   it('keeps the stored settings and fills in defaults for the rest', () => {
     const config = configFromFile({ pictureFolder: '/p' })
     expect(config.pictureFolder).toBe('/p')
-    expect(config.models).toEqual(DEFAULT_AI_MODELS)
     expect(configFromFile(null).lastFormat).toBe('auction')
-  })
-  it('takes the models from the `models` key', () => {
-    const config = configFromFile({
-      models: { draft: 'claude-opus-5-5', review: 'nonsense' }
-    })
-    expect(config.models.draft).toBe('claude-opus-5-5')
-    expect(config.models.review).toBe('claude-sonnet-5-5')
   })
 })
 

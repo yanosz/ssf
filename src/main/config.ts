@@ -9,7 +9,6 @@ function configFile(): string {
   return join(app.getPath('userData'), 'config.json')
 }
 
-/** Read on every AI call, so an edit of `models` in the file counts from the next call (Id 37). */
 export async function loadConfig(): Promise<AppConfig> {
   const file = configFile()
   try {

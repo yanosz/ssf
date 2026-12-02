@@ -172,7 +172,6 @@ export function Wizard({
         ) : step.key === 'item' ? (
           <ItemStep
             offer={offer}
-            config={config}
             onChange={onChange}
             ai={ai}
             reviewRunning={textReview.running}

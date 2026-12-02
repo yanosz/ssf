@@ -64,10 +64,9 @@ click on "Anzeige aufgeben" to you.
 
 ## AI models
 
-Which model does what is set in the settings file, key `models`, not in the app:
-`~/Library/Application Support/ebay-sell/config.json` for `./run` and `pnpm dev`,
-`…/Application Support/SSF/config.json` for the packaged app. The file is read on every AI
-call, so an edit counts at once.
+Which model does what is set in `ai-models.json` in the repo root, one entry per task, not in
+the app. The file is read on every AI call, so an edit counts at once; a packaged app carries
+the file as it was when it was built.
 
 | Task       | Does                                 | Default                |
 | ---------- | ------------------------------------ | ---------------------- |

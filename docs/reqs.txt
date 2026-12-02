@@ -646,7 +646,7 @@ Name: AI model per task
 
 - The models the app knows, with their list prices: src/shared/ai/models.ts (Opus 5.5, Opus
   5.5 in fast mode, Sonnet 5.5, Haiku 5.5). Which model does which task is set in
-  config.json (Id 37); there is no model choice in the wizard.
+  `ai-models.json` in the repo (Id 37); there is no model choice in the wizard.
 - Every draft round records its model; Artikel shows the model of the last round. The cost
   counter uses the prices of the model that answered (Id 23).
 - Where the money goes: a picture at 1024 px is about 1000 input tokens and is sent in every
@@ -740,9 +740,9 @@ Rule: speed never costs quality. Time is won by running calls in the background 
 side and by fast mode of the same model, not by a weaker model, less effort or a shorter
 prompt. Measurements per model and task: docs/spikes/ai-latency.md.
 
-- Models: config.json has `models` with one model per task; missing or unknown values are
-  the default. The file is read on every AI call (an edit counts from the next call) and the
-  app writes the five values into it on start.
+- Models: `ai-models.json` in the repo root has one model per task; missing or unknown values
+  are the default. The file is read on every AI call (an edit counts from the next call); the
+  packaged app carries the file as it was when it was built.
     draft     claude-opus-5-5-fast   effort medium   I wait for it
     details   claude-opus-5-5        effort low      category pick and specifics fill
     price     claude-opus-5-5-fast   effort low      I wait for it

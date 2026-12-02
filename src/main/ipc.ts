@@ -11,7 +11,7 @@ import type {
 import type { EbayPicture } from '@shared/pictureVariant'
 import { shipByPassed } from '@shared/shipping/handling'
 import { broadcast } from './broadcast'
-import { loadConfig, saveConfig, updateConfig } from './config'
+import { loadConfig, updateConfig } from './config'
 import {
   runAspectsFill,
   runDetailsProposal,
@@ -63,8 +63,6 @@ async function setPictureFolder(folder: string): Promise<AppConfig> {
 export async function registerIpc(): Promise<void> {
   await startPhoneUpload((path) => void phonePictureArrived(path))
   const config = await loadConfig()
-  // written back at once, so config.json shows the models per task to edit (Id 37)
-  await saveConfig(config)
   await applyPictureFolder(config.pictureFolder)
 
   ipcMain.handle(IPC.getConfig, (): Promise<AppConfig> => loadConfig())

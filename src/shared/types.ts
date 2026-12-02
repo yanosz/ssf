@@ -1,4 +1,4 @@
-import type { AiModelId, AiModels } from './ai/models'
+import type { AiModelId } from './ai/models'
 import type { DraftRound } from './ai/draft'
 import type { EbayPicture } from './pictureVariant'
 
@@ -277,11 +277,6 @@ export interface AppConfig {
    * the bookmark on the phone keeps working. Never shown except inside that URL.
    */
   phoneUploadToken: string | null
-  /**
-   * Which model does which AI task (Ids 33, 37); edited in config.json, read on every AI call.
-   * Missing or unknown values are the task's default.
-   */
-  models: AiModels
 }
 
 /** What "Handy verbinden" shows (Id 29). */

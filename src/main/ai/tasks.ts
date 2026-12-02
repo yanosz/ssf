@@ -21,7 +21,6 @@ import { isProductNumber } from '@shared/ean'
 import { categoryQueries, mergeCategories } from '@shared/ebay/categories'
 import { mapLimit } from '@shared/mapLimit'
 import { offeredTiers } from '@shared/shipping/dhl'
-import { loadConfig } from '../config'
 import { searchComps } from '../ebay/browse'
 import { aspectsForCategory, conditionsForCategory, suggestCategories } from '../ebay/taxonomy'
 import { downscaleForAi } from '../pictures/downscale'
@@ -32,6 +31,7 @@ import * as store from '../store'
 import { fillAspectsWithAi } from './aspects'
 import { chooseCategory } from './category'
 import { requestDraft } from './draft'
+import { loadAiModels } from './models'
 import { requestPictureSet } from './pictures'
 import { proposePriceWithAi } from './price'
 import { requestTextReview } from './review'
@@ -75,7 +75,7 @@ function picturesForAi(offer: Offer): Promise<string[]> {
 export async function runPictureProposal(id: string): Promise<PicturesOutcome> {
   const offer = await store.getOffer(id)
   const images = await picturesForAi(offer)
-  const model = (await loadConfig()).models.pictures
+  const model = (await loadAiModels()).pictures
   const { proposal, usage } = await requestPictureSet(images, offer.title, model)
   return { pictureIds: offer.pictureIds, proposal, costUsd: costUsd(usage, model) }
 }
@@ -143,7 +143,7 @@ export async function runDraftRound(
   // the barcodes are read while the pictures are downscaled for the AI (Id 37)
   const downscaled = picturesForAi(offer)
   const [images, barcodeCheck] = await Promise.all([downscaled, barcodeCheckFor(offer)])
-  const model = (await loadConfig()).models.draft
+  const model = (await loadAiModels()).draft
   const { draft, usage } = await requestDraft(images, offer.drafts, input, barcodeCheck, model)
   const round = {
     createdAt: new Date().toISOString(),
@@ -221,7 +221,7 @@ async function fillEbayAspects(
   const aspects = await aspectsForCategory(category.id)
   if (!hasAskedAspects(aspects)) return { categoryId: category.id, aspects, filled: [], costUsd: 0 }
   checkCostCap(spentUsd)
-  const model = (await loadConfig()).models.details
+  const model = (await loadAiModels()).details
   const { filled, usage } = await fillAspectsWithAi(offer, aspects, model)
   return { categoryId: category.id, aspects, filled, costUsd: costUsd(usage, model) }
 }
@@ -240,7 +240,7 @@ async function proposeCategory(
     const candidates = mergeCategories(...lists).slice(0, 20)
     if (candidates.length === 0) return { category: offer.ebayCategory, costUsd: 0 }
     if (candidates.length === 1) return { category: candidates[0], costUsd: 0 }
-    const model = (await loadConfig()).models.details
+    const model = (await loadAiModels()).details
     const { category, usage } = await chooseCategory(offer, candidates, model)
     return { category: category ?? candidates[0], costUsd: costUsd(usage, model) }
   } catch (error) {
@@ -271,7 +271,7 @@ export async function runPriceProposal(id: string): Promise<PriceOutcome> {
     compsQuery
   )
   const cheapest = offeredTiers(offer)[0] ?? null
-  const model = (await loadConfig()).models.price
+  const model = (await loadAiModels()).price
   const { proposal, usage } = await proposePriceWithAi(
     offer,
     condition,
@@ -289,7 +289,7 @@ export async function runPriceProposal(id: string): Promise<PriceOutcome> {
 export async function runTextReview(id: string, text: ListingText): Promise<TextReviewResult> {
   const offer = await store.getOffer(id)
   checkCostCap(offer.aiCostUsd)
-  const model = (await loadConfig()).models.review
+  const model = (await loadAiModels()).review
   const { review, usage } = await requestTextReview(
     text,
     {

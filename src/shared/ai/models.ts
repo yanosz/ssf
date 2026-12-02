@@ -1,6 +1,6 @@
 /**
  * The models the app can use and which one does what (docs/reqs.txt Ids 33, 37). Which model
- * does a task is set in the config file (`models` in config.json), not in the wizard.
+ * does a task is set in ai-models.json in the repo root, not in the wizard.
  * Prices: Anthropic list prices in USD per million tokens, read 2026-11-30 (fast mode
  * 2026-12-02).
  */
@@ -50,7 +50,8 @@ export type AiTask = (typeof AI_TASKS)[number]
 export type AiModels = Record<AiTask, AiModelId>
 
 /**
- * The model per task unless config.json says otherwise (Id 37, measured 2026-12-02): Opus where
+ * The model per task where ai-models.json has none; must equal that file (Id 37, measured
+ * 2026-12-02): Opus where
  * a cheaper model was worse, in fast mode where I wait for the answer, at standard speed where
  * the call runs in the background; the review stays on Sonnet (Id 36).
  */
@@ -66,7 +67,7 @@ function isAiModelId(value: unknown): value is AiModelId {
   return AI_MODELS.some((model) => model.id === value)
 }
 
-/** The models from the config; anything missing or unknown is the task's default. */
+/** The models from ai-models.json; anything missing or unknown is the task's default. */
 export function resolveAiModels(stored: unknown): AiModels {
   const raw = (stored && typeof stored === 'object' ? stored : {}) as Record<string, unknown>
   const pick = (task: AiTask): AiModelId => {

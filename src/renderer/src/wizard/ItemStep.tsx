@@ -3,13 +3,12 @@ import { AI_COST_CAP_USD, formatUsd } from '@shared/ai/cost'
 import { TITLE_MAX, isBundle } from '@shared/ai/draft'
 import type { ResearchState } from '@shared/api'
 import { aiModelLabel } from '@shared/ai/models'
-import type { AppConfig, Offer } from '@shared/types'
+import type { Offer } from '@shared/types'
 import { api } from '../api'
 import type { AiCalls } from '../hooks/useAiCalls'
 
 interface Props {
   offer: Offer
-  config: AppConfig
   onChange: (offer: Offer) => void
   /** The wizard's AI calls (Id 37): the draft runs there, so it survives leaving the step. */
   ai: AiCalls
@@ -22,7 +21,6 @@ const CONFIDENCE_LABEL = { low: 'unsicher', medium: 'ziemlich sicher', high: 'si
 
 export function ItemStep({
   offer,
-  config,
   onChange,
   ai,
   reviewRunning,
@@ -163,7 +161,7 @@ export function ItemStep({
             reviewRunning ||
             (!offer.description.trim() && !offer.bullets.some((b) => b.trim()))
           }
-          title={`Läuft nach jedem Entwurf von selbst. Erneut prüfen, z.B. nach eigenen Änderungen: ${aiModelLabel(config.models.review)} prüft im Hintergrund, der Vorschlag erscheint, sobald er da ist, und du entscheidest, ob du ihn übernimmst.`}
+          title="Läuft nach jedem Entwurf von selbst. Erneut prüfen, z.B. nach eigenen Änderungen: die KI prüft im Hintergrund, der Vorschlag erscheint, sobald er da ist, und du entscheidest, ob du ihn übernimmst."
           onClick={onReview}
         >
           {reviewRunning ? 'Text wird geprüft …' : 'Text prüfen lassen'}
