@@ -103,16 +103,31 @@ describe('barcode', () => {
     expect(barcodePrompt({ ...check, ean: null })).toBe('')
     expect(draftUserPrompt(2)).not.toContain('Strichcode')
   })
-  it('adds the EAN as an item specific unless the AI already did', () => {
+  it('puts the barcode number in as the one EAN item specific, whatever the AI wrote', () => {
     const offer = { pictureIds: ['a', 'b'], drafts: [], barcodeCheck: check } as unknown as Offer
     expect(applyDraft(offer, round).aspects).toEqual([
       { name: 'Marke', value: 'Skylar' },
       { name: 'EAN', value: '4061459079890' }
     ])
-    const own = { ...round, draft: { ...round.draft, aspects: [{ name: 'ean', value: '123' }] } }
-    expect(applyDraft(offer, own).aspects).toEqual([{ name: 'ean', value: '123' }])
+    const own = {
+      ...round,
+      draft: {
+        ...round.draft,
+        aspects: [
+          { name: 'ean', value: '123' },
+          { name: 'Marke', value: 'Skylar' },
+          { name: 'EAN', value: '456' }
+        ]
+      }
+    }
+    expect(applyDraft(offer, own).aspects).toEqual([
+      { name: 'EAN', value: '4061459079890' },
+      { name: 'Marke', value: 'Skylar' }
+    ])
+    // without a barcode the AI's specifics stay as they are
     const none = { pictureIds: ['a'], drafts: [] } as unknown as Offer
     expect(applyDraft(none, round).aspects).toEqual([{ name: 'Marke', value: 'Skylar' }])
+    expect(applyDraft(none, own).aspects).toEqual(own.draft.aspects)
   })
   it('treats several numbers as a bundle: each part named, no EAN for the listing', () => {
     const car = { title: 'Carrera GO Auto 64012', priceEur: 12, url: 'u', condition: null }

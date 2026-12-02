@@ -119,14 +119,20 @@ export function normalizeDraft(draft: ItemDraft): ItemDraft {
 export function applyDraft(offer: Offer, round: DraftRound): Offer {
   const { draft } = round
   const isEan = (aspect: { name: string }): boolean => aspect.name.trim().toLowerCase() === 'ean'
-  // The product number read off the barcode goes into the listing, whatever the AI returned.
-  // A bundle of several products gets none: no number stands for all of it.
+  // The product number read off the barcode goes into the listing, whatever the AI returned: it
+  // takes the place of the AI's first EAN, any further one is dropped (Id 31). A bundle of
+  // several products gets none: no number stands for all of it.
   const ean = offer.barcodeCheck?.ean
+  const first = draft.aspects.findIndex(isEan)
   const aspects = isBundle(offer.barcodeCheck)
     ? draft.aspects.filter((aspect) => !isEan(aspect))
-    : ean && !draft.aspects.some(isEan)
-      ? [...draft.aspects, { name: 'EAN', value: ean }]
-      : draft.aspects
+    : !ean
+      ? draft.aspects
+      : first < 0
+        ? [...draft.aspects, { name: 'EAN', value: ean }]
+        : draft.aspects.flatMap((aspect, i) =>
+            !isEan(aspect) ? [aspect] : i === first ? [{ name: 'EAN', value: ean }] : []
+          )
   return {
     ...offer,
     identification: draft.identification,
