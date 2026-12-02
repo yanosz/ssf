@@ -27,7 +27,17 @@ export async function loadUpright(
   const orientation = exifOrientation(data)
   if (orientation === 1) return image
   const { width, height } = image.getSize()
-  const turned = turnUpright(image.toBitmap(), width, height, orientation)
+  return turnedImage(image.toBitmap(), width, height, orientation)
+}
+
+/** An image from BGRA pixels, turned by an EXIF orientation. */
+export function turnedImage(
+  pixels: Uint8Array,
+  width: number,
+  height: number,
+  orientation: number
+): Electron.NativeImage {
+  const turned = turnUpright(pixels, width, height, orientation)
   return nativeImage.createFromBitmap(
     Buffer.from(turned.pixels.buffer, turned.pixels.byteOffset, turned.pixels.byteLength),
     { width: turned.width, height: turned.height }

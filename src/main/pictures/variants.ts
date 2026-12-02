@@ -2,12 +2,12 @@ import { app, nativeImage } from 'electron'
 import { createHash } from 'crypto'
 import { promises as fs } from 'fs'
 import { join } from 'path'
-import { orientationForRotation, turnUpright } from '@shared/pictureOrientation'
+import { orientationForRotation } from '@shared/pictureOrientation'
 import { collageLayout, paste } from '@shared/pictureCollage'
 import { applyTone, toneTables } from '@shared/pictureTone'
 import { VARIANT_MAX_SIDE, variantRect, type EbayPicture } from '@shared/pictureVariant'
 import type { Picture } from '@shared/types'
-import { fitInto, loadUpright } from './upright'
+import { fitInto, loadUpright, turnedImage } from './upright'
 
 const JPEG_QUALITY = 85
 const THUMB_SIDE = 400
@@ -52,12 +52,8 @@ async function renderEbayPicture(picture: Picture, spec: EbayPicture): Promise<B
   const pixels = cut.toBitmap()
   const tables = toneTables(pixels, spec.tone)
   if (tables) applyTone(pixels, tables)
-  const turned = turnUpright(pixels, size.width, size.height, orientationForRotation(spec.rotate))
-  const out = nativeImage.createFromBitmap(
-    Buffer.from(turned.pixels.buffer, turned.pixels.byteOffset, turned.pixels.byteLength),
-    { width: turned.width, height: turned.height }
-  )
-  const jpeg = out.toJPEG(JPEG_QUALITY)
+  const turned = turnedImage(pixels, size.width, size.height, orientationForRotation(spec.rotate))
+  const jpeg = turned.toJPEG(JPEG_QUALITY)
   await fs.writeFile(file, jpeg)
   return jpeg
 }

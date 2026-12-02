@@ -100,7 +100,7 @@ async function fillForm(
   win: BrowserWindow,
   ad: KleinanzeigenAd,
   files: string[],
-  stillHere: () => boolean = () => !win.isDestroyed()
+  stillHere: () => boolean
 ): Promise<string[] | null> {
   if (!(await bannerAnswered(win, stillHere))) return null
   const protocol = win.webContents.debugger
