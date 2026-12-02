@@ -1,9 +1,16 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { IpcRendererEvent } from 'electron'
-import { electronAPI } from '@electron-toolkit/preload'
-import { IPC, type Api, type ResearchState } from '@shared/api'
+import { IPC, type Api } from '@shared/api'
 import type { DraftOutcome } from '@shared/ai/outcomes'
-import type { Offer, Picture } from '@shared/types'
+
+/** Subscribes to a message from the main process; returns the unsubscribe function. */
+function on<T>(channel: string, listener: (payload: T) => void): () => void {
+  const handler = (_event: IpcRendererEvent, payload: T): void => listener(payload)
+  ipcRenderer.on(channel, handler)
+  return () => {
+    ipcRenderer.removeListener(channel, handler)
+  }
+}
 
 const api: Api = {
   getConfig: () => ipcRenderer.invoke(IPC.getConfig),
@@ -14,44 +21,20 @@ const api: Api = {
   getThumbnail: (pictureId) => ipcRenderer.invoke(IPC.getThumbnail, pictureId),
   getEbayPictureThumbnail: (spec) => ipcRenderer.invoke(IPC.getEbayPictureThumbnail, spec),
   proposePictures: (offerId) => ipcRenderer.invoke(IPC.proposePictures, offerId),
-  onPicturesChanged: (listener) => {
-    const handler = (_event: IpcRendererEvent, pictures: Picture[]): void => listener(pictures)
-    ipcRenderer.on(IPC.picturesChanged, handler)
-    return () => {
-      ipcRenderer.removeListener(IPC.picturesChanged, handler)
-    }
-  },
+  onPicturesChanged: (listener) => on(IPC.picturesChanged, listener),
   listOffers: () => ipcRenderer.invoke(IPC.listOffers),
   createOffer: () => ipcRenderer.invoke(IPC.createOffer),
-  saveOffer: (offer: Offer) => ipcRenderer.invoke(IPC.saveOffer, offer),
+  saveOffer: (offer) => ipcRenderer.invoke(IPC.saveOffer, offer),
   deleteOffer: (offerId) => ipcRenderer.invoke(IPC.deleteOffer, offerId),
   draftOffer: (offerId, feedback) => ipcRenderer.invoke(IPC.draftOffer, offerId, feedback),
   reviewText: (offerId, text) => ipcRenderer.invoke(IPC.reviewText, offerId, text),
   openResearch: (offerId) => ipcRenderer.invoke(IPC.openResearch, offerId),
-  onResearchChanged: (listener) => {
-    const handler = (_event: IpcRendererEvent, state: ResearchState | null): void => listener(state)
-    ipcRenderer.on(IPC.researchChanged, handler)
-    return () => {
-      ipcRenderer.removeListener(IPC.researchChanged, handler)
-    }
-  },
-  onOfferUpdated: (listener) => {
-    const handler = (_event: IpcRendererEvent, offer: Offer): void => listener(offer)
-    ipcRenderer.on(IPC.offerUpdated, handler)
-    return () => {
-      ipcRenderer.removeListener(IPC.offerUpdated, handler)
-    }
-  },
-  onDraftOutcome: (listener) => {
-    const handler = (
-      _event: IpcRendererEvent,
-      payload: { offerId: string; outcome: DraftOutcome }
-    ): void => listener(payload.offerId, payload.outcome)
-    ipcRenderer.on(IPC.draftOutcome, handler)
-    return () => {
-      ipcRenderer.removeListener(IPC.draftOutcome, handler)
-    }
-  },
+  onResearchChanged: (listener) => on(IPC.researchChanged, listener),
+  onOfferUpdated: (listener) => on(IPC.offerUpdated, listener),
+  onDraftOutcome: (listener) =>
+    on<{ offerId: string; outcome: DraftOutcome }>(IPC.draftOutcome, (payload) =>
+      listener(payload.offerId, payload.outcome)
+    ),
   researchNavigate: (input) => ipcRenderer.invoke(IPC.researchNavigate, input),
   researchBack: () => ipcRenderer.invoke(IPC.researchBack),
   researchForward: () => ipcRenderer.invoke(IPC.researchForward),
@@ -86,25 +69,11 @@ const api: Api = {
   saveSecrets: (values) => ipcRenderer.invoke(IPC.saveSecrets, values),
   refreshListingStatuses: () => ipcRenderer.invoke(IPC.refreshListingStatuses),
   phoneUploadInfo: () => ipcRenderer.invoke(IPC.phoneUploadInfo),
-  onPhonePictures: (listener) => {
-    const handler = (_event: IpcRendererEvent, ids: string[]): void => listener(ids)
-    ipcRenderer.on(IPC.phonePictures, handler)
-    return () => {
-      ipcRenderer.removeListener(IPC.phonePictures, handler)
-    }
-  }
+  onPhonePictures: (listener) => on(IPC.phonePictures, listener)
 }
 
-if (process.contextIsolated) {
-  try {
-    contextBridge.exposeInMainWorld('electron', electronAPI)
-    contextBridge.exposeInMainWorld('api', api)
-  } catch (error) {
-    console.error(error)
-  }
-} else {
-  // @ts-ignore (define in dts)
-  window.electron = electronAPI
-  // @ts-ignore (define in dts)
-  window.api = api
+try {
+  contextBridge.exposeInMainWorld('api', api)
+} catch (error) {
+  console.error(error)
 }
