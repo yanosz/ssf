@@ -2,10 +2,9 @@ import { BrowserWindow, app, safeStorage, shell } from 'electron'
 import { promises as fs } from 'fs'
 import { join } from 'path'
 import { codeFromRedirect, pastedRedirectProblem } from '@shared/ebay/authCode'
-import { missingEbayKeysText } from '@shared/secrets'
 import { plainChromeUserAgent } from '@shared/userAgent'
 import type { EbayAuthStatus } from '@shared/types'
-import { tradingEnv } from './trading'
+import { ebayApiHost, ebayAuthHost, ebayEnv, ebayLoginCredentials } from './env'
 import { writeFileAtomic } from '../atomicWrite'
 
 /**
@@ -14,10 +13,6 @@ import { writeFileAtomic } from '../atomicWrite'
  * stored encrypted with Electron's safeStorage (macOS keychain backed). In development the
  * tokens from .env.tokens (docs/spikes/ebay-auth.sh) are used as a fallback.
  */
-const HOSTS = {
-  sandbox: { api: 'https://api.sandbox.ebay.com', auth: 'https://auth.sandbox.ebay.com' },
-  production: { api: 'https://api.ebay.com', auth: 'https://auth.ebay.com' }
-}
 const SCOPES = [
   'https://api.ebay.com/oauth/api_scope',
   'https://api.ebay.com/oauth/api_scope/sell.inventory',
@@ -32,17 +27,8 @@ interface StoredTokens {
 
 let accessToken: { value: string; expiresAt: number } | undefined
 
-function credentials(): { id: string; secret: string; ruName: string } {
-  const prefix = tradingEnv() === 'production' ? 'EBAY_PROD' : 'EBAY_SANDBOX'
-  const id = process.env[`${prefix}_CLIENT_ID`]
-  const secret = process.env[`${prefix}_CLIENT_SECRET`]
-  const ruName = process.env[`${prefix}_RUNAME`]
-  if (!id || !secret || !ruName) throw new Error(missingEbayKeysText(prefix))
-  return { id, secret, ruName }
-}
-
 function tokenFile(): string {
-  return join(app.getPath('userData'), `ebay-tokens-${tradingEnv()}.bin`)
+  return join(app.getPath('userData'), `ebay-tokens-${ebayEnv()}.bin`)
 }
 
 async function readStored(): Promise<StoredTokens | null> {
@@ -53,7 +39,7 @@ async function readStored(): Promise<StoredTokens | null> {
       : encrypted.toString('utf8')
     return JSON.parse(json) as StoredTokens
   } catch {
-    const envToken = tradingEnv() === 'sandbox' ? process.env.EBAY_SANDBOX_REFRESH_TOKEN : undefined
+    const envToken = ebayEnv() === 'sandbox' ? process.env.EBAY_SANDBOX_REFRESH_TOKEN : undefined
     return envToken ? { env: 'sandbox', refreshToken: envToken, refreshExpiresAt: '' } : null
   }
 }
@@ -73,8 +59,8 @@ async function tokenRequest(body: Record<string, string>): Promise<{
   refresh_token?: string
   refresh_token_expires_in?: number
 }> {
-  const { id, secret } = credentials()
-  const response = await fetch(`${HOSTS[tradingEnv()].api}/identity/v1/oauth2/token`, {
+  const { id, secret } = ebayLoginCredentials()
+  const response = await fetch(`${ebayApiHost()}/identity/v1/oauth2/token`, {
     method: 'POST',
     headers: {
       Authorization: `Basic ${Buffer.from(`${id}:${secret}`).toString('base64')}`,
@@ -103,7 +89,7 @@ export async function userAccessToken(): Promise<string> {
 export async function authStatus(): Promise<EbayAuthStatus> {
   const stored = await readStored()
   return {
-    env: tradingEnv(),
+    env: ebayEnv(),
     loggedIn: stored !== null,
     refreshExpiresAt: stored?.refreshExpiresAt ?? null
   }
@@ -116,9 +102,9 @@ export async function logout(): Promise<void> {
 
 /** eBay's consent page for this app, on ebay.de. */
 function consentUrl(): { url: string; ruName: string } {
-  const { id, ruName } = credentials()
+  const { id, ruName } = ebayLoginCredentials()
   const url =
-    `${HOSTS[tradingEnv()].auth}/oauth2/authorize?client_id=${encodeURIComponent(id)}` +
+    `${ebayAuthHost()}/oauth2/authorize?client_id=${encodeURIComponent(id)}` +
     `&response_type=code&redirect_uri=${encodeURIComponent(ruName)}&scope=${encodeURIComponent(SCOPES)}` +
     // Without a locale eBay sends everybody to signin.ebay.com, the US site, in English; with it
     // the sign-in and consent pages are ebay.de's (checked with curl, 2026-11-29).
@@ -131,7 +117,7 @@ async function completeLogin(code: string, ruName: string): Promise<EbayAuthStat
   const data = await tokenRequest({ grant_type: 'authorization_code', code, redirect_uri: ruName })
   if (!data.refresh_token) throw new Error('eBay hat kein Refresh-Token geliefert.')
   await writeStored({
-    env: tradingEnv(),
+    env: ebayEnv(),
     refreshToken: data.refresh_token,
     refreshExpiresAt: new Date(
       Date.now() + (data.refresh_token_expires_in ?? 0) * 1000
@@ -188,5 +174,5 @@ export async function loginInBrowser(): Promise<void> {
 export async function finishBrowserLogin(pasted: string): Promise<EbayAuthStatus> {
   const code = codeFromRedirect(pasted)
   if (!code) throw new Error(pastedRedirectProblem(pasted))
-  return completeLogin(code, credentials().ruName)
+  return completeLogin(code, ebayLoginCredentials().ruName)
 }

@@ -13,10 +13,11 @@ import { ebayPictures } from '@shared/pictureVariant'
 import { renderEbayImage, imageSize } from '../pictures/variants'
 import * as store from '../store'
 import { userAccessToken } from './auth'
-import { tradingCall, tradingEnv, uploadPicture } from './trading'
+import { ebayEnv } from './env'
+import { tradingCall, uploadPicture } from './trading'
 
 function itemUrl(itemId: string): string {
-  return tradingEnv() === 'production'
+  return ebayEnv() === 'production'
     ? `https://www.ebay.de/itm/${itemId}`
     : `https://www.sandbox.ebay.de/itm/${itemId}`
 }

@@ -1,13 +1,9 @@
 import { parseTradingResponse, type TradingResponse } from '@shared/ebay/xml'
+import { ebayApiHost, ebayEnv } from './env'
 
-const HOSTS = { sandbox: 'https://api.sandbox.ebay.com', production: 'https://api.ebay.com' }
 const MEDIA_UPLOAD_URL = 'https://apim.ebay.com/commerce/media/v1_beta/image/create_image_from_file'
 const SITE_GERMANY = '77'
 const COMPATIBILITY_LEVEL = '1365'
-
-export function tradingEnv(): keyof typeof HOSTS {
-  return process.env.EBAY_ENV === 'production' ? 'production' : 'sandbox'
-}
 
 function headers(callName: string, token: string): Record<string, string> {
   return {
@@ -24,7 +20,7 @@ export async function tradingCall(
   xml: string,
   token: string
 ): Promise<TradingResponse> {
-  const response = await fetch(`${HOSTS[tradingEnv()]}/ws/api.dll`, {
+  const response = await fetch(`${ebayApiHost()}/ws/api.dll`, {
     method: 'POST',
     headers: { ...headers(callName, token), 'Content-Type': 'text/xml' },
     body: xml
@@ -41,7 +37,7 @@ export async function tradingCall(
  * call, which is what was verified there (2026-10-28).
  */
 export async function uploadPicture(jpeg: Buffer, name: string, token: string): Promise<string> {
-  return tradingEnv() === 'production'
+  return ebayEnv() === 'production'
     ? uploadViaMediaApi(jpeg, token)
     : uploadViaTrading(jpeg, name, token)
 }
@@ -74,7 +70,7 @@ async function uploadViaTrading(jpeg: Buffer, name: string, token: string): Prom
   const form = new FormData()
   form.append('XML Payload', new Blob([xml], { type: 'text/xml' }), 'payload.xml')
   form.append('dummy', new Blob([new Uint8Array(jpeg)], { type: 'image/jpeg' }), 'picture.jpg')
-  const response = await fetch(`${HOSTS[tradingEnv()]}/ws/api.dll`, {
+  const response = await fetch(`${ebayApiHost()}/ws/api.dll`, {
     method: 'POST',
     headers: headers('UploadSiteHostedPictures', token),
     body: form
