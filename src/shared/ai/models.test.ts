@@ -45,26 +45,18 @@ describe('resolveAiModels', () => {
 })
 
 describe('configFromFile', () => {
-  it('drops the old radio button choices (aiModels), so the defaults apply', () => {
-    const config = configFromFile({
-      pictureFolder: '/p',
-      aiModels: { draft: 'claude-haiku-5-5', details: 'claude-haiku-5-5' }
-    })
-    expect(config.models).toEqual(DEFAULT_AI_MODELS)
+  it('keeps the stored settings and fills in defaults for the rest', () => {
+    const config = configFromFile({ pictureFolder: '/p' })
     expect(config.pictureFolder).toBe('/p')
-    expect('aiModels' in config).toBe(false)
+    expect(config.models).toEqual(DEFAULT_AI_MODELS)
+    expect(configFromFile(null).lastFormat).toBe('auction')
   })
   it('takes the models from the `models` key', () => {
     const config = configFromFile({
-      aiModels: { draft: 'claude-haiku-5-5' },
       models: { draft: 'claude-opus-5-5', review: 'nonsense' }
     })
     expect(config.models.draft).toBe('claude-opus-5-5')
     expect(config.models.review).toBe('claude-sonnet-5-5')
-  })
-  it('still reads the old Preisvorschlag choice as fixed price', () => {
-    expect(configFromFile({ lastBestOffer: true }).lastFormat).toBe('fixedPrice')
-    expect(configFromFile(null).lastFormat).toBe('auction')
   })
 })
 

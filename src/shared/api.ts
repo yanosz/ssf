@@ -29,8 +29,7 @@ export interface Api {
   listPictures(): Promise<Picture[]>
   /** JPEG thumbnail as data URL, or null if the file cannot be decoded. */
   getThumbnail(pictureId: string): Promise<string | null>
-  /** Thumbnail of the eBay variant (cropped, square) of a picture in an offer (Id 24). */
-  /** Preview of a picture as it goes to eBay. */
+  /** Preview of a picture as it goes to eBay (Id 24). */
   getEbayPictureThumbnail(spec: EbayPicture): Promise<string | null>
   /*
    * The AI calls return what the AI produced and its cost, and save nothing: the renderer applies
@@ -81,7 +80,7 @@ export interface Api {
   rememberFormat(format: ListingFormat): Promise<AppConfig>
   /** Remembers the ship-by date for the next offer. */
   rememberShipByDate(iso: string): Promise<AppConfig>
-  /** eBay account (Id 10): login window, logout, status, one-time setup, my location. */
+  /** eBay account (Id 10): login window, logout, status, my location. */
   ebayStatus(): Promise<EbayAuthStatus>
   ebayLogin(): Promise<EbayAuthStatus>
   /** Opens eBay's consent page in the system browser (passkeys, password managers). */

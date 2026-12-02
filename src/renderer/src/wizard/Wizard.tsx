@@ -14,8 +14,7 @@ import { PicturesStep } from './PicturesStep'
 import { PriceStep } from './PriceStep'
 import { ShippingStep } from './ShippingStep'
 import { SummaryStep } from './SummaryStep'
-import { stepBlockedBy, stepMissing } from '@shared/steps'
-import { STEPS, type StepKey } from './steps'
+import { STEPS, stepBlockedBy, stepMissing, type StepKey } from '@shared/steps'
 
 /** What "Weiter" starts in the next step (Id 35). */
 const START_LABEL: Record<StepAiTask, string> = {

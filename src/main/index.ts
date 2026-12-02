@@ -1,6 +1,6 @@
 import { app, session, shell, BrowserWindow } from 'electron'
 import { join } from 'path'
-import { electronApp, optimizer, is } from '@electron-toolkit/utils'
+import { optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { loadConfig, saveConfig } from './config'
 import { applyDefaultEbayEnv, loadDotEnv } from './env'
@@ -49,8 +49,7 @@ async function createWindow(): Promise<void> {
     return { action: 'deny' }
   })
 
-  // HMR for renderer base on electron-vite cli.
-  // Load the remote URL for development or the local html file for production.
+  // the dev server's URL in development, the built page otherwise
   if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
     mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL'])
   } else {
@@ -58,9 +57,6 @@ async function createWindow(): Promise<void> {
   }
 }
 
-// This method will be called when Electron has finished
-// initialization and is ready to create browser windows.
-// Some APIs can only be used after this event occurs.
 // One instance only (Id 30): a second one would serve the same offers and settings files and
 // fight over the upload port. Starting SSF again brings the running window to the front.
 const firstInstance = app.requestSingleInstanceLock()
@@ -76,12 +72,7 @@ app.on('second-instance', () => {
 app.whenReady().then(async () => {
   // a second instance is on its way out; it must not open the files or the upload port
   if (!firstInstance) return
-  // Set app user model id for windows
-  electronApp.setAppUserModelId('tech.luehr.ebay-sell')
-
-  // Default open or close DevTools by F12 in development
-  // and ignore CommandOrControl + R in production.
-  // see https://github.com/alex8088/electron-toolkit/tree/master/packages/utils
+  // F12 toggles DevTools in development; CommandOrControl+R is ignored in production
   app.on('browser-window-created', (_, window) => {
     optimizer.watchWindowShortcuts(window)
   })
@@ -98,6 +89,3 @@ app.whenReady().then(async () => {
 app.on('will-quit', () => shutdownIpc())
 
 app.on('window-all-closed', () => app.quit())
-
-// In this file you can include the rest of your app's specific main process
-// code. You can also put them in separate files and require them here.

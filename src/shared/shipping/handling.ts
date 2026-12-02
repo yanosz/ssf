@@ -36,8 +36,6 @@ export function businessDaysBetween(from: Date, to: Date): number {
   return count
 }
 
-export const HANDLING_DAYS_MAX = 30
-
 /**
  * The ship-by day lies before today. Counted from today it would give a handling time of 0, a
  * promise to ship on the day of payment that I did not make, so a passed day has to be picked
