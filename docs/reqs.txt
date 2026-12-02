@@ -734,7 +734,7 @@ Why: drafts were redundant and not catchy; similar bullet points put load on the
 
 Id: 37
 Type: use-case
-Name: Fast wizard without losing quality: models from the config, AI calls in the background
+Name: Fast wizard without losing quality: a model per task, AI calls in the background
 
 Rule: speed never costs quality. Time is won by running calls in the background and side by
 side and by fast mode of the same model, not by a weaker model, less effort or a shorter
