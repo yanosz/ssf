@@ -46,30 +46,30 @@ export interface CompSearch {
  * Comparable listings for a title (Id 7). eBay's search returns only listings that contain every
  * word, and my titles fill the 80 characters with keywords, so the whole title finds nothing but
  * itself. A title starts with its key terms, so this looks for the longest beginning that still
- * finds enough listings, by halving (four or five searches for a full title). If no beginning
- * finds enough, the one that found the most wins.
+ * finds enough listings. Every beginning from two words up to the whole title is searched at
+ * once (Id 37: about 0.8 s instead of 3-4 s one search after the other; a dozen searches at most
+ * for one proposal). If no beginning finds enough, the one that found the most wins, on a tie
+ * the longer one.
  */
 export async function findComps(
   title: string,
   search: (query: string) => Promise<Comp[]>
 ): Promise<CompSearch> {
   const words = searchWords(title)
-  let found: CompSearch = { query: '', comps: [] }
-  let low = Math.min(MIN_WORDS, words.length)
-  let high = words.length
-  while (low > 0 && low <= high) {
-    const count = Math.ceil((low + high) / 2)
-    const query = words.slice(0, count).join(' ')
-    const comps = await search(query)
-    if (comps.length >= ENOUGH_COMPS) {
-      found = { query, comps }
-      low = count + 1
-    } else {
-      if (found.comps.length < ENOUGH_COMPS && comps.length > found.comps.length) {
-        found = { query, comps }
-      }
-      high = count - 1
-    }
+  const counts: number[] = []
+  for (let count = Math.min(MIN_WORDS, words.length); count <= words.length; count++) {
+    if (count > 0) counts.push(count)
   }
-  return found
+  const results = await Promise.all(
+    counts.map(async (count): Promise<CompSearch> => {
+      const query = words.slice(0, count).join(' ')
+      return { query, comps: await search(query) }
+    })
+  )
+  const enough = results.filter((r) => r.comps.length >= ENOUGH_COMPS)
+  if (enough.length > 0) return enough[enough.length - 1]
+  return results.reduce<CompSearch>((best, r) => (r.comps.length >= best.comps.length ? r : best), {
+    query: '',
+    comps: []
+  })
 }

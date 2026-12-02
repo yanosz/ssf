@@ -1,6 +1,7 @@
 import { BrowserWindow, app, dialog, ipcMain, shell } from 'electron'
 import { IPC } from '@shared/api'
 import type {
+  BarcodeCheck,
   CategoryAspect,
   Comp,
   AppConfig,
@@ -44,6 +45,7 @@ import { downscaleForAi } from './pictures/downscale'
 import { loadUpright } from './pictures/upright'
 import { readProductBarcodes } from './platform/barcode'
 import { isProductNumber } from '@shared/ean'
+import { mapLimit } from '@shared/mapLimit'
 import {
   closeResearch,
   currentPageContext,
@@ -296,19 +298,27 @@ export async function registerIpc(): Promise<void> {
     if (offer.aiCostUsd >= AI_COST_CAP_USD) {
       throw new Error(`Kostenlimit erreicht: ${formatUsd(offer.aiCostUsd)} für diesen Artikel.`)
     }
-    let { comps, compsQuery } = offer
-    try {
-      const found = await findComps(offer.title, (query) => searchComps(query, offer.ebay.itemId))
-      comps = found.comps
-      compsQuery = found.query
-    } catch (error) {
-      console.error('comps failed', error)
-    }
-    const conditionName = offer.ebayCategory
-      ? ((await conditionsForCategory(offer.ebayCategory.id).catch(() => [])).find(
-          (c) => c.id === offer.conditionId
-        )?.name ?? null)
-      : null
+    // the comps and the name of my condition at the same time (Id 37)
+    const startedAt = Date.now()
+    const [found, conditionName] = await Promise.all([
+      findComps(offer.title, (query) => searchComps(query, offer.ebay.itemId)).catch((error) => {
+        console.error('comps failed', error)
+        return { comps: offer.comps, query: offer.compsQuery }
+      }),
+      offer.ebayCategory
+        ? conditionsForCategory(offer.ebayCategory.id)
+            .catch(() => [])
+            .then((list) => list.find((c) => c.id === offer.conditionId)?.name ?? null)
+        : null
+    ])
+    const { comps, query: compsQuery } = found
+    console.log(
+      'comps',
+      `${((Date.now() - startedAt) / 1000).toFixed(1)} s`,
+      comps.length,
+      '|',
+      compsQuery
+    )
     const cheapest = offeredTiers(offer)[0] ?? null
     const model = (await loadConfig()).models.price
     const { proposal, usage } = await proposePriceWithAi(
@@ -399,8 +409,11 @@ export async function registerIpc(): Promise<void> {
   })
 }
 
-/** The offer's selected pictures downscaled for the AI, after the per-offer cost cap (Id 23). */
-async function picturesForAi(offer: Offer): Promise<string[]> {
+/**
+ * The offer's selected pictures downscaled for the AI, after the per-offer cost cap (Id 23). The
+ * checks throw at once, before anything is started next to it.
+ */
+function picturesForAi(offer: Offer): Promise<string[]> {
   if (offer.aiCostUsd >= AI_COST_CAP_USD) {
     throw new Error(
       `Kostenlimit erreicht: ${formatUsd(offer.aiCostUsd)} von ${formatUsd(AI_COST_CAP_USD)} für diesen Artikel.`
@@ -426,41 +439,45 @@ async function runPictureProposal(id: string): Promise<PicturesOutcome> {
  * Looks for a product barcode on the offer's pictures and looks the number up on eBay (Id 31).
  * Done once per selection; the result travels with the offer. A failure only means no barcode.
  */
-async function withBarcodeCheck(offer: Offer): Promise<Offer> {
+async function barcodeCheckFor(offer: Offer): Promise<BarcodeCheck | null> {
   const checkedFor = [...offer.pictureIds].sort().join(',')
-  const known = offer.barcodeCheck
+  const known = offer.barcodeCheck ?? null
   // read again when an older version kept a number that is no product number
   if (known?.checkedFor === checkedFor && (known.ean === null || isProductNumber(known.ean))) {
-    return offer
+    return known
   }
   try {
-    // every picture is read: a bundle carries a number per product, each on another picture
-    const found = new Map<string, string>()
-    for (const pictureId of offer.pictureIds) {
-      const picture = pictures.get(pictureId)
-      if (!picture) continue
-      const jpeg = (await loadUpright(picture, BARCODE_READ_SIDE)).toJPEG(85)
-      for (const code of (await readProductBarcodes(jpeg)).filter(isProductNumber)) {
-        if (!found.has(code)) found.set(code, pictureId)
+    // every picture is read: a bundle carries a number per product, each on another picture;
+    // several at a time, but not all of them decoded at once (Id 37)
+    const perPicture = await mapLimit(
+      offer.pictureIds,
+      BARCODE_READS_AT_ONCE,
+      async (pictureId) => {
+        const picture = pictures.get(pictureId)
+        if (!picture) return []
+        const jpeg = (await loadUpright(picture, BARCODE_READ_SIDE)).toJPEG(85)
+        return (await readProductBarcodes(jpeg)).filter(isProductNumber)
       }
-    }
-    const codes: { ean: string; pictureId: string; matches: Comp[] }[] = []
-    for (const [ean, pictureId] of [...found].slice(0, BARCODES_MAX)) {
-      // listings that mention the number; no hit is an answer too, an error is not worth failing for
-      codes.push({
+    )
+    const found = new Map<string, string>()
+    perPicture.forEach((codes, i) => {
+      for (const code of codes) if (!found.has(code)) found.set(code, offer.pictureIds[i])
+    })
+    // listings that mention each number, all at once; no hit is an answer too, an error is not
+    // worth failing for
+    const codes = await Promise.all(
+      [...found].slice(0, BARCODES_MAX).map(async ([ean, pictureId]) => ({
         ean,
         pictureId,
         matches: await searchComps(ean, null, 5).catch((): Comp[] => [])
-      })
-    }
+      }))
+    )
     const [first, ...more] = codes
-    if (!first) {
-      return { ...offer, barcodeCheck: { checkedFor, ean: null, pictureId: null, matches: [] } }
-    }
-    return { ...offer, barcodeCheck: { checkedFor, ...first, more } }
+    if (!first) return { checkedFor, ean: null, pictureId: null, matches: [] }
+    return { checkedFor, ...first, more }
   } catch (error) {
     console.error('barcode check failed', error)
-    return offer
+    return known
   }
 }
 
@@ -468,23 +485,20 @@ async function withBarcodeCheck(offer: Offer): Promise<Offer> {
 const BARCODE_READ_SIDE = 2000
 /** Product numbers looked up per offer; a bundle with more parts is described by its pictures. */
 const BARCODES_MAX = 8
+/** Pictures read for barcodes at the same time. */
+const BARCODE_READS_AT_ONCE = 4
 
 /** One AI round for an offer, with the per-offer cost cap (Id 23) checked first. */
 async function runDraftRound(
   id: string,
   input: { feedback: string } | { page: PageContext } | null
 ): Promise<DraftOutcome> {
-  const stored = await store.getOffer(id)
-  const images = await picturesForAi(stored)
-  const offer = await withBarcodeCheck(stored)
+  const offer = await store.getOffer(id)
+  // the barcodes are read while the pictures are downscaled for the AI (Id 37)
+  const downscaled = picturesForAi(offer)
+  const [images, barcodeCheck] = await Promise.all([downscaled, barcodeCheckFor(offer)])
   const model = (await loadConfig()).models.draft
-  const { draft, usage } = await requestDraft(
-    images,
-    offer.drafts,
-    input,
-    offer.barcodeCheck ?? null,
-    model
-  )
+  const { draft, usage } = await requestDraft(images, offer.drafts, input, barcodeCheck, model)
   const round = {
     createdAt: new Date().toISOString(),
     feedback: input && 'feedback' in input ? input.feedback : null,
@@ -492,7 +506,7 @@ async function runDraftRound(
     model,
     draft
   }
-  return { round, barcodeCheck: offer.barcodeCheck ?? null, costUsd: costUsd(usage, model) }
+  return { round, barcodeCheck, costUsd: costUsd(usage, model) }
 }
 
 /**
