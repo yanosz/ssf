@@ -126,8 +126,9 @@ button.danger {
   color: white;
 }
 
+/* a step the bar can jump to (Id 3): link-coloured, so it looks clickable */
 .steps li.done {
-  color: var(--ev-c-text-2);
+  color: var(--color-accent);
 }
 
 .wizard-body {
