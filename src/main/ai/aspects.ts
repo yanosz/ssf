@@ -8,7 +8,7 @@ import {
 import type { TokenUsage } from '@shared/ai/cost'
 import type { AiModelId } from '@shared/ai/models'
 import type { CategoryAspect, Offer } from '@shared/types'
-import { getClient } from './draft'
+import { getClient, logUsage, modelParams } from './client'
 
 /**
  * Lets the AI fill eBay's own item specifics of the offer's category (Id 5). Text only: the
@@ -19,8 +19,9 @@ export async function fillAspectsWithAi(
   aspects: CategoryAspect[],
   model: AiModelId
 ): Promise<{ filled: Offer['aspects']; usage: TokenUsage }> {
+  const startedAt = Date.now()
   const response = await getClient().messages.parse({
-    model,
+    ...modelParams(model),
     // thinking counts towards this; the answer itself is a few hundred tokens
     max_tokens: 4000,
     output_config: { effort: 'low', format: zodOutputFormat(AspectFillSchema) },
@@ -30,6 +31,6 @@ export async function fillAspectsWithAi(
   if (!response.parsed_output) {
     throw new Error(`Keine verwertbare Antwort (stop_reason ${response.stop_reason}).`)
   }
-  console.log('ai aspects usage', model, response.usage.input_tokens, response.usage.output_tokens)
+  logUsage('aspects', model, startedAt, response.usage)
   return { filled: normalizeAspectFill(response.parsed_output, aspects), usage: response.usage }
 }

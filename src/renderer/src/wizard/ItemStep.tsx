@@ -5,14 +5,11 @@ import type { ResearchState } from '@shared/api'
 import { aiModelLabel } from '@shared/ai/models'
 import type { AppConfig, Offer } from '@shared/types'
 import { api } from '../api'
-import { modelChoiceSaved } from '../aiModelSave'
-import { ModelChoice } from '../components/ModelChoice'
 import { SpellField } from '../components/SpellField'
 
 interface Props {
   offer: Offer
   config: AppConfig
-  onConfig: (config: AppConfig) => void
   onChange: (offer: Offer) => void
   /** Entered through "Weiter" with the draft due: start it on the model chosen there (Id 35). */
   startNow?: boolean
@@ -26,7 +23,6 @@ const CONFIDENCE_LABEL = { low: 'unsicher', medium: 'ziemlich sicher', high: 'si
 export function ItemStep({
   offer,
   config,
-  onConfig,
   onChange,
   startNow = false,
   reviewRunning,
@@ -51,8 +47,7 @@ export function ItemStep({
       setBusy(false)
     }
   }
-  const runDraft = (text: string | null): Promise<void> =>
-    run(() => modelChoiceSaved().then(() => api.draftOffer(offer.id, text)))
+  const runDraft = (text: string | null): Promise<void> => run(() => api.draftOffer(offer.id, text))
 
   useEffect(() => api.onResearchChanged(setResearch), [])
   useEffect(
@@ -181,7 +176,7 @@ export function ItemStep({
             reviewRunning ||
             (!offer.description.trim() && !offer.bullets.some((b) => b.trim()))
           }
-          title="Läuft nach jedem Entwurf von selbst. Erneut prüfen, z.B. nach eigenen Änderungen: Sonnet prüft im Hintergrund, der Vorschlag erscheint, sobald er da ist, und du entscheidest, ob du ihn übernimmst."
+          title={`Läuft nach jedem Entwurf von selbst. Erneut prüfen, z.B. nach eigenen Änderungen: ${aiModelLabel(config.models.review)} prüft im Hintergrund, der Vorschlag erscheint, sobald er da ist, und du entscheidest, ob du ihn übernimmst.`}
           onClick={onReview}
         >
           {reviewRunning ? 'Text wird geprüft …' : 'Text prüfen lassen'}
@@ -196,12 +191,9 @@ export function ItemStep({
           >
             Entwurf erstellen lassen
           </button>
-          <span className="muted">mit dem KI-Modell darunter</span>
         </div>
       )}
       <div className="row ai-line">
-        <ModelChoice task="draft" what="den Entwurf" config={config} onConfig={onConfig} />
-        <span className="spacer" />
         <span className="muted">
           {offer.drafts.length} {offer.drafts.length === 1 ? 'Runde' : 'Runden'}
           {lastRound?.model && ` (letzte: ${aiModelLabel(lastRound.model)})`}, KI-Kosten{' '}

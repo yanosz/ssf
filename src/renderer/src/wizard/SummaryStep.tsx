@@ -11,17 +11,13 @@ import { removeFromSet, takeBackIn } from '@shared/ai/pictures'
 import { EBAY_MAX_PICTURES, ebayPictures, isCurrentSet } from '@shared/pictureVariant'
 import { offeredTiers } from '@shared/shipping/dhl'
 import { handlingDaysFor, parseIsoDate } from '@shared/shipping/handling'
-import type { AppConfig, ConditionOption, EbaySet, Offer } from '@shared/types'
+import type { ConditionOption, EbaySet, Offer } from '@shared/types'
 import { api } from '../api'
 import { EbayPictureThumbnail } from '../components/EbayPictureThumbnail'
-import { modelChoiceSaved } from '../aiModelSave'
-import { ModelChoice } from '../components/ModelChoice'
 import { useCategoryAspects } from '../hooks/useCategoryAspects'
 
 interface Props {
   offer: Offer
-  config: AppConfig
-  onConfig: (config: AppConfig) => void
   onChange: (offer: Offer) => void
   /** Entered through "Weiter" without a picture set for the selection: ask for one (Id 35). */
   startNow?: boolean
@@ -46,13 +42,7 @@ const STAGE_LABEL: Record<Offer['status'], string> = {
 }
 
 /** Zusammenfassung (Id 9): everything that goes to eBay, on one page, plus what is missing. */
-export function SummaryStep({
-  offer,
-  config,
-  onConfig,
-  onChange,
-  startNow = false
-}: Props): React.JSX.Element {
+export function SummaryStep({ offer, onChange, startNow = false }: Props): React.JSX.Element {
   const [conditions, setConditions] = useState<ConditionOption[]>([])
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -121,7 +111,6 @@ export function SummaryStep({
     setProposing(true)
     setPictureError(null)
     try {
-      await modelChoiceSaved()
       onChange(await api.proposePictures(offer.id))
     } catch (e) {
       setPictureError(e instanceof Error ? e.message : String(e))
@@ -298,15 +287,6 @@ export function SummaryStep({
                   <button onClick={() => void propose()}>Bilder zusammenstellen lassen</button>
                 ))}
             </p>
-          )}
-          {editable && (
-            <ModelChoice
-              task="pictures"
-              what="den Bildvorschlag"
-              config={config}
-              onConfig={onConfig}
-              compact
-            />
           )}
           {pictureError && (
             <p className="notice error">

@@ -51,7 +51,6 @@ const api: Api = {
   fillAspects: (offerId) => ipcRenderer.invoke(IPC.fillAspects, offerId),
   proposeDetails: (offerId) => ipcRenderer.invoke(IPC.proposeDetails, offerId),
   proposePrice: (offerId) => ipcRenderer.invoke(IPC.proposePrice, offerId),
-  setAiModel: (task, model) => ipcRenderer.invoke(IPC.setAiModel, task, model),
   rememberDuration: (days) => ipcRenderer.invoke(IPC.rememberDuration, days),
   rememberFormat: (format) => ipcRenderer.invoke(IPC.rememberFormat, format),
   rememberShipByDate: (iso) => ipcRenderer.invoke(IPC.rememberShipByDate, iso),

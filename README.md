@@ -46,9 +46,20 @@ item specifics) -> Zustand -> Preis (auction with optional Sofort-Kaufen, or a f
 takes Preisvorschläge) -> Versand ->
 Zusammenfassung (the AI proposes the set of pictures for eBay: cut to the article, upright,
 without look-alikes; "Bei eBay anlegen" creates the listing scheduled 21 days ahead; review it
-on eBay, then "Jetzt online stellen" or "Verwerfen"). No AI call starts by itself: when the next
-step needs one, the footer shows its model choice next to "Weiter", and that click moves on and
-starts it (e.g. "Weiter: Entwurf erstellen lassen").
+on eBay, then "Jetzt online stellen" or "Verwerfen"). When the next step needs an AI call,
+"Weiter" names it, moves on and starts it (e.g. "Weiter: Entwurf erstellen lassen").
+
+AI models: which model does what is set in the settings file, not in the wizard. On macOS it is
+`~/Library/Application Support/ebay-sell/config.json` (where `./run` and `pnpm dev` keep their
+data; a packaged app from `pnpm build:mac` uses `…/Application Support/SSF/`), key `models`, one entry per task: `draft` (identification,
+title and text, every correction round), `details` (eBay category and item specifics), `price`
+(the price proposal), `pictures` (the set of pictures for eBay) and `review` ("Text prüfen
+lassen"). Allowed values: `claude-opus-5-5`, `claude-opus-5-5-fast` (the same model in fast
+mode, faster at twice the price), `claude-sonnet-5-5`, `claude-haiku-5-5`. A missing or unknown
+value is the default (draft and price `claude-opus-5-5-fast`, details and pictures
+`claude-opus-5-5`, review `claude-sonnet-5-5`; why: docs/reqs.txt Id 37). The file is read on
+every AI call, so an edit counts from the next call on; the app writes the five values into it
+on start.
 
 Things that cannot be shipped go to Kleinanzeigen instead: "Bei Kleinanzeigen einstellen …" in
 the Zusammenfassung opens Kleinanzeigen's own form in a window (log in there once), fills it

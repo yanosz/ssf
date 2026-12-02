@@ -1,4 +1,4 @@
-import { AI_MODELS, DEFAULT_AI_MODEL, type AiModelId } from './models'
+import { AI_MODELS, type AiModelId } from './models'
 
 /** Hard limit for AI spend per offer (Id 23). */
 export const AI_COST_CAP_USD = 5
@@ -18,7 +18,7 @@ export interface TokenUsage {
 }
 
 /** What one request cost at the list prices of the model that answered it. */
-export function costUsd(usage: TokenUsage, model: AiModelId = DEFAULT_AI_MODEL): number {
+export function costUsd(usage: TokenUsage, model: AiModelId = 'claude-opus-5-5'): number {
   const price = (AI_MODELS.find((m) => m.id === model) ?? AI_MODELS[0]).price
   const cacheWrite = usage.cache_creation_input_tokens ?? 0
   const cacheRead = usage.cache_read_input_tokens ?? 0

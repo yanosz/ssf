@@ -1,9 +1,7 @@
 import { useState } from 'react'
-import { dueAiTask } from '@shared/ai/due'
+import { dueAiTask, type StepAiTask } from '@shared/ai/due'
 import { requiredPrice } from '@shared/listingChecks'
-import type { AiTask } from '@shared/ai/models'
 import type { AppConfig, Offer } from '@shared/types'
-import { ModelChoice } from '../components/ModelChoice'
 import { ReviewDialog } from '../components/ReviewDialog'
 import { textChangedSince, useTextReview } from '../hooks/useTextReview'
 import { ConditionStep } from './ConditionStep'
@@ -16,7 +14,7 @@ import { SummaryStep } from './SummaryStep'
 import { STEPS, type StepKey } from './steps'
 
 /** What "Weiter" starts in the next step (Id 35). */
-const START_LABEL: Record<AiTask, string> = {
+const START_LABEL: Record<StepAiTask, string> = {
   draft: 'Entwurf erstellen lassen',
   details: 'Kategorie und Merkmale vorschlagen lassen',
   price: 'Preis vorschlagen lassen',
@@ -96,20 +94,13 @@ export function Wizard({
           <ItemStep
             offer={offer}
             config={config}
-            onConfig={onConfig}
             onChange={onChange}
             startNow={startNow}
             reviewRunning={textReview.running}
             onReview={() => void textReview.start()}
           />
         ) : step.key === 'details' ? (
-          <DetailsStep
-            offer={offer}
-            config={config}
-            onConfig={onConfig}
-            onChange={onChange}
-            startNow={startNow}
-          />
+          <DetailsStep offer={offer} onChange={onChange} startNow={startNow} />
         ) : step.key === 'condition' ? (
           <ConditionStep offer={offer} onChange={onChange} />
         ) : step.key === 'price' ? (
@@ -123,13 +114,7 @@ export function Wizard({
         ) : step.key === 'shipping' ? (
           <ShippingStep offer={offer} onChange={onChange} />
         ) : (
-          <SummaryStep
-            offer={offer}
-            config={config}
-            onConfig={onConfig}
-            onChange={onChange}
-            startNow={startNow}
-          />
+          <SummaryStep offer={offer} onChange={onChange} startNow={startNow} />
         )}
       </div>
       {review && (review.result || review.error) && (
@@ -151,14 +136,13 @@ export function Wizard({
           </span>
         )}
         <span className="spacer" />
-        {nextTask && <ModelChoice task={nextTask} config={config} onConfig={onConfig} compact />}
         <button disabled={stepIndex === 0} onClick={() => goTo(stepIndex - 1)}>
           Zurück
         </button>
         <button
           className="primary"
           disabled={!canContinue || stepIndex === STEPS.length - 1}
-          title={nextTask ? 'Geht weiter und startet die KI mit dem gewählten Modell' : undefined}
+          title={nextTask ? 'Geht weiter und startet die KI' : undefined}
           onClick={() => goTo(stepIndex + 1, nextTask !== null)}
         >
           {nextTask ? `Weiter: ${START_LABEL[nextTask]}` : 'Weiter'}

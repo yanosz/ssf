@@ -9,8 +9,6 @@ import {
   type Offer
 } from '@shared/types'
 import { api } from '../api'
-import { modelChoiceSaved } from '../aiModelSave'
-import { ModelChoice } from '../components/ModelChoice'
 
 interface Props {
   offer: Offer
@@ -58,7 +56,6 @@ export function PriceStep({
     setBusy(true)
     setError(null)
     try {
-      await modelChoiceSaved()
       onChange(await api.proposePrice(offer.id))
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
@@ -239,7 +236,6 @@ export function PriceStep({
             Preis vorschlagen lassen
           </button>
         )}
-        <ModelChoice task="price" what="die Preisschätzung" config={config} onConfig={onConfig} />
         <span className="spacer" />
         <span className="muted">
           KI-Kosten {formatUsd(offer.aiCostUsd)} von max. {formatUsd(AI_COST_CAP_USD)}

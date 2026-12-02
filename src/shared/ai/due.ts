@@ -15,11 +15,14 @@ export function detailsOutdated(offer: Offer): boolean {
   )
 }
 
+/** The AI calls that belong to a wizard step; the text review runs beside them (Id 36). */
+export type StepAiTask = Exclude<AiTask, 'review'>
+
 /**
  * The AI call a wizard step still needs before it is any use, null when its result is there
  * (Id 35). Nothing runs by itself: "Weiter" into the step or the step's start button runs it.
  */
-export function dueAiTask(step: string, offer: Offer): AiTask | null {
+export function dueAiTask(step: string, offer: Offer): StepAiTask | null {
   switch (step) {
     case 'item':
       return offer.drafts.length === 0 && offer.pictureIds.length > 0 ? 'draft' : null

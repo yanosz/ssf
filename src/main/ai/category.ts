@@ -1,9 +1,9 @@
-import Anthropic from '@anthropic-ai/sdk'
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod'
 import { z } from 'zod'
 import type { TokenUsage } from '@shared/ai/cost'
 import type { AiModelId } from '@shared/ai/models'
 import type { EbayCategory } from '@shared/types'
+import { getClient, logUsage, modelParams } from './client'
 
 const ChoiceSchema = z.object({
   categoryId: z
@@ -22,13 +22,10 @@ export async function chooseCategory(
   candidates: EbayCategory[],
   model: AiModelId
 ): Promise<{ category: EbayCategory | null; usage: TokenUsage }> {
-  if (!process.env.ANTHROPIC_API_KEY) {
-    throw new Error('Anthropic API-Schlüssel fehlt (Einstellungen > Schlüssel).')
-  }
-  const client = new Anthropic()
   const list = candidates.map((c) => `- id ${c.id}: ${c.path}`).join('\n')
-  const response = await client.messages.parse({
-    model,
+  const startedAt = Date.now()
+  const response = await getClient().messages.parse({
+    ...modelParams(model),
     // thinking counts towards this; a tight limit can end the answer before it starts
     max_tokens: 2000,
     output_config: { effort: 'low', format: zodOutputFormat(ChoiceSchema) },
@@ -43,6 +40,7 @@ export async function chooseCategory(
   })
   const choice = response.parsed_output
   const category = candidates.find((c) => c.id === choice?.categoryId) ?? null
-  console.log('ai category', model, category?.path, '|', choice?.reason)
+  logUsage('category', model, startedAt, response.usage)
+  console.log('ai category', category?.path, '|', choice?.reason)
   return { category, usage: response.usage }
 }

@@ -9,7 +9,7 @@ import {
   type ReviewContext
 } from '@shared/ai/review'
 import type { ListingText, TextReview } from '@shared/types'
-import { getClient } from './draft'
+import { getClient, logUsage, modelParams } from './client'
 
 /** The editorial review of the listing text (Id 36); text only, no pictures. */
 export async function requestTextReview(
@@ -17,8 +17,9 @@ export async function requestTextReview(
   context: ReviewContext,
   model: AiModelId
 ): Promise<{ review: TextReview; usage: TokenUsage }> {
+  const startedAt = Date.now()
   const response = await getClient().messages.parse({
-    model,
+    ...modelParams(model),
     // thinking counts towards this; the answer itself is a few hundred tokens
     max_tokens: 6000,
     system: REVIEW_SYSTEM_PROMPT,
@@ -32,6 +33,6 @@ export async function requestTextReview(
   if (!response.parsed_output) {
     throw new Error(`Keine verwertbare Antwort (stop_reason ${response.stop_reason}).`)
   }
-  console.log('ai review usage', model, response.usage.input_tokens, response.usage.output_tokens)
+  logUsage('review', model, startedAt, response.usage)
   return { review: normalizeReview(response.parsed_output), usage: response.usage }
 }

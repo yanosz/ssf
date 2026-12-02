@@ -421,37 +421,11 @@ button.danger {
   margin: 0;
 }
 
-/* Which model does a step's AI work (Id 33): one compact line of radio buttons. */
-.model-choice {
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  font-size: 13px;
-}
-
-.model-choice label.row {
-  gap: 5px;
-  cursor: pointer;
-}
-
-.item-step .model-choice input[type='radio'] {
-  display: inline-block;
-  width: auto;
-  margin: 0;
-}
-
+/* A step's AI line: its start button, the model of the last round, the cost. */
 .item-step .ai-line {
   flex-wrap: wrap;
   gap: 4px 12px;
   font-size: 13px;
-}
-
-.summary .model-choice {
-  margin: 0 0 8px;
-}
-
-/* the next step's model next to "Weiter" (Id 35): one line, like the rest of the footer */
-.wizard-footer .model-choice {
-  flex-wrap: nowrap;
 }
 
 .wizard-footer button {

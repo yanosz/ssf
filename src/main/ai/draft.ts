@@ -1,4 +1,4 @@
-import Anthropic from '@anthropic-ai/sdk'
+import type Anthropic from '@anthropic-ai/sdk'
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod'
 import {
   DRAFT_SYSTEM_PROMPT,
@@ -14,13 +14,7 @@ import {
 import type { TokenUsage } from '@shared/ai/cost'
 import type { AiModelId } from '@shared/ai/models'
 import type { BarcodeCheck } from '@shared/types'
-
-export function getClient(): Anthropic {
-  if (!process.env.ANTHROPIC_API_KEY) {
-    throw new Error('Anthropic API-Schlüssel fehlt (Einstellungen > Schlüssel).')
-  }
-  return new Anthropic()
-}
+import { getClient, logUsage, modelParams } from './client'
 
 export function imageBlocks(imagesBase64: string[]): Anthropic.ImageBlockParam[] {
   return imagesBase64.map((data) => ({
@@ -62,8 +56,9 @@ export async function requestDraft(
     messages.push({ role: 'user', content: pagePrompt(input.page) })
   }
 
+  const startedAt = Date.now()
   const response = await getClient().messages.parse({
-    model,
+    ...modelParams(model),
     // thinking counts towards this; the draft itself is about 1300 tokens
     max_tokens: 8000,
     system: DRAFT_SYSTEM_PROMPT,
@@ -77,7 +72,7 @@ export async function requestDraft(
   if (!response.parsed_output) {
     throw new Error(`Keine verwertbare Antwort (stop_reason ${response.stop_reason}).`)
   }
-  console.log('ai draft usage', model, response.usage.input_tokens, response.usage.output_tokens)
+  logUsage('draft', model, startedAt, response.usage)
   return {
     draft: normalizeDraft(response.parsed_output),
     usage: response.usage

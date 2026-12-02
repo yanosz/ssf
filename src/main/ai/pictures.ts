@@ -9,7 +9,8 @@ import {
   picturesUserPrompt,
   type PictureProposal
 } from '@shared/ai/pictures'
-import { getClient, imageBlocks } from './draft'
+import { getClient, logUsage, modelParams } from './client'
+import { imageBlocks } from './draft'
 
 /**
  * Asks the AI to compose the set of pictures for eBay from all selected pictures at once
@@ -29,8 +30,9 @@ export async function requestPictureSet(
       ]
     }
   ]
+  const startedAt = Date.now()
   const response = await getClient().messages.parse({
-    model,
+    ...modelParams(model),
     // thinking counts towards this; the proposal itself is well below 1000 tokens
     max_tokens: 8000,
     system: PICTURES_SYSTEM_PROMPT,
@@ -44,7 +46,7 @@ export async function requestPictureSet(
   if (!response.parsed_output) {
     throw new Error(`Keine verwertbare Antwort (stop_reason ${response.stop_reason}).`)
   }
-  console.log('ai pictures usage', model, response.usage.input_tokens, response.usage.output_tokens)
+  logUsage('pictures', model, startedAt, response.usage)
   return {
     proposal: normalizeProposal(response.parsed_output, imagesBase64.length),
     usage: response.usage

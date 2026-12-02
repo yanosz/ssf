@@ -1,17 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { detailsOutdated } from '@shared/ai/due'
 import { aspectKey, requiredAspectNames } from '@shared/ebay/aspects'
-import type { AppConfig, Offer } from '@shared/types'
+import type { Offer } from '@shared/types'
 import { api } from '../api'
 import { CategoryPicker } from '../components/CategoryPicker'
-import { modelChoiceSaved } from '../aiModelSave'
-import { ModelChoice } from '../components/ModelChoice'
 import { useCategoryAspects } from '../hooks/useCategoryAspects'
 
 interface Props {
   offer: Offer
-  config: AppConfig
-  onConfig: (config: AppConfig) => void
   onChange: (offer: Offer) => void
   /** Entered through "Weiter" with category and specifics due: start them (Id 35). */
   startNow?: boolean
@@ -20,13 +16,7 @@ interface Props {
 type Aspect = Offer['aspects'][number]
 
 /** Kategorie & Merkmale (Ids 5, 28): the eBay category, item specifics, size and weight. */
-export function DetailsStep({
-  offer,
-  config,
-  onConfig,
-  onChange,
-  startNow = false
-}: Props): React.JSX.Element {
+export function DetailsStep({ offer, onChange, startNow = false }: Props): React.JSX.Element {
   const ebayAspects = useCategoryAspects(offer, onChange)
   const [filling, setFilling] = useState<'details' | 'aspects' | null>(null)
   const [fillError, setFillError] = useState<string | null>(null)
@@ -38,7 +28,6 @@ export function DetailsStep({
     setFilling(what)
     setFillError(null)
     try {
-      await modelChoiceSaved()
       if (what === 'aspects') {
         onChange(await api.fillAspects(offer.id))
       } else {
@@ -177,12 +166,6 @@ export function DetailsStep({
             + Merkmal
           </button>
         </div>
-        <ModelChoice
-          task="details"
-          what="Kategorie und Merkmale"
-          config={config}
-          onConfig={onConfig}
-        />
       </div>
       {filling && (
         <p className="notice busy">

@@ -1,10 +1,10 @@
-import Anthropic from '@anthropic-ai/sdk'
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod'
 import { z } from 'zod'
 import type { TokenUsage } from '@shared/ai/cost'
 import type { AiModelId } from '@shared/ai/models'
 import { compLine } from '@shared/comps'
 import type { Comp, Offer, PriceProposal } from '@shared/types'
+import { getClient, logUsage, modelParams } from './client'
 
 const ProposalSchema = z.object({
   marketValueEur: z
@@ -42,13 +42,10 @@ export async function proposePriceWithAi(
   shippingCostEur: number | null,
   model: AiModelId
 ): Promise<{ proposal: PriceProposal; usage: TokenUsage }> {
-  if (!process.env.ANTHROPIC_API_KEY) {
-    throw new Error('Anthropic API-Schlüssel fehlt (Einstellungen > Schlüssel).')
-  }
-  const client = new Anthropic()
   const compList = comps.length > 0 ? comps.map(compLine).join('\n') : '(keine gefunden)'
-  const response = await client.messages.parse({
-    model,
+  const startedAt = Date.now()
+  const response = await getClient().messages.parse({
+    ...modelParams(model),
     // thinking counts towards this; a tight limit can end the answer before it starts
     max_tokens: 4000,
     output_config: { effort: 'low', format: zodOutputFormat(ProposalSchema) },
@@ -72,6 +69,7 @@ ${compList}`
   if (!response.parsed_output) {
     throw new Error(`Keine Preisschätzung (stop_reason ${response.stop_reason}).`)
   }
+  logUsage('price', model, startedAt, response.usage)
   const p = response.parsed_output
   return {
     proposal: {
