@@ -9,6 +9,7 @@ import type {
   Picture
 } from '@shared/types'
 import type { EbayPicture } from '@shared/pictureVariant'
+import { shipByPassed } from '@shared/shipping/handling'
 import { broadcast } from './broadcast'
 import { loadConfig, saveConfig, updateConfig } from './config'
 import {
@@ -120,10 +121,10 @@ export async function registerIpc(): Promise<void> {
   ipcMain.handle(IPC.listOffers, (): Promise<Offer[]> => store.listOffers())
   ipcMain.handle(IPC.createOffer, async (): Promise<Offer> => {
     const config = await loadConfig()
-    // Last used ship-by date is the default while it is still today or later (Id 26).
-    const today = new Date().toISOString().slice(0, 10)
-    const shipBy =
-      config.lastShipByDate && config.lastShipByDate >= today ? config.lastShipByDate : null
+    // Last used ship-by date is the default while it is still today or later (Id 26); today is
+    // the local day, not the UTC one, which is still yesterday shortly after midnight.
+    const last = config.lastShipByDate
+    const shipBy = last && !shipByPassed(last, new Date()) ? last : null
     return store.createOffer(config.lastDurationDays, shipBy, config.lastFormat)
   })
   ipcMain.handle(IPC.saveOffer, (_event, offer: Offer): Promise<Offer> => store.saveOffer(offer))
