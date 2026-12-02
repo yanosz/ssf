@@ -12,6 +12,7 @@ import {
 } from '@shared/kleinanzeigen'
 import { ebayPictures } from '@shared/pictureVariant'
 import type { Offer, Picture } from '@shared/types'
+import { broadcast } from './broadcast'
 import { renderEbayImage } from './pictures/variants'
 import * as store from './store'
 
@@ -233,7 +234,7 @@ async function rememberPublished(offerId: string, adId: string): Promise<void> {
     ...(await store.getOffer(offerId)),
     kleinanzeigen: { adId, publishedAt: new Date().toISOString() }
   })
-  for (const win of BrowserWindow.getAllWindows()) win.webContents.send(IPC.offerUpdated, offer)
+  broadcast(IPC.offerUpdated, offer)
 }
 
 /** Its own lasting session: I log in and answer the cookie banner once, not for every ad. */

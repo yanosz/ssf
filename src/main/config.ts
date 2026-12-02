@@ -28,3 +28,10 @@ export async function loadConfig(): Promise<AppConfig> {
 export async function saveConfig(config: AppConfig): Promise<void> {
   await writeFileAtomic(configFile(), JSON.stringify(config, null, 2))
 }
+
+/** Changes some settings in the file as it is now and returns all of them. */
+export async function updateConfig(change: Partial<AppConfig>): Promise<AppConfig> {
+  const next = { ...(await loadConfig()), ...change }
+  await saveConfig(next)
+  return next
+}

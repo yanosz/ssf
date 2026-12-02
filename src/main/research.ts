@@ -3,6 +3,7 @@ import { join } from 'path'
 import { is } from '@electron-toolkit/utils'
 import { IPC, type ResearchState } from '@shared/api'
 import { PAGE_TEXT_MAX_CHARS, type PageContext } from '@shared/ai/draft'
+import { broadcast } from './broadcast'
 
 /**
  * The research window: a toolbar (own renderer page research.html) above a web view with a
@@ -36,9 +37,8 @@ export function researchState(): ResearchState | null {
   }
 }
 
-function broadcast(): void {
-  const state = researchState()
-  for (const w of BrowserWindow.getAllWindows()) w.webContents.send(IPC.researchChanged, state)
+function broadcastState(): void {
+  broadcast(IPC.researchChanged, researchState())
 }
 
 function layout(): void {
@@ -76,10 +76,10 @@ export function openResearch(id: string, query: string): void {
     wc.loadURL(url)
     return { action: 'deny' }
   })
-  wc.on('did-navigate', broadcast)
-  wc.on('did-navigate-in-page', broadcast)
-  wc.on('page-title-updated', broadcast)
-  wc.on('did-finish-load', broadcast)
+  wc.on('did-navigate', broadcastState)
+  wc.on('did-navigate-in-page', broadcastState)
+  wc.on('page-title-updated', broadcastState)
+  wc.on('did-finish-load', broadcastState)
   wc.on('did-fail-load', (_e, code, desc, url) => {
     if (code !== -3) console.error('research load failed', code, desc, url)
   })
@@ -87,14 +87,14 @@ export function openResearch(id: string, query: string): void {
     win = undefined
     view = undefined
     busy = false
-    broadcast()
+    broadcastState()
   })
   if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
     win.loadURL(`${process.env['ELECTRON_RENDERER_URL']}/research.html`)
   } else {
     win.loadFile(join(__dirname, '../renderer/research.html'))
   }
-  win.webContents.on('did-finish-load', broadcast)
+  win.webContents.on('did-finish-load', broadcastState)
   wc.loadURL(searchUrl(query)).catch(() => undefined)
 }
 
@@ -127,7 +127,7 @@ export function setResearchBusy(
   busy = value
   error = result.error ?? null
   message = result.message ?? null
-  broadcast()
+  broadcastState()
 }
 
 /** Brings the app's main window to the front, e.g. after Übernehmen. */

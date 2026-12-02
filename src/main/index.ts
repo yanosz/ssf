@@ -2,7 +2,7 @@ import { app, session, shell, BrowserWindow } from 'electron'
 import { join } from 'path'
 import { optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
-import { loadConfig, saveConfig } from './config'
+import { loadConfig, updateConfig } from './config'
 import { applyDefaultEbayEnv, loadDotEnv } from './env'
 import { applyStoredSecrets } from './secrets'
 import { registerIpc, shutdownIpc } from './ipc'
@@ -35,8 +35,7 @@ async function createWindow(): Promise<void> {
     event.preventDefault()
     boundsSaved = true
     const windowBounds = mainWindow.getNormalBounds()
-    void loadConfig()
-      .then((config) => saveConfig({ ...config, windowBounds }))
+    void updateConfig({ windowBounds })
       .catch((error) => console.error('window bounds not saved', error))
       .finally(() => mainWindow.close())
   })
