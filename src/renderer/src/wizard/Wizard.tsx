@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { dueAiTask, type StepAiTask } from '@shared/ai/due'
-import { requiredPrice } from '@shared/listingChecks'
 import type { AppConfig, Offer } from '@shared/types'
 import { ReviewDialog } from '../components/ReviewDialog'
 import { useAiCalls } from '../hooks/useAiCalls'
@@ -12,6 +11,7 @@ import { PicturesStep } from './PicturesStep'
 import { PriceStep } from './PriceStep'
 import { ShippingStep } from './ShippingStep'
 import { SummaryStep } from './SummaryStep'
+import { stepBlockedBy, stepMissing } from '@shared/steps'
 import { STEPS, type StepKey } from './steps'
 
 /** What "Weiter" starts in the next step (Id 35). */
@@ -66,18 +66,8 @@ export function Wizard({
   const textReview = useTextReview(offer, onUpdate)
   const ai = useAiCalls(offer, onUpdate)
   const review = textReview.review
-  const canContinue =
-    step.key === 'pictures'
-      ? offer.pictureIds.length > 0
-      : step.key === 'item'
-        ? offer.title.trim().length > 0
-        : step.key === 'details'
-          ? offer.ebayCategory !== null
-          : step.key === 'condition'
-            ? offer.conditionId !== null
-            : step.key === 'price'
-              ? requiredPrice(offer) !== null
-              : true
+  // one rule for "Weiter" and the step bar (src/shared/steps.ts)
+  const canContinue = stepMissing(step.key, offer) === null
   // the next step's AI call, started by "Weiter" unless it already runs (Id 35)
   const next = STEPS[stepIndex + 1]
   const due = next && canContinue ? dueAiTask(next.key, offer) : null
@@ -96,17 +86,26 @@ export function Wizard({
   return (
     <div className="wizard">
       <ol className="steps">
-        {STEPS.map((s, i) => (
-          <li key={s.key} className={i === stepIndex ? 'active' : i < stepIndex ? 'done' : ''}>
-            {i < stepIndex ? (
-              <button className="step-link" onClick={() => goTo(i)}>
-                {s.label}
-              </button>
-            ) : (
-              s.label
-            )}
-          </li>
-        ))}
+        {STEPS.map((s, i) => {
+          // any step whose earlier steps are complete, also a later one (Id 3); jumping starts
+          // no AI call, the step offers its start button if its result is missing
+          const blocked = stepBlockedBy(i, offer)
+          return (
+            <li
+              key={s.key}
+              className={i === stepIndex ? 'active' : blocked === null ? 'done' : ''}
+              title={i !== stepIndex && blocked ? blocked : undefined}
+            >
+              {i !== stepIndex && blocked === null ? (
+                <button className="step-link" onClick={() => goTo(i)}>
+                  {s.label}
+                </button>
+              ) : (
+                s.label
+              )}
+            </li>
+          )
+        })}
       </ol>
       <div className="wizard-body">
         {step.key === 'pictures' ? (
