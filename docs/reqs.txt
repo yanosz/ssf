@@ -134,6 +134,9 @@ Name: Item identification and offer drafting [decided]
     every draft round and right after I picked another category, on whatever model was chosen
     last. A failed fill keeps the category and the step says so; eBay's own check still
     catches a gap.
+    [Changed 2026-12-02, Id 37: category and specifics start by themselves in the background
+    after every draft round, on the model set in config.json; "Weiter" starts them only when
+    they are due and not already running.]
   - The offer remembers the required names of its category (`requiredAspects`); the
     Zusammenfassung lists each missing or empty one ("Pflichtmerkmal „Produktart“ fehlt") and
     blocks "Bei eBay anlegen". Offers from before (the Adobe Flash draft) learn the list when
@@ -161,12 +164,15 @@ Name: Item identification and offer drafting [decided]
   Wintersportarten > Sonstige" with a sound reason. The Artikel step shows the eBay category
   as a dropdown of the same candidates plus a search field for other terms. Changing the
   category resets the condition value.
+  [2026-12-02, Id 37: again after every draft round, in the background; see above.]
 - AI proposes a meaningful picture order (hero picture first) from the selection.
 - Everything AI produces is a proposal shown in the wizard and editable before continuing.
 - The AI also returns a confidence level and open questions (what it could not tell from the
   pictures); the Artikel step shows them so I know what to correct or add [decided 2026-10-28].
 - The first identification starts with the click on "Weiter" in Bilder, which shows the
   draft's model next to it (Id 35) [changed 2026-12-01, was "by itself on first entry"].
+  [2026-12-02, Id 37: still the click on "Weiter", without a model next to it; the model is
+  set in config.json.]
 - Lengths that work on ebay.de [measured 2026-11-29; the AI proposes everything, so it has to
   know them]:
   - Title: limit 80. eBay's Verkäuferportal advises using the 80 characters with the terms
@@ -253,6 +259,8 @@ Name: Pricing [decided]
   the title (Browse API, application token). The AI gets identification, bullets, condition,
   shipping cost and comps and returns market value, start price (rounded), whether shipping
   is worth it, and a short reasoning shown in the step [decided 2026-10-28].
+  [2026-12-02, Id 37: no model next to the button any more; the price runs on Opus in fast
+  mode from config.json. Still started by "Weiter" in Zustand, since it needs my condition.]
 - Comps are searched with the beginning of the title, not the whole title [fixed 2026-11-30]:
   eBay's search returns only listings that contain every word, and since the titles fill the
   80 characters with keywords the whole title found nothing, for all 14 offers so far ("Keine
@@ -264,6 +272,10 @@ Name: Pricing [decided]
   Science Fiction Action Film FSK 12": whole title 1 hit (my own), "I Robot DVD Will Smith" 524,
   chosen "… Science Fiction" with 7 comps from 2.00 to 9.50 EUR. Limit: a short beginning can
   be loose ("Joma Elite XI" also finds football shirts); the AI sees the comps' titles.
+  [Changed 2026-12-02, Id 37: no halving any more. Every beginning from two words up to the
+  whole title is searched at once, the longest that finds at least 4 wins, else the one that
+  found the most (the longer on a tie); about 0.8 s instead of 3-4 s, a dozen Browse calls at
+  most per proposal. The condition lookup runs at the same time.]
 - The search returns fixed-price listings and auctions with Sofort-Kaufen, no bare auctions
   (Browse API default), so the prices are asking prices, not 1 EUR start bids.
 - Prices are item prices, shipping comes on top [decided 2026-12-01]: market value, start price
@@ -521,6 +533,9 @@ Name: AI usage [decided]
 - Implementation [decided 2026-10-28]: official Anthropic TypeScript SDK with structured
   output (zod schema, `messages.parse`), model claude-opus-5-5 with default adaptive thinking
   (since 2026-11-30 the model can be chosen per step, Opus stays the default: Id 33).
+  [2026-12-02, Id 37: the model per task is set in config.json; draft and price run on Opus
+  5.5 in fast mode, category, specifics and pictures on Opus 5.5, the review on Sonnet 5.5.
+  Every call logs model, seconds and tokens.]
   Pictures are sent as JPEG with the longest side 1024 px. Measured on the first real item
   (5 pictures): about 4300 input and 1300 output tokens per round, roughly 4 cents. Prompt and
   schema live in src/shared/ai/draft.ts; the API call in src/main/ai/draft.ts. Every round is
@@ -701,7 +716,11 @@ coherent set. (3) Now: the optimisation sits in the last step and proposes one s
 - Bilder is pure selection again: click what belongs to the offer, generously. Nothing is
   optimised there and the identification round (Id 5) no longer does any picture work.
 - Zusammenfassung: when there is no proposal for the current selection, the click on "Weiter"
-  in Versand asks the AI (Id 35; before 2026-12-01 the page asked by itself) (one call with all selected pictures and the title, no conversation;
+  in Versand asks the AI (Id 35; before 2026-12-01 the page asked by itself)
+  [2026-12-02, Id 37: the set now starts by itself in the background after every draft round
+  when the selection has none, so it is usually there before I reach the Zusammenfassung;
+  "Weiter" in Versand starts it only when it is due and not running]
+  (one call with all selected pictures and the title, no conversation;
   src/main/ai/pictures.ts, prompt and schema in src/shared/ai/pictures.ts). The AI does not edit
   pictures, it says what to do with them and the app does the pixel work:
   - the order, best picture first;
@@ -1071,6 +1090,10 @@ model is the only big lever, so I can choose it and see for myself what a cheape
 quality. Opus stays the default everywhere.
 
 - One choice per wizard step, as radio buttons in that step, on one line (Id 28):
+  [Changed 2026-12-02, Id 37: the radio buttons are gone everywhere. The model per task
+  (draft, details, price, pictures, review) is set under `models` in config.json, read on
+  every call; the old clicks (`aiModels`) are dropped. Defaults: draft and price
+  `claude-opus-5-5-fast`, details and pictures `claude-opus-5-5`, review `claude-sonnet-5-5`.]
   - Artikel: the draft (identification, title, text, every correction round).
     The text review "Text prüfen lassen" (Id 36) always runs on Sonnet [changed 2026-12-01, it
     first used this choice too, then always Opus].
@@ -1080,8 +1103,11 @@ quality. Opus stays the default everywhere.
 - Models (src/shared/ai/models.ts, list prices per million tokens input / output, read
   2026-11-30): Opus 5.5 4 / 20 USD, Sonnet 5.5 2 / 10, Haiku 5.5 0.10 / 0.50 (five times that
   for a prompt over 100,000 tokens, about 95 pictures).
+  [Added 2026-12-02, Id 37: `claude-opus-5-5-fast`, Opus 5.5 in fast mode, 8 / 40 USD.]
 - The choice is kept in the config for all offers and counts from the next AI call on. No
   call starts by itself; "Weiter" shows the next step's choice and starts its call (Id 35).
+  [2026-12-02, Id 37: category, specifics and the picture set start by themselves after a
+  draft round; nothing to choose in the wizard any more.]
 - Every draft round records its model; Artikel shows the model of the last round. The cost
   counter uses the prices of the model that answered.
 - Every call names its effort (draft and pictures "medium", which is what Opus does by itself,
@@ -1197,6 +1223,11 @@ with just one click."
 
 - Rule: no AI call with a model choice (Id 33) starts by itself. Each starts from a click next
   to the model it runs on.
+  [Replaced 2026-12-02 by Id 37: the reason for the rule was the model choice next to the
+  click, which is gone. Category and specifics and the picture set now start by themselves
+  after every draft round. "Weiter" keeps naming and starting the next step's call when it is
+  due and not already running (the first draft, the price, and whatever failed or did not run),
+  without a model next to it; the start buttons inside the steps stay.]
 - The click is "Weiter": when the step it leads to still needs its AI result, the footer shows
   that step's model choice (compact, "KI-Modell: Opus Sonnet Haiku") next to the button, and
   the button names the call. One click moves on and starts it on the model then selected:
@@ -1237,6 +1268,7 @@ with just one click."
 - Model and click do not race: the model choice is saved asynchronously, so every AI call
   started from the renderer first waits for the last choice to be saved
   (src/renderer/src/aiModelSave.ts).
+  [Gone 2026-12-02 with the model choice, Id 37.]
 - Barcode reading and eBay lookups have no model choice and stay automatic.
 - Verified 2026-12-01 in a second instance on copies of the I Robot DVD offer, every model set
   to Sonnet in the config: for each of the four "Weiter" clicks I picked Haiku in the footer
@@ -1277,6 +1309,8 @@ typical but not fixed: the Carrera set has many real details, the trisuit's deta
   does not discard the proposal. If I changed description or bullets meanwhile, the dialog says
   so above the columns: "Jetzt" is the text that was reviewed, and "Übernehmen" replaces my
   newer edits too.
+  [2026-12-02, Id 37: the footer now has one status line for everything in the background,
+  "Im Hintergrund: Textprüfung, Kategorie & Merkmale, Bilder …"]
 - Starts by itself when text is there [changed 2026-12-01, Jan: "why does prüfen take so long?
   I said: Do it in background, when text is there", then "repeat when text corrected"]: Opus
   needed a while for a review (1,600-2,200 output tokens, thinking included), so waiting for it
@@ -1339,6 +1373,8 @@ typical but not fixed: the Carrera set has many real details, the trisuit's deta
   measured yet: the runs below are Opus and Haiku. The Artikel step's model line reads "KI-Modell
   für den Entwurf" again. Effort "medium", as for the draft. The cost cap (Id 23) is checked
   first; the call's cost is added to the offer at Sonnet prices.
+  [2026-12-02, Id 37: REVIEW_MODEL is gone; the model is the task `review` in config.json,
+  default Sonnet, and the button's tooltip names the configured model.]
 - Measured 2026-12-01 in a second instance on copies of the trisuit and the Carrera set, with
   the final prompt (one run per model): Opus 4,900-5,200 input and 1,600-2,200 output tokens,
   0.05-0.07 USD per review (eBay's text added about 1,000 input tokens and the remarks some
@@ -1372,3 +1408,125 @@ typical but not fixed: the Carrera set has many real details, the trisuit's deta
   for everything a buyer could hold me to (parts, sizes, condition, function).
 - Not changed: the draft prompt still asks for every detail in the bullets and for the bullets
   to repeat the description, which is where much of the redundancy comes from.
+
+Id: 37
+Type: use-case
+Name: Faster wizard without losing quality: models from the config, AI calls in the background [decided 2026-12-02]
+
+Reason: Jan asked how to speed the wizard up: fixed models per task from the config file instead
+of radio buttons, calls in parallel or in the background, and whether batching helps. Then the
+constraint: "Do not sacrifice quality / accuracy for speed. It is fine to spend time on the
+pictures."
+
+- Measured 2026-12-02 with curl against the real API, the app's own prompts and schemas, four
+  real offers (LED bars and jigsaw 5 pictures, trisuit 7, SNES bundle 16), one or two runs each
+  (docs/spikes/ai-latency.md, with the script and how to repeat it):
+  - Waiting before, for a 5-picture offer, in four blocks: draft 12-18 s (Opus, plus about 2 s
+    barcode reading before it), category and specifics about 7 s (two AI calls of 2-4 s plus
+    eBay), price about 8 s (4-5 Browse searches one after the other of about 0.8 s each, a
+    condition lookup, then 3.5-4.5 s AI), picture set 6-13 s. The 16-picture bundle: draft
+    31 s, picture set 39 s.
+  - Draft (effort medium): Opus 5.5 11.6-31 s, Opus 5.5 in fast mode (`speed: "fast"`, the same
+    model) 4.5-16 s, Sonnet 5.5 8-15 s. Sonnet was worse: it did not recognise the speed skating
+    suit (Opus did), put the trisuit's zipper on the back (it is on the front), left the model
+    number PT120701 out of the jigsaw's title, and its sizes were off (LED bars 50x17x8 cm for a
+    box that says 32.5 cm). So: Opus, fast mode.
+  - Picture set (effort medium): Opus 5.6-39 s, Opus fast 4.3-17.5 s, Sonnet 4-12 s. Sonnet
+    turned 5 of 16 bundle pictures and 2 of 7 trisuit pictures wrong (Opus's 270 degrees are
+    right, checked on the pictures). So: Opus, in the background, standard speed.
+  - Category pick, specifics fill, price (effort low): 2-4.5 s on every model; thinking on or
+    off makes no reliable difference. Haiku (and Sonnet without thinking) picked another
+    category for the LED bars. Nothing to gain below Opus. Opus fast: price 2.0-3.3 s instead of
+    3.6-4.5 s.
+  - Text review (effort medium): Sonnet about 6 s, Opus 18 s. Stays on Sonnet (Id 36); it runs
+    in the background.
+  - eBay: category suggestions about 0.5 s, the specifics of a category 0.5-0.9 s, a Browse
+    search about 0.8 s.
+- Rejected:
+  - Batching calls: (1) the links of the chain need something between them (category pick ->
+    eBay's specifics of that category -> fill; my condition text -> price); (2) an answer is
+    generated token by token, so two parallel requests finish sooner than one request that
+    writes both answers; merging draft and picture set would roughly double the one wait that
+    cannot be avoided; (3) one prompt with the specifics lists of up to 20 candidate categories
+    (2,000-8,000 tokens each) would cost more and risks quality.
+  - Moving Zustand before Kategorie & Merkmale, so the price could run in the background: a
+    category change resets the condition (Id 6), for a gain of about 3 s.
+  - Cheaper models (quality, above), streaming, prompt caching, a prefetch cache for comps.
+- Built:
+  - Models from the config (replaces the radio buttons of Id 33): config.json (userData, on the
+    Mac ~/Library/Application Support/ebay-sell/config.json) has `models` with one model per
+    task: draft, details (category and specifics), price, pictures, review. Allowed:
+    claude-opus-5-5, claude-opus-5-5-fast, claude-sonnet-5-5, claude-haiku-5-5; missing or
+    unknown values are the task's default: draft and price claude-opus-5-5-fast, details and
+    pictures claude-opus-5-5, review claude-sonnet-5-5. Efforts unchanged (draft, pictures,
+    review medium; category, specifics, price low). The old key `aiModels` (my radio button
+    clicks) is dropped when the file is read, so the new defaults apply; the app writes the
+    file back on start, so the five values are there to edit. The file is read on every AI
+    call, so an edit counts from the next call without a restart. `claude-opus-5-5-fast` is an
+    id of the app: sent as model claude-opus-5-5 with `speed: "fast"` (no beta header on Opus
+    5.5; the answer's `usage.speed` says "fast"), priced 8 / 40 USD per million tokens (cache
+    write 10, read 0.4), mapped in one place for all six AI calls (src/shared/ai/models.ts
+    `apiModelParams`, src/main/ai/client.ts). The wizard shows the label "Opus schnell" for
+    the model of the last draft round. Each call logs "ai <task> <model> <seconds> s <input>
+    <output>". README says where the file is and what goes in it.
+  - Nothing overwrites anything: the main process no longer saves the offer after an AI call.
+    Every call (draft round incl. "Übernehmen" from the research window, category and
+    specifics, specifics fill, price, picture set, text review) returns an outcome: what the AI
+    and eBay produced plus the cost of that call. The renderer applies it with a pure function
+    (src/shared/ai/outcomes.ts, tested) to the offer as it stands when the answer comes and
+    saves it the normal way; costs are added, never set. A category and specifics result for an
+    older draft round, or against a category I picked myself meanwhile, only adds its cost; it
+    carries the round it was computed for, which becomes `detailsForRound`. Saves of one offer
+    run one after the other and a read waits for them (src/main/store.ts), so a call started
+    right after a change reads that change; in the renderer an older save's answer no longer
+    replaces a newer state (App.tsx). Listing and Kleinanzeigen still save from the main process.
+  - In the background, side by side: after every new draft round (first draft, Korrigieren,
+    "Übernehmen") category and specifics start at once, and the picture set when the selection
+    has none, next to the text review (Id 36); only for offers that can be listed and under the
+    cost cap (Id 23). Opening an offer that has drafts starts nothing. The run state of the
+    steps' calls lives in the wizard (src/renderer/src/hooks/useAiCalls.ts): a step entered
+    while its call runs shows its busy notice and starts nothing; its buttons repeat the call
+    through the same state; a failed background call shows its error only in its step.
+    "Weiter" names and starts the next step's call only when it is due and not running (Id 35,
+    without the model choice); the first draft and the price keep starting that way.
+  - One status line in the footer (Ids 25, 28): "Im Hintergrund: Textprüfung, Kategorie &
+    Merkmale, Bilder …" with the spinner, cut off rather than wrapped; a call is left out while
+    its own step shows it.
+  - Price: comps searched in parallel (Id 7, src/shared/comps.ts `findComps`, tested), the
+    condition lookup next to them.
+  - Draft round: the barcodes (Id 31) are read while the pictures are downscaled for the AI,
+    at most 4 pictures at a time (one offer has 34), and several EANs are looked up at once.
+- Expected effect: waiting for a 5-picture offer goes from about 35-48 s in four blocks to
+  about 5-7 s for the draft plus about 3-4 s for the price; category, specifics and pictures are
+  ready when I get to their step. Cost: fast mode doubles the price of the draft and the price
+  call, about 7-9 cents more per one-round offer (about 25 instead of 17 cents with my previous
+  settings).
+- Verified 2026-12-02 in a second instance on a copy of my data folder (Electron's
+  --user-data-dir; the copy's config.json was rewritten with `models` and without `aiModels`,
+  mine untouched), against production eBay (read-only lookups), driven over the DevTools
+  protocol, window 1085x870:
+  - New offer from the five Casalux pictures, "Weiter: Entwurf erstellen lassen": the draft was
+    in the fields 8.6 s after the click (draft call 6.1 s on Opus fast, the rest downscaling,
+    barcode and EAN lookup; EAN found). At once the footer read "Im Hintergrund: Textprüfung,
+    Kategorie & Merkmale, Bilder …"; review 6.6 s (Sonnet), category 2.3 s and specifics 3.9 s
+    (Opus), picture set 11.0 s (Opus); all done 20.2 s after the click. A title typed while
+    they ran was kept; the cost was the sum of the five calls (0.247 USD).
+  - Kategorie & Merkmale was ready on arrival (category, required "Produktart" filled), plain
+    "Weiter". Zustand -> "Weiter: Preis vorschlagen lassen": 3.8 s (comps 1.1 s, price 2.6 s on
+    Opus fast). Versand -> Zusammenfassung with plain "Weiter", the set already there.
+  - Leaving the Zusammenfassung while "Neu vorschlagen" ran: the footer showed "Bilder",
+    coming back showed the busy notice, and only one call ran.
+  - A correction round: draft 6.3 s, then review and category and specifics in the background
+    (the set for the unchanged selection did not start again), all done 15.5 s after the click.
+    With `models` edited in the file meanwhile, category and specifics ran on Haiku and "Preis
+    neu vorschlagen lassen" on Sonnet, without a restart.
+  - "Übernehmen" from the research window (a Google results page): the Artikel step showed its
+    notices, the third round was applied in the main window 7.2 s later and category, specifics
+    and review followed by themselves (17.9 s in all).
+  - Opening the offer again started nothing. Every page fit at 1085x870; at the start size
+    1000x980 (emulated) all pages fit except Preis with eight comps and a long reasoning
+    (997 px for 952, as noted in Id 35 before this change) and Bilder with about 200 older
+    pictures shown; the footer with three calls stays one line at 1000 px.
+- Not verified: a failed background call (its error in the step), the cost cap stopping the
+  background calls, a bundle with many pictures in the running app (the 4-at-a-time barcode
+  reading), and the speed on a slower network.
