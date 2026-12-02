@@ -38,9 +38,8 @@ any work.
   (`feat:`, `fix:`, `chore:`, `docs:`, `test:`, `refactor:`). Push only when Jan says "push".
 - Tests: unit tests (Vitest) for core logic only: pricing, shipping tier mapping, data model,
   AI prompts and response parsing, eBay payload building. No E2E tests for the Electron UI.
-- The app targets macOS and must also build, test and run from source on Linux. macOS-only
-  behaviour (HEIC, capture dates, barcode reading, Photos library, packaging) stays behind the
-  small adapters in `src/main/platform`.
+- The app targets macOS. What only macOS can do (HEIC, capture dates, barcode reading, Photos
+  library) stays behind the small adapters in `src/main/platform`.
 - Secrets (Anthropic API key, eBay OAuth credentials) never go into the repo. Use `.env` (ignored,
   variables documented in `.env.example`) or the OS keychain. Never log them. When adding a
   variable, add it to `.env.example` too.
@@ -99,19 +98,3 @@ any work.
 - To see a window: macOS may deny screen recording to the shell (`screencapture`). Earlier
   sessions drove and inspected the second instance over the DevTools protocol; otherwise ask Jan
   what he sees.
-
-## On the Linux dev box
-
-- pnpm is installed in `~/.local/bin` (not on the default PATH of non-interactive shells).
-- It is a graphical ThinLinc session (X display `:10`, `DISPLAY` is set in the shell); `pnpm dev`
-  opens a real window there. To verify UI changes: run `pnpm dev` in the background, wait for the
-  window with `xdotool search --name '^SSF'`, capture it with `import -window <id> shot.png` and
-  look at the image. Stop with `pkill -f "electron-vit[e] dev"; pkill -f "pnpm/electro[n]@"` (the
-  brackets keep pkill from matching its own shell; the second pattern is needed because killing
-  the dev wrapper leaves the Electron process and its window alive). Never put the start command
-  and the pkill in the same shell command, pkill then matches that shell.
-- If HTTPS loads inside Electron hang (research window blank, `net.fetch` timeouts) while curl
-  works, the OpenSC smartcard module registered in `~/.pki/nssdb/pkcs11.txt` is blocking
-  Chromium's certificate verifier. Workaround:
-  `HOME=<empty dir> XDG_CONFIG_HOME=$HOME/.config pnpm exec electron-vite dev --watch`
-  (fake HOME skips the NSS database, real XDG_CONFIG_HOME keeps the app's data).

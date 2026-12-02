@@ -38,9 +38,9 @@ Name: Tech stack
 - AI: Anthropic API through the official TypeScript SDK, structured output with zod (Id 13).
 - Further libraries: qrcode (renderer only, QR code of the phone upload URL, Id 29). Anything
   beyond this list needs a short note here why.
-- Target: macOS (Apple Silicon). The app must also build, test and run from source on Linux;
-  what only macOS can do sits behind small adapters in src/main/platform and degrades there
-  (no HEIC conversion, no capture dates, no barcode reading, no Photos library).
+- Target: macOS (Apple Silicon), where it is also developed. What only macOS can do (HEIC
+  conversion, capture dates, barcode reading, the Photos library) sits behind small adapters
+  in src/main/platform.
 
 Id: 3
 Type: non-functional
@@ -69,8 +69,8 @@ Name: Picture intake
   wählen…"; it then says how many pictures were found or, in plain German, why the folder
   cannot be read.
 - Newest first by capture date (read from the metadata with macOS `sips`; iCloud stamps every
-  file with its download time). Pictures without one, phone uploads and all pictures on Linux
-  use the file date, so a phone upload always shows at the top.
+  file with its download time). Pictures without one and phone uploads use the file date, so a
+  phone upload always shows at the top.
 - The pane shows the newest 20 pictures plus the offer's selected ones; "Ältere Bilder
   anzeigen" adds 20 more (making hundreds of previews at once froze the window).
 - Pictures used in another offer are marked; they can still be selected (n:m).
@@ -322,9 +322,9 @@ Name: Security and secrets
 - Keys never go into the repo and are never logged. Development: `.env` (git-ignored,
   documented in `.env.example`). Packaged app: Einstellungen > Schlüssel takes the Anthropic
   key and the eBay production keyset (Client ID, Client Secret, RuName) and stores them with
-  Electron's safeStorage (keychain-backed on macOS; where the system offers no encryption, as
-  on a Linux box without a keyring, the files are plain text). The eBay refresh token is
-  stored the same way. Values from the environment win and are shown as "aus .env".
+  Electron's safeStorage (keychain-backed on macOS; where a system offers no encryption the
+  files are plain text). The eBay refresh token is stored the same way. Values from the
+  environment win and are shown as "aus .env".
 - eBay environment: the packaged app defaults to production (real ebay.de), `pnpm dev` to the
   sandbox; an explicit EBAY_ENV wins in both. The sandbox keys live in .env only, never in
   the UI.
@@ -603,8 +603,7 @@ Name: Barcode on a picture: read the EAN and look it up
 A product number identifies the product far better than a photo of its box.
 
 - Read locally with Chromium's BarcodeDetector (on macOS the system's Vision framework) in a
-  hidden window; nothing is installed or uploaded. On Linux there is no detector and nothing
-  is found.
+  hidden window; nothing is installed or uploaded.
 - Only real product numbers count: EAN-13, EAN-8, UPC-A or GTIN-14 with a correct check
   digit, and not the ranges shops use for their own numbers (src/shared/ean.ts).
 - Each number is looked up on ebay.de (Browse API search, up to five listings with title and
