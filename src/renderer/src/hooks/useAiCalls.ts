@@ -11,7 +11,7 @@ import { canBeListed } from '@shared/listingChecks'
 import type { Offer } from '@shared/types'
 import { api } from '../api'
 
-export interface AiCallState {
+interface AiCallState {
   running: boolean
   /** Why the last run failed, in plain German; for category and specifics also a failed fill. */
   error: string | null

@@ -9,8 +9,8 @@ export const TITLE_MAX = 80
  * advises using the 80 characters, real listings do (median 74 to 79 in three searches), and
  * result lists and phones cut a title after about 55 characters.
  */
-export const TITLE_GOOD_FROM = 65
-export const TITLE_VISIBLE = 55
+const TITLE_GOOD_FROM = 65
+const TITLE_VISIBLE = 55
 /**
  * The text above the bullet points is a lead, not a second list (Id 5): one sentence a buyer
  * takes in at a glance. A guide for the model, not enforced; I can write more by hand.
@@ -222,7 +222,7 @@ export function barcodePrompt(barcode?: BarcodeCheck | null): string {
   return `\n\nAuf einem der Fotos wurde ein Strichcode gelesen: EAN ${barcode.ean}. ${found} Die EAN trägt die App selbst als Merkmal ein. Was auf den Fotos zu sehen ist, hat Vorrang, etwa eine andere Farbe oder Variante.`
 }
 
-export function pagePrompt(page: PageContext): string {
+function pagePrompt(page: PageContext): string {
   return `Der Verkäufer hat online diese Produktseite gefunden, die den Artikel (oder ein sehr ähnliches Produkt) zeigt:
 URL: ${page.url}
 Titel: ${page.title}

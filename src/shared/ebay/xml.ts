@@ -14,7 +14,7 @@ export function tag(name: string, value: string | number | null | undefined): st
   return `<${name}>${escapeXml(String(value))}</${name}>`
 }
 
-export interface TradingError {
+interface TradingError {
   code: string
   severity: 'Error' | 'Warning'
   message: string

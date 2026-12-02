@@ -9,7 +9,7 @@ export interface CropBox {
   height: number
 }
 
-export interface PixelRect {
+interface PixelRect {
   x: number
   y: number
   width: number
@@ -18,7 +18,7 @@ export interface PixelRect {
 
 /** Longest side is capped on upload; 500 px is eBay's minimum. */
 export const VARIANT_MAX_SIDE = 1600
-export const VARIANT_MIN_SIDE = 500
+const VARIANT_MIN_SIDE = 500
 const MARGIN = 0.05
 
 function clamp(value: number, min: number, max: number): number {
@@ -73,7 +73,7 @@ export function variantRect(
  */
 export const EBAY_MAX_PICTURES = 24
 /** How many pictures of one part go into one joined image: more and each gets too small. */
-export const JOINED_MAX = 4
+const JOINED_MAX = 4
 
 /** One picture as it goes to eBay. */
 export interface EbayPicture {

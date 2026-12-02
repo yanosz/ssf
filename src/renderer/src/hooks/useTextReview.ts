@@ -5,7 +5,7 @@ import { applyReview } from '@shared/ai/review'
 import type { ListingText, Offer, TextReviewResult } from '@shared/types'
 import { api } from '../api'
 
-export interface TextReviewState {
+interface TextReviewState {
   /** The text as it was sent to the review. */
   text: ListingText
   result: TextReviewResult | null

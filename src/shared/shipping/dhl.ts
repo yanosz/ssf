@@ -44,7 +44,7 @@ export function cheapestTier(
  * The shipping options a listing can carry besides pickup (Id 8): one low-cost option and one
  * option of each carrier, so the buyer chooses between DHL and Hermes.
  */
-export type ShippingSlot = 'cheap' | 'dhl' | 'hermes'
+type ShippingSlot = 'cheap' | 'dhl' | 'hermes'
 export const SHIPPING_SLOTS: ShippingSlot[] = ['cheap', 'dhl', 'hermes']
 
 /** The offer field that holds my choice for a slot. */
@@ -69,7 +69,7 @@ export function slotTiers(slot: ShippingSlot): ShippingTier[] {
   )
 }
 
-export interface ShippingEstimate {
+interface ShippingEstimate {
   box: Dimensions
   envelope: Dimensions
   /** Cheapest low-cost option (Warensendung, Päckchen; any carrier) or null. */

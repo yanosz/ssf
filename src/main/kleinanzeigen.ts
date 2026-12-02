@@ -96,7 +96,7 @@ async function bannerAnswered(win: BrowserWindow, stillHere: () => boolean): Pro
  * act as focused, so the form reacts (category suggestion on leaving the title) even while I
  * look at another window.
  */
-export async function fillForm(
+async function fillForm(
   win: BrowserWindow,
   ad: KleinanzeigenAd,
   files: string[],

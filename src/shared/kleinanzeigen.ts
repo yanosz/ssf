@@ -4,13 +4,13 @@ import type { Offer } from './types'
 
 /** Limits of Kleinanzeigen's form "Anzeige aufgeben" (seen 2026-11-29, Id 32). */
 export const KA_TITLE_MAX = 65
-export const KA_DESCRIPTION_MAX = 4000
+const KA_DESCRIPTION_MAX = 4000
 export const KA_PICTURES_MAX = 20
-export const KA_PICKUP_LINE = 'Nur Abholung.'
+const KA_PICKUP_LINE = 'Nur Abholung.'
 export const KA_POST_URL = 'https://www.kleinanzeigen.de/p-anzeige-aufgeben-schritt2.html'
 
 /** The values of the form's condition dialog: Neu, Sehr Gut, Gut, In Ordnung. */
-export type KleinanzeigenCondition = 'new' | 'like_new' | 'ok' | 'alright'
+type KleinanzeigenCondition = 'new' | 'like_new' | 'ok' | 'alright'
 
 /** What the app types into the form. The category is Kleinanzeigen's own suggestion. */
 export interface KleinanzeigenAd {

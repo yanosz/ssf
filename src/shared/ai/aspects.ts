@@ -23,7 +23,7 @@ export const AspectFillSchema = z.object({
     )
 })
 
-export type AspectFill = z.infer<typeof AspectFillSchema>
+type AspectFill = z.infer<typeof AspectFillSchema>
 
 export const ASPECTS_SYSTEM_PROMPT = `Du füllst die Artikelmerkmale für ein ebay.de-Angebot einer Privatperson aus. eBay legt für jede Kategorie eigene Merkmale fest. Nur Merkmale mit genau diesen Namen zählen, und ohne die Pflichtmerkmale lehnt eBay das Angebot ab.
 

@@ -54,7 +54,7 @@ export function orientationForRotation(degrees: number): number {
   return degrees === 90 ? 6 : degrees === 180 ? 3 : degrees === 270 ? 8 : 1
 }
 
-export interface Pixels {
+interface Pixels {
   /** 4 bytes per pixel, row by row. */
   pixels: Uint8Array
   width: number

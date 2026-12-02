@@ -17,7 +17,7 @@ import { uploadPage } from './page'
  * own. Two routes behind the token: GET /u/<token> serves the page, POST /u/<token> takes one
  * picture as the raw request body. Everything else is a plain 404.
  */
-export interface UploadServerOptions {
+interface UploadServerOptions {
   /** Where pictures are stored; must exist. */
   folder: string
   token: string

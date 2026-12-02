@@ -62,7 +62,7 @@ export const DEFAULT_AI_MODELS: AiModels = {
   review: 'claude-sonnet-5-5'
 }
 
-export function isAiModelId(value: unknown): value is AiModelId {
+function isAiModelId(value: unknown): value is AiModelId {
   return AI_MODELS.some((model) => model.id === value)
 }
 

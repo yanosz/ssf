@@ -2,7 +2,7 @@
  * Ship-by date -> eBay handling time (Id 26). eBay's DispatchTimeMax counts business days
  * after payment; ebay.de allows these values (GeteBayDetails, 2026-10-28).
  */
-export const HANDLING_DAYS_ALLOWED = [0, 1, 2, 3, 4, 5, 6, 7, 10, 15, 20, 30] as const
+const HANDLING_DAYS_ALLOWED = [0, 1, 2, 3, 4, 5, 6, 7, 10, 15, 20, 30] as const
 
 /** ISO date (YYYY-MM-DD) in local time. */
 export function isoDate(date: Date): string {

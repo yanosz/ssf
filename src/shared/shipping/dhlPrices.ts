@@ -7,7 +7,8 @@
  *
  * Sources, checked 2026-10-28: porto-rechner24.de and paketda.de (DHL Paket/Päckchen),
  * monsterdealz.de and kartonplus.de (Warensendung 2,70 EUR bis 1 kg, 3,55 EUR bis 2 kg,
- * 35,3 x 25 x 5 cm). Verify on deutschepost.de before the first real listing.
+ * 35,3 x 25 x 5 cm). Verify on deutschepost.de before the first real listing. The prices are
+ * valid from 2026-01-01.
  */
 export type TierKind = 'cheap' | 'insured'
 
@@ -30,8 +31,6 @@ export interface ShippingTier {
   maxLongPlusShortCm?: number
   priceEur: number
 }
-
-export const DHL_PRICES_VALID_FROM = '2026-01-01'
 
 export const DHL_TIERS: ShippingTier[] = [
   {

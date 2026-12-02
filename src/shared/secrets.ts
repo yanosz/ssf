@@ -1,6 +1,6 @@
 import type { EbayAuthStatus, SecretsStatus } from './types'
 
-export type SecretName = keyof SecretsStatus
+type SecretName = keyof SecretsStatus
 
 /** Keys the app cannot work without: Anthropic plus the eBay keyset of the active environment. */
 export function requiredKeys(env: EbayAuthStatus['env']): SecretName[] {

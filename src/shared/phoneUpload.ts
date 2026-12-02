@@ -12,10 +12,10 @@ export const MAX_UPLOAD_BYTES = 30 * 1024 * 1024
 /** Folder under the app's userData dir that receives the phone pictures. */
 export const PHONE_UPLOAD_FOLDER = 'phone-uploads'
 
-export type UploadExtension = 'jpg' | 'png' | 'heic' | 'heif'
+type UploadExtension = 'jpg' | 'png' | 'heic' | 'heif'
 
 /** What os.networkInterfaces() reports per address (family is a number in old Node versions). */
-export interface NetworkAddress {
+interface NetworkAddress {
   address: string
   family: string | number
   internal: boolean

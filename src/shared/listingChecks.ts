@@ -4,7 +4,7 @@ import { addDays, parseIsoDate, shipByPassed } from './shipping/handling'
 import type { Offer, OfferStatus } from './types'
 
 /** eBay allows scheduling at most 21 days ahead (Id 9); the app always uses the maximum. */
-export const SCHEDULE_DAYS_AHEAD = 21
+const SCHEDULE_DAYS_AHEAD = 21
 
 export function scheduledStart(now: Date): Date {
   return addDays(now, SCHEDULE_DAYS_AHEAD)

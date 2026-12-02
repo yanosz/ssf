@@ -23,7 +23,7 @@ function alive(): boolean {
   return Boolean(win && !win.isDestroyed() && view)
 }
 
-export function researchState(): ResearchState | null {
+function researchState(): ResearchState | null {
   if (!alive() || !view) return null
   const wc = view.webContents
   return {

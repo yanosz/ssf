@@ -6,7 +6,7 @@ import type { EbayAuthStatus } from '@shared/types'
  * (src/main/env.ts). The app's keys come from the environment (.env in development) or from
  * Einstellungen.
  */
-export type EbayEnv = EbayAuthStatus['env']
+type EbayEnv = EbayAuthStatus['env']
 
 const HOSTS: Record<EbayEnv, { api: string; auth: string }> = {
   sandbox: { api: 'https://api.sandbox.ebay.com', auth: 'https://auth.sandbox.ebay.com' },

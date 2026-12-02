@@ -142,7 +142,7 @@ export type DurationDays = (typeof DURATIONS)[number]
 export type ListingFormat = 'auction' | 'fixedPrice'
 
 /** eBay side of an offer (Id 9). */
-export interface EbayListing {
+interface EbayListing {
   itemId: string | null
   url: string | null
   /** ISO timestamp of the scheduled start while status is "scheduled". */

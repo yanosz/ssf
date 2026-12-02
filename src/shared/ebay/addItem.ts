@@ -12,7 +12,7 @@ import { tag } from './xml'
  * and a duration. A fixed-price listing has its price, takes Preisvorschläge and runs until it
  * is sold or ended; eBay declines proposals below `minOfferEur` by itself (null = none).
  */
-export type ListingPricing =
+type ListingPricing =
   | {
       format: 'auction'
       startPriceEur: number
@@ -22,7 +22,7 @@ export type ListingPricing =
   | { format: 'fixedPrice'; priceEur: number; minOfferEur: number | null }
 
 /** Everything the Trading API AddItem needs, derived from an offer (Id 9, Id 10). */
-export interface ListingInput {
+interface ListingInput {
   title: string
   descriptionHtml: string
   categoryId: string
@@ -154,7 +154,7 @@ function pricingXml(pricing: ListingPricing): string {
 }
 
 /** The `<Item>` block shared by VerifyAddItem and AddItem. */
-export function buildItemXml(input: ListingInput): string {
+function buildItemXml(input: ListingInput): string {
   return [
     '<Item>',
     tag('Title', input.title),

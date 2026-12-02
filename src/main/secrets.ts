@@ -8,7 +8,7 @@ import { readEncryptedJson, writeEncryptedJson } from './encryptedFile'
  * Electron's safeStorage (keychain-backed on macOS). Values from the environment (.env in
  * development) win over stored ones. Never logged.
  */
-export const SECRET_KEYS = [
+const SECRET_KEYS = [
   'ANTHROPIC_API_KEY',
   'EBAY_ENV',
   'EBAY_SANDBOX_CLIENT_ID',
@@ -18,7 +18,7 @@ export const SECRET_KEYS = [
   'EBAY_PROD_CLIENT_SECRET',
   'EBAY_PROD_RUNAME'
 ] as const
-export type SecretKey = (typeof SECRET_KEYS)[number]
+type SecretKey = (typeof SECRET_KEYS)[number]
 
 const fromEnv = new Set<string>()
 

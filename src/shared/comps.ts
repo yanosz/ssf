@@ -1,7 +1,7 @@
 import type { Comp } from './types'
 
 /** With fewer comparable listings than this the search is repeated with fewer words. */
-export const ENOUGH_COMPS = 4
+const ENOUGH_COMPS = 4
 const MIN_WORDS = 2
 
 /** The title as search words, without the characters that mean "or" in eBay's search. */
@@ -36,7 +36,7 @@ export function compLine(comp: Comp): string {
   return `- ${price} | ${comp.condition ?? '?'} | ${comp.title}`
 }
 
-export interface CompSearch {
+interface CompSearch {
   /** The words that were searched for; shown in the Preis step. */
   query: string
   comps: Comp[]

@@ -3,8 +3,8 @@
  * bright, colour cast); how much to correct is measured from the picture itself and kept mild,
  * because a listing must show the article's real colours.
  */
-export type Light = 'ok' | 'too_dark' | 'too_bright'
-export type ColorCast = 'none' | 'warm' | 'cool'
+type Light = 'ok' | 'too_dark' | 'too_bright'
+type ColorCast = 'none' | 'warm' | 'cool'
 
 export interface PictureTone {
   light: Light
@@ -14,7 +14,7 @@ export interface PictureTone {
 export const NEUTRAL_TONE: PictureTone = { light: 'ok', colorCast: 'none' }
 
 /** One lookup table per channel, in the pixel order blue, green, red. */
-export type ToneTables = [Uint8Array, Uint8Array, Uint8Array]
+type ToneTables = [Uint8Array, Uint8Array, Uint8Array]
 
 const clamp = (value: number, min: number, max: number): number =>
   Math.min(max, Math.max(min, value))

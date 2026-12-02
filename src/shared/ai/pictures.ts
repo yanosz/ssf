@@ -72,9 +72,9 @@ export const PictureSetSchema = z.object({
 export type PictureProposal = z.infer<typeof PictureSetSchema>
 
 /** Shown on the title picture the AI composed. */
-export const HERO_LABEL = 'Titelbild'
+const HERO_LABEL = 'Titelbild'
 /** Close-ups per offer; more would crowd out the real pictures. */
-export const MAX_DETAILS = 2
+const MAX_DETAILS = 2
 /** Above this overlap a cut-out shows practically what its source picture shows anyway. */
 const SAME_VIEW = 0.7
 const WHOLE: CropBox = { x: 0, y: 0, width: 1, height: 1 }

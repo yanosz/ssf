@@ -11,7 +11,6 @@ import type { ShippingTier } from './dhlPrices'
  * eBay service codes from GeteBayDetails on ebay.de, each accepted by VerifyAddItem the same
  * day. Left out: XXL (33,99 EUR, extra rule for the third side) and the bulky-goods surcharge.
  */
-export const HERMES_PRICES_VALID_FROM = '2026-03-02'
 
 const hermes = (
   id: string,

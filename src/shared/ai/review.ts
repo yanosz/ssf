@@ -10,7 +10,7 @@ import { DESCRIPTION_MAX } from './draft'
  */
 
 /** A bullet point a buyer reads at a glance, one line in the listing. A guide for the model. */
-export const BULLET_MAX = 80
+const BULLET_MAX = 80
 
 export const TextReviewSchema = z.object({
   description: z

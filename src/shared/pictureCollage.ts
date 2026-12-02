@@ -1,19 +1,19 @@
 /** Where one picture goes inside a joined image, in pixels. */
-export interface CollageRect {
+interface CollageRect {
   x: number
   y: number
   width: number
   height: number
 }
 
-export interface CollageLayout {
+interface CollageLayout {
   width: number
   height: number
   rects: CollageRect[]
 }
 
 /** White space between the pictures of a joined image, in pixels at full size. */
-export const COLLAGE_GAP = 16
+const COLLAGE_GAP = 16
 
 /**
  * Layout of several pictures in one image (Id 24): rows of up to two, every picture complete and
