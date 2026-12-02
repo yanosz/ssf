@@ -1,11 +1,11 @@
-import { BrowserWindow, app, safeStorage, shell } from 'electron'
+import { BrowserWindow, app, shell } from 'electron'
 import { promises as fs } from 'fs'
 import { join } from 'path'
 import { codeFromRedirect, pastedRedirectProblem } from '@shared/ebay/authCode'
 import { plainChromeUserAgent } from '@shared/userAgent'
 import type { EbayAuthStatus } from '@shared/types'
 import { ebayApiHost, ebayAuthHost, ebayEnv, ebayLoginCredentials } from './env'
-import { writeFileAtomic } from '../atomicWrite'
+import { readEncryptedJson, writeEncryptedJson } from '../encryptedFile'
 
 /**
  * eBay user login (Id 10): OAuth authorization code flow in an Electron login window; the code
@@ -32,25 +32,10 @@ function tokenFile(): string {
 }
 
 async function readStored(): Promise<StoredTokens | null> {
-  try {
-    const encrypted = await fs.readFile(tokenFile())
-    const json = safeStorage.isEncryptionAvailable()
-      ? safeStorage.decryptString(encrypted)
-      : encrypted.toString('utf8')
-    return JSON.parse(json) as StoredTokens
-  } catch {
-    const envToken = ebayEnv() === 'sandbox' ? process.env.EBAY_SANDBOX_REFRESH_TOKEN : undefined
-    return envToken ? { env: 'sandbox', refreshToken: envToken, refreshExpiresAt: '' } : null
-  }
-}
-
-async function writeStored(tokens: StoredTokens): Promise<void> {
-  const json = JSON.stringify(tokens)
-  const data = safeStorage.isEncryptionAvailable()
-    ? safeStorage.encryptString(json)
-    : Buffer.from(json, 'utf8')
-  await fs.mkdir(app.getPath('userData'), { recursive: true })
-  await writeFileAtomic(tokenFile(), data)
+  const stored = await readEncryptedJson<StoredTokens>(tokenFile())
+  if (stored) return stored
+  const envToken = ebayEnv() === 'sandbox' ? process.env.EBAY_SANDBOX_REFRESH_TOKEN : undefined
+  return envToken ? { env: 'sandbox', refreshToken: envToken, refreshExpiresAt: '' } : null
 }
 
 async function tokenRequest(body: Record<string, string>): Promise<{
@@ -116,13 +101,13 @@ function consentUrl(): { url: string; ruName: string } {
 async function completeLogin(code: string, ruName: string): Promise<EbayAuthStatus> {
   const data = await tokenRequest({ grant_type: 'authorization_code', code, redirect_uri: ruName })
   if (!data.refresh_token) throw new Error('eBay hat kein Refresh-Token geliefert.')
-  await writeStored({
+  await writeEncryptedJson(tokenFile(), {
     env: ebayEnv(),
     refreshToken: data.refresh_token,
     refreshExpiresAt: new Date(
       Date.now() + (data.refresh_token_expires_in ?? 0) * 1000
     ).toISOString()
-  })
+  } satisfies StoredTokens)
   accessToken = { value: data.access_token, expiresAt: Date.now() + data.expires_in * 1000 }
   return authStatus()
 }

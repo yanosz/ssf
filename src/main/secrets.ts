@@ -1,8 +1,7 @@
-import { app, safeStorage } from 'electron'
-import { promises as fs } from 'fs'
+import { app } from 'electron'
 import { join } from 'path'
 import type { SecretsStatus } from '@shared/types'
-import { writeFileAtomic } from './atomicWrite'
+import { readEncryptedJson, writeEncryptedJson } from './encryptedFile'
 
 /**
  * API keys for the packaged app (Id 15): entered in Einstellungen, stored encrypted with
@@ -28,15 +27,7 @@ function file(): string {
 }
 
 async function readStored(): Promise<Partial<Record<SecretKey, string>>> {
-  try {
-    const data = await fs.readFile(file())
-    const json = safeStorage.isEncryptionAvailable()
-      ? safeStorage.decryptString(data)
-      : data.toString('utf8')
-    return JSON.parse(json) as Partial<Record<SecretKey, string>>
-  } catch {
-    return {}
-  }
+  return (await readEncryptedJson<Partial<Record<SecretKey, string>>>(file())) ?? {}
 }
 
 /** Call once at startup after the environment is loaded: stored secrets fill the gaps. */
@@ -78,11 +69,6 @@ export async function saveSecrets(
       else delete process.env[key]
     }
   }
-  const json = JSON.stringify(stored)
-  const data = safeStorage.isEncryptionAvailable()
-    ? safeStorage.encryptString(json)
-    : Buffer.from(json, 'utf8')
-  await fs.mkdir(app.getPath('userData'), { recursive: true })
-  await writeFileAtomic(file(), data)
+  await writeEncryptedJson(file(), stored)
   return secretsStatus()
 }
