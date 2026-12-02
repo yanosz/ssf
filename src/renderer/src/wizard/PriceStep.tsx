@@ -8,6 +8,7 @@ import {
   type Offer
 } from '@shared/types'
 import { api } from '../api'
+import { eur } from '../format'
 import type { AiCalls } from '../hooks/useAiCalls'
 
 interface Props {
@@ -17,10 +18,6 @@ interface Props {
   onChange: (offer: Offer) => void
   /** The wizard's AI calls (Id 37); "Weiter" from Zustand starts the price there (Id 35). */
   ai: AiCalls
-}
-
-function eur(value: number): string {
-  return `${value.toFixed(2).replace('.', ',')} €`
 }
 
 /** A price field; empty = null. */

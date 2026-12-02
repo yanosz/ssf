@@ -13,6 +13,7 @@ import { offeredTiers } from '@shared/shipping/dhl'
 import { handlingDaysFor, parseIsoDate } from '@shared/shipping/handling'
 import type { ConditionOption, EbaySet, Offer } from '@shared/types'
 import { api } from '../api'
+import { eur, formatDay } from '../format'
 import { EbayPictureThumbnail } from '../components/EbayPictureThumbnail'
 import type { AiCalls } from '../hooks/useAiCalls'
 import { useCategoryAspects } from '../hooks/useCategoryAspects'
@@ -22,14 +23,6 @@ interface Props {
   onChange: (offer: Offer) => void
   /** The wizard's AI calls (Id 37): the picture set may already run when I get here. */
   ai: AiCalls
-}
-
-function eur(value: number): string {
-  return `${value.toFixed(2).replace('.', ',')} €`
-}
-
-function fmt(date: Date): string {
-  return date.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'long' })
 }
 
 /** What the line about the listing's state on eBay is called, per status (Id 9). */
@@ -48,11 +41,13 @@ export function SummaryStep({ offer, onChange, ai }: Props): React.JSX.Element {
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  const run = async (label: string, call: () => Promise<Offer>): Promise<void> => {
+  /** Runs a button's call with its status line; an offer that comes back is the new state. */
+  const run = async (label: string, call: () => Promise<Offer | void>): Promise<void> => {
     setBusy(label)
     setError(null)
     try {
-      onChange(await call())
+      const saved = await call()
+      if (saved) onChange(saved)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     } finally {
@@ -69,15 +64,9 @@ export function SummaryStep({ offer, onChange, ai }: Props): React.JSX.Element {
     ) {
       return
     }
-    setBusy('Bilder werden vorbereitet, Kleinanzeigen öffnet sich')
-    setError(null)
-    try {
-      await api.openKleinanzeigen(offer.id)
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
-    } finally {
-      setBusy(null)
-    }
+    await run('Bilder werden vorbereitet, Kleinanzeigen öffnet sich', () =>
+      api.openKleinanzeigen(offer.id)
+    )
   }
   // the main process notes the ad once I published it in the Kleinanzeigen window
   useEffect(
@@ -193,16 +182,16 @@ export function SummaryStep({ offer, onChange, ai }: Props): React.JSX.Element {
             {offer.shipByDate &&
               handlingDays !== null &&
               !shipByGone &&
-              `; Versand am ${fmt(parseIsoDate(offer.shipByDate))}, Bearbeitungszeit ${handlingDays} Werktage`}
+              `; Versand am ${formatDay(parseIsoDate(offer.shipByDate))}, Bearbeitungszeit ${handlingDays} Werktage`}
           </dd>
           <dt>{STAGE_LABEL[offer.status]}</dt>
           <dd>
             {editable
-              ? `Wird bei eBay für den ${fmt(scheduledStart(now))} geplant und ist bis dahin nur für dich sichtbar. Mit „Jetzt online stellen“ geht es sofort online, sonst startet eBay es an dem Tag von selbst.`
+              ? `Wird bei eBay für den ${formatDay(scheduledStart(now))} geplant und ist bis dahin nur für dich sichtbar. Mit „Jetzt online stellen“ geht es sofort online, sonst startet eBay es an dem Tag von selbst.`
               : offer.status === 'scheduled'
-                ? `Bei eBay für den ${offer.ebay.scheduledFor ? fmt(new Date(offer.ebay.scheduledFor)) : '–'} geplant und bis dahin nur für dich sichtbar. Mit „Jetzt online stellen“ geht es sofort online, sonst startet eBay es an dem Tag von selbst.`
+                ? `Bei eBay für den ${offer.ebay.scheduledFor ? formatDay(new Date(offer.ebay.scheduledFor)) : '–'} geplant und bis dahin nur für dich sichtbar. Mit „Jetzt online stellen“ geht es sofort online, sonst startet eBay es an dem Tag von selbst.`
                 : offer.status === 'live'
-                  ? `Seit dem ${offer.ebay.liveSince ? fmt(new Date(offer.ebay.liveSince)) : '–'} für alle sichtbar.`
+                  ? `Seit dem ${offer.ebay.liveSince ? formatDay(new Date(offer.ebay.liveSince)) : '–'} für alle sichtbar.`
                   : 'Bei eBay verkauft.'}
           </dd>
           <dt>KI-Kosten</dt>
@@ -291,7 +280,7 @@ export function SummaryStep({ offer, onChange, ai }: Props): React.JSX.Element {
               )
             }
           >
-            Bei eBay anlegen (Start {fmt(scheduledStart(now))})
+            Bei eBay anlegen (Start {formatDay(scheduledStart(now))})
           </button>
           {offer.status === 'discarded' && (
             <span className="muted">Vorher verworfen; neu anlegen möglich.</span>

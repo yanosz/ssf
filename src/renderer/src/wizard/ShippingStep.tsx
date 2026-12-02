@@ -15,6 +15,7 @@ import {
 } from '@shared/shipping/handling'
 import type { Offer } from '@shared/types'
 import { api } from '../api'
+import { eur, formatDay } from '../format'
 import { MiniCalendar } from '../components/MiniCalendar'
 
 interface Props {
@@ -27,14 +28,6 @@ const SLOT_LABEL = {
   dhl: '2. DHL Paket, versichert mit Sendungsverfolgung',
   hermes: '3. Hermes mit Sendungsverfolgung (Paket versichert bis 500 €, Päckchen bis 50 €)'
 } as const
-
-function eur(value: number): string {
-  return `${value.toFixed(2).replace('.', ',')} €`
-}
-
-function fmt(date: Date): string {
-  return date.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'long' })
-}
 
 /** Versand (Ids 8, 26): size, the shipping options, pickup, and the ship-by calendar. */
 export function ShippingStep({ offer, onChange }: Props): React.JSX.Element {
@@ -137,12 +130,13 @@ export function ShippingStep({ offer, onChange }: Props): React.JSX.Element {
             ist: mit Sofort-Kaufen kann es sofort verkauft sein.
           </p>
           <p>
-            Frühestmöglicher Verkauf: <strong>{fmt(today)}</strong> (Sofort-Kaufen)
+            Frühestmöglicher Verkauf: <strong>{formatDay(today)}</strong> (Sofort-Kaufen)
             <br />
             Spätestmöglicher Verkauf:{' '}
             {auctionEnd ? (
               <>
-                <strong>{fmt(auctionEnd)}</strong> (Auktionsende nach {offer.durationDays} Tagen)
+                <strong>{formatDay(auctionEnd)}</strong> (Auktionsende nach {offer.durationDays}{' '}
+                Tagen)
               </>
             ) : (
               <>
@@ -158,10 +152,10 @@ export function ShippingStep({ offer, onChange }: Props): React.JSX.Element {
           {offer.shipByDate && (
             <p className={handlingDays === null || passed ? 'error' : ''}>
               {passed
-                ? `Der gewählte Tag (${fmt(parseIsoDate(offer.shipByDate))}) ist vorbei; bitte einen neuen wählen.`
+                ? `Der gewählte Tag (${formatDay(parseIsoDate(offer.shipByDate))}) ist vorbei; bitte einen neuen wählen.`
                 : handlingDays === null
                   ? 'Mehr als 30 Werktage ab heute lässt eBay nicht zu; bitte einen früheren Tag wählen.'
-                  : `Versand am ${fmt(parseIsoDate(offer.shipByDate))}: Bearbeitungszeit ${handlingDays} Werktag${handlingDays === 1 ? '' : 'e'} nach Zahlungseingang.`}
+                  : `Versand am ${formatDay(parseIsoDate(offer.shipByDate))}: Bearbeitungszeit ${handlingDays} Werktag${handlingDays === 1 ? '' : 'e'} nach Zahlungseingang.`}
             </p>
           )}
         </div>

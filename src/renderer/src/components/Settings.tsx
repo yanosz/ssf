@@ -176,7 +176,9 @@ export function Settings({ config, onChange }: Props): React.JSX.Element {
     </details>
   )
 
-  const envLabel = status?.env === 'production' ? 'ebay.de (echt)' : 'eBay Sandbox (Test)'
+  // the Photos library of this Mac, offered while it is not the picture folder yet (Id 21)
+  const offerPhotosLibrary =
+    !!folder?.photosLibrary && folder.photosLibrary !== config.pictureFolder
 
   return (
     <section className="item-step">
@@ -210,7 +212,7 @@ export function Settings({ config, onChange }: Props): React.JSX.Element {
           </p>
         ))}
       <div className="row">
-        {folder?.photosLibrary && folder.photosLibrary !== config.pictureFolder && (
+        {offerPhotosLibrary && (
           <button disabled={busy} onClick={() => pickFolder(api.usePhotosLibrary)}>
             iCloud-Fotos verwenden
           </button>
@@ -219,7 +221,7 @@ export function Settings({ config, onChange }: Props): React.JSX.Element {
           Anderen Ordner wählen…
         </button>
       </div>
-      {folder?.photosLibrary && folder.photosLibrary !== config.pictureFolder && (
+      {offerPhotosLibrary && (
         <p className="muted">
           „iCloud-Fotos verwenden“ nimmt die Fotos-Mediathek dieses Macs, also alles, was du mit der
           iPhone-Kamera aufnimmst. Voraussetzung: iCloud-Fotos ist auf iPhone und Mac eingeschaltet
@@ -232,7 +234,7 @@ export function Settings({ config, onChange }: Props): React.JSX.Element {
       <p>
         {status?.env === 'sandbox' && (
           <>
-            Umgebung: <strong>{envLabel}</strong> (EBAY_ENV in .env, nur Entwicklung).{' '}
+            Umgebung: <strong>eBay Sandbox (Test)</strong> (EBAY_ENV in .env, nur Entwicklung).{' '}
           </>
         )}
         Anmeldung:{' '}
