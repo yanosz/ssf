@@ -1,5 +1,6 @@
 import { canBeListed } from '@shared/listingChecks'
 import type { Offer } from '@shared/types'
+import { api } from '../api'
 
 interface Props {
   offers: Offer[]
@@ -42,7 +43,7 @@ export function OfferList({ offers, onNew, onOpen, onDelete }: Props): React.JSX
               </span>
               <span className="spacer" />
               {offer.ebay.url && (
-                <button className="link" onClick={() => window.api.openExternal(offer.ebay.url!)}>
+                <button className="link" onClick={() => api.openExternal(offer.ebay.url!)}>
                   Auf eBay ansehen
                 </button>
               )}
