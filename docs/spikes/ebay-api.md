@@ -1,5 +1,9 @@
 # Spike: eBay API for creating listings (2026-10-27)
 
+Reading note: this is a dated log, kept for the calls and eBay's answers. Where it ended up:
+the app lists with the Trading API (section "Trading API for listing creation"), not the
+Inventory API, and uses no business policies and no account setup (docs/reqs.txt Ids 9, 10).
+
 Question: can the app create a _draft_ on eBay via the Sell Listing API (`createItemDraft`) and open
 it in the browser for review on ebay.de?
 

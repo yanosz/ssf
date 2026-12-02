@@ -1,1594 +1,810 @@
-ebay-sell requirements
-======================
-Format: one block per requirement. Ids are stable, append new ones, never renumber.
+SSF (ebay-sell) requirements
+============================
+Format: one block per requirement. Ids are stable: append new ones, never renumber.
 Types: use-case | non-functional | constraint | open
-Status in [brackets] where relevant: [decided] [assumed] [open]
+
+This file says what holds now and, in a line, why. When something changes, change the text of
+its Id; do not append a changelog. How a decision came about (measurements, verification runs,
+designs tried and dropped, Jan's wording) is in the git history of this file (the long version
+is the one of commit aa30a52) and in docs/spikes/. Things not yet tried in real use are
+collected in Id 17. "I" is Jan.
 
 Id: 1
 Type: use-case
 Name: Purpose
 
-I (private person, Jan) need this app to sell old personal stuff on eBay Germany with minimum effort.
-The overall goal is to empty the basement. A minimal tolerable price is good enough; there is hardly
-any incentive to earn a few euros more, but a strong one to not have a pile in the living room.
+I (private person, Jan) need this app to sell old personal stuff on eBay Germany with minimum
+effort. The overall goal is to empty the basement. A minimal tolerable price is good enough;
+there is hardly any incentive to earn a few euros more, but a strong one to not have a pile in
+the living room.
 
 Core flow (one offer):
-1. App waits for new pictures and shows older, unused pictures.
+1. I take pictures with the phone; they arrive in the app within seconds (Id 29).
 2. I select the pictures that belong to one offer (n:m, a picture can serve several offers).
-3. App identifies the item, drafts the offer (German title, description, category, item specifics).
-4. I describe the condition (known defects, missing parts, etc.).
-5. App proposes price and shipping options; I confirm whether shipping makes sense or pickup only.
-6. App creates a draft on eBay with all metadata and opens it in the system browser.
-7. I review on ebay.de, adjust, publish.
+3. The app identifies the item and drafts the offer in German (Id 5); eBay category, item
+   specifics, the pictures for eBay and a text review follow in the background (Id 37).
+4. I describe the condition (Id 6).
+5. The app proposes price and shipping; I decide (Ids 7, 8, 26).
+6. The app creates the listing on eBay, scheduled 21 days ahead, and opens it in the system
+   browser (Id 9).
+7. I review it on ebay.de and put it online from the app.
 
 Id: 2
 Type: non-functional
-Name: Tech stack [decided]
+Name: Tech stack
 
-- Runtime: Electron, TypeScript (strict).
-- Renderer: React.
-- Build/dev: pnpm, electron-vite.
-- Tests: Vitest.
-- Lint/format: ESLint, Prettier.
-- AI: Anthropic API (Claude, vision-capable model) for all AI-related queries.
-- Target: macOS (Apple Silicon). Pictures are taken on iPhone and sent straight to the Mac over
-  the home Wi-Fi (Id 29); iCloud Photos stays as an optional second source.
-- Libraries beyond the above: qrcode (renderer only), for the QR code of the phone upload URL
-  (Id 29) [added 2026-11-28]; a QR encoder is not worth writing by hand.
-- Development: Linux. Everything must build and run tests on Linux; macOS-specific parts
-  (packaging, opening system browser, default paths) behind small adapters.
+- Runtime: Electron, TypeScript (strict). Renderer: React. Build/dev: pnpm, electron-vite.
+  Tests: Vitest. Lint/format: ESLint, Prettier.
+- AI: Anthropic API through the official TypeScript SDK, structured output with zod (Id 13).
+- Further libraries: qrcode (renderer only, QR code of the phone upload URL, Id 29). Anything
+  beyond this list needs a short note here why.
+- Target: macOS (Apple Silicon). The app must also build, test and run from source on Linux;
+  what only macOS can do sits behind small adapters in src/main/platform and degrades there
+  (no HEIC conversion, no capture dates, no barcode reading, no Photos library).
 
 Id: 3
 Type: non-functional
-Name: UX [decided]
+Name: UX
 
-Wizard-like flow with one page per screen [pages as of 2026-10-28]: Bilder -> Artikel ->
-Kategorie & Merkmale -> Zustand -> Preis -> Versand -> Zusammenfassung ("Bei eBay anlegen",
-then "Jetzt online stellen" / "Verwerfen"). Back/forward navigation, visited pages are
-clickable in the step bar, state is saved on every change and the wizard resumes on the page I
-left. [Changed 2026-12-02, Id 38: every page is clickable in the step bar whose
-earlier pages are complete, i.e. where "Weiter" would go on from each of them (one rule for both,
-src/shared/steps.ts, tested), also pages after the current one; the others say on hover what is
-missing first. Jumping starts no AI call. Before, only the pages before the current one were
-clickable, so the finished saw offer, resumed on Artikel, needed five "Weiter".] The listing is reviewed in the system browser; the app itself never embeds eBay pages
-except the login window (Id 10). Minimal UI, no theming work beyond defaults. Irreversible
-actions (Löschen, Verwerfen, Jetzt online stellen) ask for confirmation first (Id 25).
-Light theme [decided 2026-11-28]: one theme, light, independent of the macOS appearance; the
-colours are variables in src/renderer/src/assets/base.css.
+- A wizard with one page per screen: Bilder -> Artikel -> Kategorie & Merkmale -> Zustand ->
+  Preis -> Versand -> Zusammenfassung. Back and forward; the state is saved on every change and
+  the wizard resumes on the page I left.
+- Step bar: see Id 38. "Weiter" and the AI calls it starts: see Id 35.
+- The listing is reviewed in the system browser; the app embeds no eBay page except the login
+  window (Id 10).
+- Irreversible actions (Löschen, Verwerfen, Jetzt online stellen) ask for confirmation first.
+- Minimal UI. One light theme, independent of the macOS appearance; the colours are variables
+  in src/renderer/src/assets/base.css.
+- All UI text is German and plain (Ids 22, 25).
 
 Id: 4
 Type: use-case
-Name: Picture intake [decided]
+Name: Picture intake
 
-- Pictures come from the phone upload (Id 29, the main way since 2026-11-28) and, optionally,
-  from one configurable folder (e.g. iCloud Photos) the app watches for new image files (JPEG,
-  HEIC, PNG). New files appear in the picture pane without manual refresh.
-- Older pictures in the folder are shown too, newest first.
-- Pictures already assigned to an offer are visibly marked as used; they can still be selected for
-  another offer (n:m).
-- HEIC must be displayable in the app (convert to JPEG for display and for upload to eBay).
+- Pictures come from the phone upload (Id 29, the main way) and, optionally, from one folder
+  set in Einstellungen (JPEG, HEIC, PNG; scanned and watched recursively, 4 levels deep, hidden
+  and derivative folders skipped). New files appear without a refresh.
+- Einstellungen offers "iCloud-Fotos verwenden" (the `originals` folder of the Photos library
+  in ~/Pictures, which is a package and cannot be picked in Finder's dialog) and "Anderen Ordner
+  wählen…"; it then says how many pictures were found or, in plain German, why the folder
+  cannot be read.
+- Newest first by capture date (read from the metadata with macOS `sips`; iCloud stamps every
+  file with its download time). Pictures without one, phone uploads and all pictures on Linux
+  use the file date, so a phone upload always shows at the top.
+- The pane shows the newest 20 pictures plus the offer's selected ones; "Ältere Bilder
+  anzeigen" adds 20 more (making hundreds of previews at once froze the window).
+- Pictures used in another offer are marked; they can still be selected (n:m).
+- HEIC is converted to JPEG for display, for the AI and for eBay; previews are converted at
+  preview size.
+- Every picture is turned upright by its EXIF orientation before anything else happens;
+  Electron's nativeImage ignores the tag.
 - The app never moves or deletes source pictures.
-- Taking pictures on the iPhone [decided 2026-10-28, see Id 21]: pictures are taken with the
-  stock Camera app; the app watches the whole camera upload folder. The folder is scanned
-  recursively (subfolders up to 4 levels, hidden and derivative folders skipped) and watched
-  recursively while the app runs, so new uploads appear without restart.
-- Choosing the folder [decided 2026-11-27, after the first end-user test on the Mac: "what to
-  put?"]: Einstellungen explains what the folder is and offers "iCloud-Fotos verwenden", which
-  sets the `originals` folder of the Photos library in ~/Pictures (found under its localised
-  name, e.g. Fotos-Mediathek.photoslibrary). The library is a package, so it cannot be picked by
-  hand in Finder's dialog; "Anderen Ordner wählen…" stays for everything else and opens packages
-  too. After picking, Einstellungen says how many pictures were found or, in plain German, why
-  the folder cannot be read (missing, no macOS permission, no originals downloaded). On first
-  start the app opens Einstellungen and stays there until I leave [superseded 2026-11-28 by Id 29:
-  the folder is optional, a missing one no longer opens Einstellungen; missing API keys still do].
-- "Newest first" means by capture date [decided 2026-11-28, after switching Photos to "Download
-  Originals": every file got the download time as its file date, so a years-old picture showed
-  as taken today and new ones drowned among them]. The capture date comes from the picture's
-  metadata, read with macOS `sips -g creation` (about 600 pictures per second, remembered while
-  the app runs; src/main/platform/captureDate.ts, parsing in src/shared/pictures.ts, tested).
-  Pictures without one (screenshots, saved PNGs) and all pictures on Linux keep the file date.
-  A new iPhone picture reaches the folder only after iCloud synced it, which took about three
-  minutes in the first test; the app cannot speed that up (measured again 2026-11-28: about
-  3.5 minutes, which led to the phone upload, Id 29). Phone uploads keep their arrival time
-  (file date) for the order, so they always show at the top.
-- The picture pane shows the newest 20 pictures plus the offer's selected ones; "Ältere Bilder
-  anzeigen" adds 20 more [changed 2026-11-29, was 200: making 200 previews at once froze the
-  window for a long time in the first real offer, and an offer uses the handful taken last].
-  Previews of HEIC pictures are converted at preview size, not at the full 12 megapixels
-  (20 new previews: about half a second).
-- Upright pictures [fixed 2026-11-29]: an iPhone stores what the sensor saw and notes the
-  rotation in the EXIF orientation tag, which Electron's nativeImage ignores; portrait pictures
-  lay on their side in the app, for the AI and on eBay. Every picture is now turned by its tag
-  before anything else happens (src/main/pictures/upright.ts, pixel logic in
-  src/shared/pictureOrientation.ts, tested). Crop boxes of offers identified before this fix
-  refer to the unturned pictures; a new identification round replaces them.
 
 Id: 5
 Type: use-case
-Name: Item identification and offer drafting [decided]
+Name: Item identification and offer drafting
 
-- From the selected pictures, AI identifies the item: type, brand, model, variant where visible.
-- If vendor data is available (manufacturer specs: name, dimensions, weight, EAN), use it for
-  title, item specifics and shipping estimation. Source: AI knowledge plus eBay catalog/product
-  lookup where the API offers it.
-- AI drafts in German: title (eBay limit 80 chars), description (plain text/simple HTML, honest,
-  short, mentions condition and that it is a private sale), eBay category suggestion, item specifics.
-- Category and item specifics [decided 2026-10-28]: the app maps the AI's category proposal to an
-  ebay.de category id (Taxonomy API get_category_suggestions), fetches that category's required
-  aspects (get_item_aspects_for_category) and has the AI fill them; missing required aspects are
-  shown in the wizard before the listing is created, since eBay rejects the publish otherwise.
-  Built 2026-11-29, after eBay refused the Adobe Flash offer in category 185 with "Das
-  Artikelmerkmal Produktart fehlt" (error 21919303); the draft had invented 13 specifics of
-  its own, none named "Produktart":
-  - eBay's list per category (name, required/recommended, only listed values or free text,
-    one or several values, the values) is fetched once per session (src/main/ebay/taxonomy.ts
-    `aspectsForCategory`, mapping in src/shared/ebay/aspects.ts).
-  - A small text-only AI call (no pictures, about 3 cents, counted in the cap of Id 23) gets
-    what is known about the article and eBay's required and recommended specifics, with up to
-    60 values each (150 for required ones: eBay sorts alphabetically and with 60 the AI never
-    saw "Webdesign / HTML-Editoren" among the 79 of "Produktart"), and returns values under
-    eBay's exact names (prompt and checks in src/shared/ai/aspects.ts, tested). Unknown names,
-    values outside a selection-only list and any EAN are dropped.
-  - Merge: eBay-named values replace mine of the same name (case does not matter), the AI's
-    other specifics stay as extra information for buyers, the EAN from the barcode (Id 31)
-    stays exactly as it is; eBay's specifics first in eBay's order, then the rest.
-  - When [changed 2026-12-01, Id 35]: only on a click, together with the category when I
-    enter Kategorie & Merkmale through "Weiter" (or its button "Kategorie und Merkmale
-    vorschlagen lassen"), and on "Merkmale von der KI ausfüllen lassen". Before, it ran after
-    every draft round and right after I picked another category, on whatever model was chosen
-    last. A failed fill keeps the category and the step says so; eBay's own check still
-    catches a gap.
-    [Changed 2026-12-02, Id 37: category and specifics start by themselves in the background
-    after every draft round, on the model set in config.json; "Weiter" starts them only when
-    they are due and not already running.]
-  - The offer remembers the required names of its category (`requiredAspects`); the
-    Zusammenfassung lists each missing or empty one ("Pflichtmerkmal „Produktart“ fehlt") and
-    blocks "Bei eBay anlegen". Offers from before (the Adobe Flash draft) learn the list when
-    Kategorie & Merkmale or the Zusammenfassung opens, without an AI call.
-  - Kategorie & Merkmale shows the specifics as rows (name, value) instead of the text field:
-    missing required ones come first with an empty value and "Pflicht", values of specifics
-    eBay knows offer eBay's values as suggestions.
-  Verified 2026-11-29 on the Adobe Flash draft against production (hidden Electron probe with
-  the real code): 19 aspects for 185, required Marke and Produktart; before the fill the check
-  reports "Produktart" missing, after it nothing. The AI chose "Produktart: Multimedia-
-  Werkzeuge" (twice, also when the Webdesign values were in the list), "Marke: Adobe
-  Systems" and seven recommended ones; 5300-6100 input and 255 output tokens, 0.03 USD. The
-  page itself was rendered hidden with a stubbed AI answer and fits the window. Then the whole
-  path with eBay's validation (VerifyAddItem, creates nothing): the draft as it was is refused
-  with error 21919303; after the fill ("Produktart: Webdesign / HTML-Editoren" in that run) it
-  passes. An offer in a category without required specifics (the DFB glasses) passes before
-  and after. Not verified: the round and the buttons in the running app.
-- Category mapping detail [decided 2026-10-28, changed the same day]: the AI returns 2-4
-  category search terms with every draft. When I ask for the category (Id 35, no longer after
-  every round) the app asks eBay for suggestions with
-  the title, those terms and the AI path's last segment, merges them (max 20 candidates) and
-  lets the AI pick the best one in a small second call (about 1 cent, counted in the cap),
-  unless I picked a category myself. eBay's own first hit alone is weak for niche items: the
-  speed skating suit lands in "Herrenmode > Anzüge", the AI picks "Sport > Weitere
-  Wintersportarten > Sonstige" with a sound reason. The Artikel step shows the eBay category
-  as a dropdown of the same candidates plus a search field for other terms. Changing the
-  category resets the condition value.
-  [2026-12-02, Id 37: again after every draft round, in the background; see above.]
-- AI proposes a meaningful picture order (hero picture first) from the selection.
-- Everything AI produces is a proposal shown in the wizard and editable before continuing.
-- The AI also returns a confidence level and open questions (what it could not tell from the
-  pictures); the Artikel step shows them so I know what to correct or add [decided 2026-10-28].
-- The first identification starts with the click on "Weiter" in Bilder, which shows the
-  draft's model next to it (Id 35) [changed 2026-12-01, was "by itself on first entry"].
-  [2026-12-02, Id 37: still the click on "Weiter", without a model next to it; the model is
-  set in config.json.]
-- Lengths that work on ebay.de [measured 2026-11-29; the AI proposes everything, so it has to
-  know them]:
-  - Title: limit 80. eBay's Verkäuferportal advises using the 80 characters with the terms
-    buyers search for; real listings do (200 active listings each for "Stichsäge", "LED
-    Lichtleiste", "Akkuschrauber Bosch": median 74 to 79 characters, 27 to 70 % at 78-80,
-    at most 14 % under 50). Result lists and phones cut a title after about 55 characters
-    (GS1 guide for eBay). So the AI aims at 65 to 80 characters: brand, kind of article and
-    model in the first 55, then the strongest true selling points (key data, accessories,
-    "OVP", "unbenutzt"), words separated by spaces only, no fillers and no hype ("top",
-    "wow"). This replaces "Titel: knapp" and is what "catchy" means on eBay: found and
-    clicked, not adjectives. A title the model made too long loses whole words, never half a
-    word (`fitTitle`, tested). Tried on both existing offers: the jigsaw title went from 66
-    to 80 characters and gained "3 Sägeblätter".
-  - Item specifics: 65 characters per value (see Id 11). eBay defines its own specifics per
-    category (get_item_aspects_for_category: 13 for jigsaws, only Marke required); the draft
-    names specifics freely, a second call fills eBay's own list (built 2026-11-29, above).
-  - Description: phones show a summary, the first 250 characters eBay finds most relevant or
-    up to 800 of my own; the app's description starts with one sentence that says what it is
-    (below, changed 2026-11-30), which fits.
-- Listing text style [decided 2026-10-27]:
-  - Auctions (title, description, item specifics) are in German.
-  - Description is very brief and factual, no flourish, no marketing language.
-  - Text first, then bullet points [changed 2026-11-30, replaces "the most important product
-    details as bullet points" followed by 1-3 sentences]. On the Adobe Flash offer the
-    sentences came after the list and repeated it: whoever had read the list learned nothing
-    more.
-    - The text is a lead: one sentence, about 160 characters at most (`DESCRIPTION_MAX`, a
-      guide for the model, not enforced), saying what it is and the two or three attributes
-      that matter most to a buyer.
-    - The bullet points hold all details (brand, model, size, year, specs, every part of the
-      package, visible wear), one per point. Nothing is said in the text only.
-    - The Artikel step shows the two fields in the same order.
-    - Tried 2026-11-30 with the new prompt on three existing offers (thumbnails, curl): the
-      text came out as one sentence of 125 to 154 characters, e.g. "Adobe Flash Professional
-      CS5.5 als Vollversion für Mac (Englisch) in der Original-Box mit Installations-DVD und
-      Seriennummer."; the wear of the box and the system requirements moved into the bullets.
-      Existing offers keep their text; only the order changes for them.
-  - Every description contains the line "Lieferumfang wie abgebildet".
-  - Plus the private-sale line from Id 11.
+- From the selected pictures the AI identifies the item (type, brand, model, variant) and
+  drafts in German: title, a one-sentence description, bullet points, a category path, item
+  specifics, size and weight, 2-4 category search terms, a confidence level and open questions
+  (what it could not tell from the pictures). Artikel shows identification, confidence,
+  questions and the text; Kategorie & Merkmale the category path, specifics, size and weight.
+  Everything is a proposal I can edit.
+- The first draft starts with "Weiter" in Bilder (Id 35). Corrections: Id 19. Barcodes and
+  bundles: Id 31. The research window: Id 13.
+- Text rules the prompt carries (src/shared/ai/draft.ts):
+  - Title: eBay's limit is 80 characters. The AI aims at 65 to 80: brand, kind of article and
+    model in the first 55 (result lists and phones cut there), then the strongest true selling
+    points; words separated by spaces, no fillers, no hype. A title that came out too long
+    loses whole words, never half a word.
+  - Description: one sentence of about 160 characters at most that says what it is. The bullet
+    points hold all details (brand, model, size, year, specs, every part of the package,
+    visible wear), one per point; nothing is said in the sentence only.
+  - Brief and factual, no marketing language.
+- eBay category: the app asks eBay for category suggestions (Taxonomy API) with the title, the
+  AI's search terms and the last segment of the AI's path, merges them (20 at most) and has
+  the AI pick the best in a small text call, unless I picked a category myself. eBay's own
+  first hit is weak for niche items. Kategorie & Merkmale shows the candidates as a dropdown
+  plus a search field. Another category resets the condition value (Id 6).
+- eBay's item specifics: eBay refuses a listing without the specifics it requires in the
+  category (error 21919303), under exactly its names.
+  - eBay's list per category (name, required or recommended, listed values only or free text,
+    one or several values) is fetched once per session.
+  - A text-only AI call gets what is known about the article and eBay's specifics with up to
+    60 values each (150 for required ones) and returns values under eBay's names. Unknown
+    names, values outside a listed-values-only specific and any EAN are dropped.
+  - Merge: eBay-named values replace mine of the same name, the draft's other specifics stay
+    as extra information, the EAN from the barcode (Id 31) stays as it is; eBay's first.
+  - The offer remembers the required names of its category. Kategorie & Merkmale shows the
+    specifics as rows, missing required ones first and marked "Pflicht", with eBay's values as
+    suggestions. The Zusammenfassung lists each missing one and blocks "Bei eBay anlegen".
+  - A category I pick by hand does not fill by itself; "Merkmale von der KI ausfüllen lassen"
+    does. A failed fill keeps the category and the step says what failed.
+- Category and specifics start in the background after every draft round (Id 37). The offer
+  notes for which round they were made; if a later round has none (failed call, cost cap) the
+  step says they may be outdated.
 
 Id: 6
 Type: use-case
-Name: Condition input [decided]
+Name: Condition input
 
-- I enter condition as free text (known defects, missing parts, age, usage) and pick an eBay
-  condition value. The allowed values depend on the category (Metadata API
-  get_item_condition_policies, works with the application token; e.g. tools: Neu, Neu:
-  Sonstige, Gebraucht, defekt), so the Zustand step offers exactly the category's list,
-  default "Gebraucht" [changed 2026-10-28]. Without an eBay category the step asks for one.
-- My condition text goes into the listing verbatim as a "Zustand:" paragraph and as eBay's
-  conditionDescription; no AI rewriting, so defects can never get softened
-  [decided 2026-10-28, replaces "AI merges my condition text"]. The description eBay gets is
-  composed deterministically: short description, bullet points, Zustand, "Lieferumfang wie
-  abgebildet", private-sale line always last (src/shared/listingText.ts, tested; text before
-  bullets since 2026-11-30, Id 5).
-- The condition is said once [decided 2026-11-30]: the Joma triathlon suit had the draft's
-  bullet point "Zustand: gebraucht, selten getragen" and right below it my paragraph "Zustand:
-  Selten getragen". When a bullet point starts with "Zustand:", my text takes its place,
-  verbatim, and there is no extra paragraph. My words win, so a defect I name cannot get lost.
-  Without such a bullet point my text stays a paragraph; without my text the bullet points are
-  left alone. Same for Kleinanzeigen (Id 32). eBay's conditionDescription is not affected.
+- I pick an eBay condition value and describe the condition as free text (defects, missing
+  parts, age, usage). The allowed values depend on the category (Metadata API), so Zustand
+  offers exactly the category's list, default "Gebraucht"; without a category it asks for one.
+- My text goes into the listing verbatim, as "Zustand: ..." and as eBay's
+  conditionDescription (which eBay takes for used items only, 1000 characters at most). No AI
+  rewriting, so a defect can never get softened.
+- The description eBay gets is composed by the app, always in this order: description
+  sentence, bullet points, condition, "Lieferumfang wie abgebildet.", the private-sale line
+  (Id 11) last (src/shared/listingText.ts).
+- The condition is said once: if the draft has a bullet point starting with "Zustand:", my
+  text takes its place; otherwise it is a paragraph of its own. Same for Kleinanzeigen (Id 32).
 
 Id: 7
 Type: use-case
-Name: Pricing [decided]
+Name: Pricing
 
-- AI estimates the item's value based on identification and condition.
-- App queries eBay (Browse API, completed/sold or active comparable listings on ebay.de) for
-  comparable items and shows a small comps list (title, price, link).
-- Proposal aims at the lower end: a "minimal tolerable price" that sells fast, not market maximum.
-- Listing format: auction with Sofort-Kaufen [decided 2026-10-28, reverted the same day: Jan
-  always lists that way]. Start price = minimal tolerable price proposed by the AI, editable;
-  Sofort-Kaufen proposed by the AI around market value, editable, may be left empty. eBay
-  requires Sofort-Kaufen at least 30 % above the start price; the step enforces it. Since the
-  Inventory API has no buy-it-now for auctions (spec checked), listings are created with the
-  Trading API AddItem instead (Id 9).
-- Instead of an auction I can choose a fixed price with Preisvorschlag in the Preis step
-  [changed 2026-12-01, Id 34; first built as Preisvorschlag instead of Sofort-Kaufen on the
-  auction]. Everything in this requirement about start price, the 30 % rule and the duration
-  is about the auction.
-- The comps and the proposal start with the click on "Weiter" in Zustand, next to the price
-  model (Id 35) [changed 2026-12-01, was "by itself on first entry"]; "Preis neu vorschlagen
-  lassen" repeats it. Comps are the cheapest active listings for
-  the title (Browse API, application token). The AI gets identification, bullets, condition,
-  shipping cost and comps and returns market value, start price (rounded), whether shipping
-  is worth it, and a short reasoning shown in the step [decided 2026-10-28].
-  [2026-12-02, Id 37: no model next to the button any more; the price runs on Opus in fast
-  mode from config.json. Still started by "Weiter" in Zustand, since it needs my condition.]
-- Comps are searched with the beginning of the title, not the whole title [fixed 2026-11-30]:
-  eBay's search returns only listings that contain every word, and since the titles fill the
-  80 characters with keywords the whole title found nothing, for all 14 offers so far ("Keine
-  aktiven Vergleichsangebote gefunden", also for a common DVD). A title starts with its key
-  terms, so the app looks for the longest beginning (at least two words) that finds at least
-  4 listings, by halving, four or five searches (src/shared/comps.ts, tested); if none does,
-  the beginning that found the most. The Preis step shows the words searched for. My own
-  listing of the thing is left out. Measured for "I Robot DVD Will Smith Original Kinofassung
-  Science Fiction Action Film FSK 12": whole title 1 hit (my own), "I Robot DVD Will Smith" 524,
-  chosen "… Science Fiction" with 7 comps from 2.00 to 9.50 EUR. Limit: a short beginning can
-  be loose ("Joma Elite XI" also finds football shirts); the AI sees the comps' titles.
-  [Changed 2026-12-02, Id 37: no halving any more. Every beginning from two words up to the
-  whole title is searched at once, the longest that finds at least 4 wins, else the one that
-  found the most (the longer on a tie); about 0.8 s instead of 3-4 s, a dozen Browse calls at
-  most per proposal. The condition lookup runs at the same time.]
-- The search returns fixed-price listings and auctions with Sofort-Kaufen, no bare auctions
-  (Browse API default), so the prices are asking prices, not 1 EUR start bids.
-- Prices are item prices, shipping comes on top [decided 2026-12-01]: market value, start price
-  and Sofort-Kaufen of the proposal are without shipping (as in Id 8, the buyer pays it
-  separately); the prompt says so and the Preis step names it ("beides ohne Versand"). Before,
-  the prompt left it open and the comps carried the item price only, although eBay orders them
-  by item price plus shipping and sellers move part of the price into the shipping (seen for
-  the I Robot DVD: 3.49 EUR free shipping, 2.00 + 1.80, 3.00 + 5.95). Each comp now carries
-  the cheapest shipping cost eBay names (`shippingOptions` of the same search response, no
-  extra call); the AI reads "item + shipping = total" per comp (`compLine` in
-  src/shared/comps.ts, tested) and the Preis step shows "+ 1,80 € Versand" or "Versand gratis"
-  next to the price. Compared on the DVD, old against new prompt: Opus now reasons with the
-  totals (market value 1.50 instead of 2 EUR); Haiku's "shipping is not worth it" verdict
-  flips between runs with both prompts (2 of 5 before, 1 of 5 after), so it is no effect of
-  this change.
-- Duration: chosen by me per offer in the wizard (eBay options: 1, 3, 5, 7, 10 days), with the
-  last used value preselected. Reason: the end date determines when I have to get to the post
-  office, and that is hard to plan ahead. Optional: a scheduled start time so the auction ends
-  on a convenient day. A fixed-price listing (Id 34) has no duration to choose: it runs until
-  it is sold or I end it.
+- The aim is the lower end: a minimal tolerable price that sells fast, not the market maximum.
+- "Weiter" in Zustand starts the comps and the proposal (it needs my condition, Id 35).
+- Comps: the cheapest active listings on ebay.de (Browse API, application token), fixed price
+  or auction with Sofort-Kaufen, so they are asking prices. Sold prices would need a
+  limited-release API.
+  - eBay finds only listings that contain every word, and the titles are full of keywords, so
+    the app searches every beginning of the title from two words up at the same time and takes
+    the longest that finds at least 4 listings, else the one that finds the most. Preis shows
+    the words searched for. My own listing of the thing is left out.
+  - Each comp carries the cheapest shipping eBay names; sellers move part of the price there.
+- The AI gets identification, bullet points, condition, my shipping cost and the comps as
+  "item + shipping = total" and returns market value, start price (rounded), Sofort-Kaufen
+  price, whether shipping is worth it, and a short reasoning shown in the step. All prices are
+  item prices without shipping; the step says so.
+- The proposal fills only prices I have not set.
+- Format, my choice per offer, the last one preselected: auction with optional Sofort-Kaufen,
+  or fixed price with Preisvorschlag (Id 34). eBay requires Sofort-Kaufen at least 30 % above
+  the start price; Preis shows the error, the Zusammenfassung lists it and keeps "Bei eBay
+  anlegen" off.
+- Auction duration: 1, 3, 5, 7 or 10 days, my choice per offer, the last one preselected. The
+  end date decides when I have to get to the post office.
 
 Id: 8
 Type: use-case
-Name: Shipping [decided]
+Name: Shipping
 
-- Local pickup is always offered on every listing.
-- Shipping is additionally offered when it makes sense; the app proposes yes/no (based on
-  size, weight, value vs. shipping cost), I decide.
-- Two shipping options per listing [decided 2026-10-28]: first the cheap one without insurance
-  or tracking (Warensendung up to 1 or 2 kg, DHL Päckchen S/M) when the box fits, second the
-  insured DHL Paket with tracking. The cheap one is the primary option because the stuff is
-  cheap and shipping is a relevant share of the price. Each option can be switched to another
-  tier or off in the Preis & Versand step; pickup is always the third option.
-- Everything the app computes for shipping (box, tiers, prices, handling time) is a proposal;
-  I verify and correct it in the step before anything goes to eBay [KISS, 2026-10-28].
-- Buyer pays shipping at DHL list price; shipping is never included in the item price.
-- Size and weight: from vendor data if available, otherwise AI estimate from pictures and item type.
-- Box size = item dimensions + 10 cm on each dimension; for Warensendung (padded envelope)
-  item + 2 cm, otherwise no item could ever fit the 5 cm height limit [added 2026-10-28]. Map the box to the DHL tier
-  (Päckchen S/M, Paket 2/5/10/20/31,5 kg; dimension limits per tier). DHL price table is
-  configuration in the app (JSON), easy to update when DHL changes prices.
-- Items that exceed DHL limits or are impractical to ship default to pickup only.
-- Price table [decided 2026-10-28]: src/shared/shipping/dhlPrices.ts, a plain table in the
-  repo (Päckchen S/M, Paket 2/5/10/20/31,5 kg with dimension limits and online franking
-  prices, status October 2026 from porto-rechner24.de and paketda.de). Update cadence: check
-  every January, when DHL changes prices. The step shows the estimated box, the cheapest
-  fitting tier and lets me override the tier or switch shipping off; the AI's "worth it"
-  verdict only preselects the checkbox.
-- Hermes [added 2026-11-29: "some, like this saw, are too heavy for attractive DHL rates"]:
-  Hermes sorts parcels by longest plus shortest side and charges the same up to 25 kg, DHL
-  charges by weight. Tiers in src/shared/shipping/hermesPrices.ts: Päckchen (37 cm, 5,19 EUR,
-  the low-cost option), S (50 cm, 5,79), M (80 cm, 6,99), L (120 cm, 10,99), each up to 25 kg,
-  and XL (150 cm, 31,5 kg, 28,99); online label, handed in at a PaketShop, delivered to the
-  door (myhermes.de, price list from 2026-03-02, checked 2026-11-29). XXL and the bulky-goods
-  surcharge are left out. eBay services DE_HermesPackchen, DE_HERMES_PAKET_NAT_SMALL / _MEDIUM
-  / _LARGE and DE_HermesPaket (XL), taken from GeteBayDetails on ebay.de and each accepted by
-  VerifyAddItem, also next to a DHL service.
-  Both carriers, the buyer chooses [decided 2026-11-29; replaces "two shipping options" above
-  and two rules tried the same day: DHL unless Hermes saves 2 EUR, then always the cheapest
-  carrier]: a listing carries up to three shipping options besides pickup: 1. the cheapest
-  low-cost option (Warensendung, DHL or Hermes Päckchen), 2. the cheapest fitting DHL Paket,
-  3. the cheapest fitting Hermes Paket. Each can be set to another tier or switched off in
-  the Versand step. In the listing they are ordered cheapest first, pickup last. For the 8 kg
-  saw (box 55 x 30 x 25 cm): Hermes M 6,99 and DHL Paket 10 kg 10,49. eBay accepts three
-  shipping services plus pickup (VerifyAddItem, production, 2026-11-29).
-  `offeredTiers(offer)` in src/shared/shipping/dhl.ts (tested) is the one list the listing,
-  the Versand step, the Zusammenfassung and the price proposal use.
-  Hermes Päckchen in the Hermes slot [added 2026-11-29: "add Hermes Päckchen as an option,
-  just as a Hermes option"]: the third slot's list offers all Hermes tiers, the Päckchen first;
-  the low-cost slot keeps it too. Automatically the third slot still gets the cheapest Hermes
-  Paket, so a buyer of something valuable has an insured Hermes option (500 EUR liability, the
-  Päckchen only 50 EUR); the label says so. Chosen in both slots, the Päckchen is listed once.
-- Shipping goes inline into the listing (Trading API ShippingDetails: DE_DHLPaket or the
-  chosen tier at its price, plus DE_Pickup at 0 EUR) together with the per-listing handling
-  time (Id 26); no shipping business policy. Verified with VerifyAddItem in the sandbox on
-  2026-10-28, which resolves the rejected-DHL-policy problem. Payment and return policies stay.
+- Pickup is offered on every listing. Shipping is offered in addition when it makes sense; the
+  AI's "worth it" verdict (Id 7) only preselects, I decide in Versand.
+- The buyer pays shipping at list price; it is never part of the item price.
+- Up to three shipping options, the buyer chooses: the cheapest low-cost one without insurance
+  (Warensendung up to 1 or 2 kg, DHL Päckchen S/M, Hermes Päckchen), the cheapest fitting DHL
+  Paket (2/5/10/20/31,5 kg) and the cheapest fitting Hermes Paket (S/M/L/XL). Each can be set
+  to another tier or switched off. In the listing: cheapest first, pickup last, a tier chosen
+  twice listed once.
+- Why both carriers: DHL charges by weight, Hermes by size (longest plus shortest side, the
+  same price up to 25 kg; XL up to 31,5 kg), which makes heavy things affordable.
+- Size and weight are the AI's estimate (Id 5). Box = item + 10 cm on each dimension; padded
+  envelope for a Warensendung = item + 2 cm. What fits no tier is pickup only.
+- Price tables with limits, eBay service codes and sources: src/shared/shipping/dhlPrices.ts
+  and hermesPrices.ts. Check them every January, when DHL changes prices.
+- `offeredTiers(offer)` (src/shared/shipping/dhl.ts) is the one list the listing, Versand, the
+  Zusammenfassung and the price proposal use.
+- Shipping goes inline into the listing together with the handling time (Id 26); no shipping
+  business policy (Id 10).
+- Everything computed here is a proposal I check in Versand before anything goes to eBay.
 
 Id: 9
 Type: use-case
-Name: Create eBay listing and review [decided 2026-10-28, changed three times]
+Name: Create eBay listing and review
 
-Requirement: I review the article on ebay.de before it is online. The app must not put a
-listing live by itself; it creates drafts only.
+Requirement: I review the article on ebay.de before it is online. The app never puts a
+listing live by itself.
 
-Constraint: eBay offers no draft API to individuals (docs/spikes/ebay-api.md). Both Inventory
-API publishOffer and Trading API AddItem make a listing live. A scheduled listing is the closest
-thing to a draft: fully validated by eBay, visible and editable for me in Seller Hub under
-"Geplant", invisible to buyers until the start. Limits (sandbox, 2026-10-28): no start date in
-the past, at most 21 days ahead. A listing that never starts by itself does not exist.
+Constraint: eBay offers individuals no draft API; AddItem makes a listing live. A scheduled
+listing is the closest thing to a draft: fully validated, visible and editable for me in
+Seller Hub under "Geplant", invisible to buyers until its start, at most 21 days ahead. If I
+do nothing, eBay starts it on that day.
 
-Implementation:
-- The app creates the listing with the Trading API AddItem (XML, OAuth user token) with
-  ScheduleTime = now + 21 days (the maximum eBay allows) [changed 2026-10-28, was Inventory
-  API: the Trading API supports Sofort-Kaufen on auctions, per-listing handling time and inline
-  shipping services, all verified with VerifyAddItem in the sandbox]. VerifyAddItem validates
-  the complete listing without creating it; AddItem creates the scheduled listing.
-- Right after creating it, the app opens the scheduled listing on ebay.de in the system browser.
-  I review it there and edit it there if needed.
-- Putting it online is an explicit action: "Jetzt online stellen" in the app (EndItem on the
-  scheduled listing and AddItem again without ScheduleTime, so it is live immediately), or the
-  equivalent action in Seller Hub if ebay.de offers one. "Verwerfen" in the app ends it.
-- The app's offer list shows every scheduled listing with its start date, so nothing goes live
-  unnoticed. If I do nothing for 21 days, eBay starts the auction.
-- The Zusammenfassung page [built 2026-10-28] shows on one screen: title, eBay category,
-  condition, auction (start, Sofort-Kaufen, duration) or fixed price (Id 34), shipping options with the ship-by date
-  and handling time, the scheduled date, AI cost, the pictures (hero large, variants where
-  chosen) and the exact description eBay gets (src/shared/listingText.ts). A completeness
-  check lists what is missing in plain German (src/shared/listingChecks.ts, tested); when
-  nothing is missing, "Bei eBay anlegen" creates the scheduled listing. No fee preview: eBay's
-  fee call does not support auctions, and Jan sees the fees on ebay.de anyway [KISS].
-- Offer status in the app: draft -> scheduled -> live / sold / ended / discarded. When the
-  offer list opens, the app asks eBay about scheduled and live listings and updates sold/ended
-  by itself [built 2026-10-28].
-- An offer that ended on eBay without a sale can be listed again [fixed 2026-12-01]: the
-  Zusammenfassung offered "Bei eBay anlegen" only for drafts and discarded offers and called an
-  ended one "Bei eBay online", so the three offers I had ended myself (to list them again
-  another way) were stuck. Ended now counts like discarded (`canBeListed` in
-  src/shared/listingChecks.ts, tested): the page is editable, "Bei eBay anlegen" creates a new
-  scheduled listing, the offer can be deleted. Sold stays closed and reads "Bei eBay verkauft".
-- The line about the schedule says what is true for the offer's state [fixed 2026-12-01]. It
-  used to say "online geht es erst mit „Jetzt online stellen“" for every offer, although eBay
-  starts a scheduled listing by itself on its day (see above). Now: before creating and while
-  scheduled, the day (for a scheduled one the day eBay has, not today + 21) and "Mit „Jetzt
-  online stellen“ geht es sofort online, sonst startet eBay es an dem Tag von selbst"; a running
-  listing reads "Online: Seit dem … für alle sichtbar".
-- "Jetzt online stellen" builds the new listing before it ends the scheduled one [fixed
-  2026-12-01], so an offer that cannot be listed as it is (Id 26: ship-by day passed) leaves
-  the scheduled listing in place.
-- Still to confirm by Jan on www.sandbox.ebay.de: the listing appears under "Geplant" and is
-  editable there; whether ebay.de charges private sellers for a scheduled start.
-- Fallback if scheduling is unusable: browser automation that fills the ebay.de listing form
-  (which autosaves a real draft), or publish from the app after review there.
+- "Bei eBay anlegen": uploads the pictures (Id 11), validates with VerifyAddItem, creates the
+  listing with AddItem and ScheduleTime = now + 21 days, and opens it on ebay.de.
+- "Jetzt online stellen": builds the new listing first (an offer that cannot be listed as it
+  is leaves the scheduled one in place), ends the scheduled listing and adds it again without
+  a schedule. "Verwerfen" ends the scheduled listing.
+- Why the Trading API (XML) and not the Inventory API: it supports Sofort-Kaufen on auctions,
+  a handling time per listing and inline shipping.
+- Offer status: draft -> scheduled -> live / sold / ended / discarded. On start the app asks
+  eBay about scheduled and live listings and updates sold, ended and live. The offer list
+  shows each offer's status; the day a scheduled listing starts is on its Zusammenfassung.
+- An ended or discarded offer can be listed again and deleted; a sold one cannot.
+- "Jetzt online stellen" uses the pictures uploaded when the listing was created.
+- The Zusammenfassung shows on one page what goes to eBay: title, category, condition, format
+  and prices, shipping options with ship-by date and handling time, the schedule, AI cost, the
+  pictures (Id 24) and the exact description. A completeness check lists in plain German what
+  is missing (src/shared/listingChecks.ts) and "Bei eBay anlegen" stays off until it is empty.
+- One status line on that page: what is happening, else what went wrong, else what is
+  missing, else "Alles da"; never two at once. A failed picture proposal says so in a notice
+  of its own next to the pictures.
+- The line about the schedule says what is true for the offer's state: before creating and
+  while scheduled the day eBay starts it by itself, for a running one since when it is online.
+- No fee preview: eBay's fee call does not cover auctions and I see the fees on ebay.de.
 
 Id: 10
 Type: non-functional
-Name: eBay integration [decided 2026-10-27]
+Name: eBay integration
 
-- eBay developer account (free), app keys for sandbox and production.
-- OAuth 2.0 authorization code flow. Scopes: sell.inventory, sell.account; application token
-  (client credentials) for the Browse API. Refresh token stored in OS keychain or encrypted local
-  file.
-- Redirect handling [decided 2026-10-28, replaces "loopback redirect"]: eBay's redirect_uri is a
-  RuName, not a URL, and the "auth accepted URL" behind it must be HTTPS (localhost/http is
-  rejected by the portal). So no loopback server. Instead the app opens the eBay consent page in
-  a dedicated Electron login window, leaves the RuName's accept/decline URLs on eBay's default
-  pages, and reads the `code` query parameter from the redirect (will-redirect / did-navigate).
-  This login window is the one exception to "the app never embeds eBay pages" (Id 3); listings
-  are still reviewed in the system browser. Built 2026-10-28 (src/main/ebay/auth.ts):
-  "Bei eBay anmelden…" in Einstellungen; the refresh token is stored with Electron's
-  safeStorage (keychain-backed on macOS); in development the tokens from .env.tokens are the
-  fallback. Listing calls use the Trading API (XML, src/main/ebay/trading.ts); account setup,
-  taxonomy, metadata and comps use the REST APIs.
-- Login on ebay.de [fixed 2026-11-29]: the consent URL carries `locale=de-DE`. Without it eBay
-  sends everybody to signin.ebay.com, the US site in English, where my ebay.de password was
-  rejected as incorrect. With it the sign-in and consent pages are signin.ebay.de /
-  auth2.ebay.de (checked with curl and in a hidden Electron window). The login window also
-  identifies itself as plain Chrome (src/shared/userAgent.ts, tested) instead of
-  "ebay-sell ... Electron", as a precaution against sign-in pages distrusting embedded
-  browsers. The production RuName needs "OAuth Enabled" in the developer portal; without it
-  the consent URL answered temporarily_unavailable (HTTP 500).
-- Login in the system browser [added 2026-11-29, for my eBay passkey]: "Im Browser anmelden
-  (Passkey)…" in Einstellungen opens the same consent page in the normal browser, where
-  passkeys and the password manager work. The embedded login window cannot do that: Electron
-  reports no platform authenticator and has no browser extensions (checked 2026-11-29). eBay
-  ends on its own confirmation page; SSF cannot read another program's address bar and the
-  redirect cannot point to localhost (see above), so I copy that page's address and paste it
-  into Einstellungen, which reads the code from it (src/shared/ebay/authCode.ts, tested) and
-  finishes the login. Three keystrokes, needed once per 18 months. A redirect page on my own
-  HTTPS server that hands the code to the app was considered and left out [KISS]. Not yet
-  tried with a real account.
-- Sandbox keys and RuName are in `.env` (2026-10-28). Verified: client-credentials token
-  (HTTP 200) and the consent URL with the RuName redirects to the sandbox sign-in page (a wrong
-  RuName returns invalid_request). The user login itself is done with
-  `docs/spikes/ebay-auth.sh` (sandbox test user in the browser, code exchange, tokens in
-  `.env.tokens`, git-ignored).
-- Marketplace EBAY_DE, currency EUR, Content-Language de-DE.
-- APIs: Inventory API (inventory item, offer, publish), Account API (one-time opt-in to
-  SELLING_POLICY_MANAGEMENT, fulfillment/payment/return business policies, one inventory
-  location = my address), Taxonomy API (category id, required aspects), Metadata API (allowed
-  conditions), Browse API (price comps, active listings only), picture upload API to be chosen
-  in a spike.
-- No business policies, no account setup [changed 2026-11-29; replaces the one-time setup
-  with the policies "SSF Zahlung" and "SSF keine Rücknahme"]: a listing says "no returns"
-  itself (Trading API ReturnPolicy, ReturnsNotAccepted); payment is eBay's own handling and
-  needs no field; shipping is inline as before (Id 8); the listing carries my PLZ and Ort
-  from Einstellungen. Why: the policies were a leftover of the first design (the Inventory
-  API needs them, AddItem does not), they showed up on ebay.de as "SSF Zahlung" under
-  Zahlungsbedingungen, and with the account in eBay's Rahmenbedingungen programme eBay turned
-  the inline shipping of every listing into a policy of its own ("Pauschal:
-  DE_DPBuecherWarensendung EUR 2,70, 1"). The account left the programme again on 2026-11-29
-  (Account API program/opt_out, with my approval). Checked right after: the two existing
-  listings stayed active with "no returns" and still name the old policies; a new listing
-  without policies passes VerifyAddItem without the Rahmenbedingungen warning. The setup code,
-  its button and the stored policy ids are gone. The three policies still exist on the eBay
-  account, unused by new listings.
-- Verified in the sandbox on 2026-10-28: full flow from login to a published scheduled auction
-  (docs/spikes/ebay-api.md).
-- The Sell Listing API (item drafts) is a limited-release partner API and not available; do not
-  plan with it.
-- Use eBay sandbox until the full flow works once end to end.
+- eBay developer account with keysets for sandbox and production. Marketplace EBAY_DE,
+  currency EUR, language de-DE.
+- APIs: Trading API with the OAuth user token for listings (VerifyAddItem, AddItem, EndItem,
+  GetItem); Media API for the picture upload (Id 11); with the application token Taxonomy
+  (category suggestions, specifics), Metadata (conditions) and Browse (comps, EAN lookup).
+- Login: OAuth 2.0 authorization code flow, scopes api_scope, sell.inventory, sell.account.
+  The refresh token (18 months) is stored with Electron's safeStorage.
+  - eBay's redirect is a RuName whose accepted URL must be HTTPS, so there is no loopback
+    server. "Bei eBay anmelden…" opens the consent page in a login window and reads the code
+    from the redirect to eBay's own confirmation page.
+  - The consent URL carries locale=de-DE (without it eBay sends everybody to the US sign-in,
+    which rejects an ebay.de password), and the window identifies itself as plain Chrome.
+  - "Im Browser anmelden (Passkey)…" opens the same page in the system browser, where
+    passkeys and password managers work; I paste the address of eBay's confirmation page into
+    Einstellungen, which reads the code from it.
+  - The production RuName needs "OAuth Enabled" in the developer portal.
+- No business policies and no account setup: the listing says "no returns" itself, payment
+  needs no field, shipping is inline (Id 8), PLZ and Ort come from Einstellungen. The account
+  must stay out of eBay's Rahmenbedingungen programme, which turns the inline shipping of
+  every listing into a policy; it left on 2026-11-29. Three old "SSF" policies still exist on
+  the account, unused.
+- The Sell Listing API (item drafts) is a limited-release partner API; do not plan with it.
+- Development runs against the sandbox (Id 15). The sandbox user login is done with
+  docs/spikes/ebay-auth.sh, which writes the tokens to .env.tokens (git-ignored).
 
 Id: 11
 Type: non-functional
-Name: Listing defaults [decided]
+Name: Listing defaults
 
 - Private seller: every description ends with exactly this sentence: "Der Artikel wird privat
-  ohne Garantie oder Gewährleistung verkauft." [changed 2026-11-29, was "Privatverkauf, keine
-  Rücknahme, keine Garantie oder Gewährleistung"]. The sentence no longer says "keine
-  Rücknahme"; returns stay excluded in the listing itself ("no returns", Id 10).
-- Pictures uploaded in eBay's required format (JPEG, max 24 per listing [2026-11-29, was 12: eBay's validation takes 24 and refuses 25], min 500 px; a smaller
-  picture stops the upload with a message naming the file).
-  Upload path [changed 2026-11-29]: in production the pictures go through the Media API
-  (createImageFromFile, apim.ebay.com, user token; the hosted URL is valid 30 days unused).
-  The Trading call UploadSiteHostedPictures, verified in the sandbox on 2026-10-28, answers
-  HTTP 404 "Resource not found" for my real account in every request layout, while the same
-  token passes GetUser. The sandbox keeps the Trading call.
-- Item specifics longer than eBay allows [fixed 2026-11-29]: eBay rejects a value over 65
-  characters (error 21919308); the jigsaw offer failed on "Besonderheiten: Laser,
-  Arbeitslicht, Pendelhub, variable Drehzahl, werkzeugloser Sägeblattwechsel" (81). Such a
-  value is a list, and eBay takes several values per specific, so the app splits it at commas
-  and semicolons when it builds the listing; a single part that is still too long is cut at a
-  word (src/shared/ebay/addItem.ts `aspectValues`, tested). What I see and edit in the app
-  stays as it is. The AI is also told to keep values short. Verified with VerifyAddItem on
-  that offer.
-- First production check [2026-11-29]: with the Casalux offer (four pictures, start 5 EUR,
-  Sofort-Kaufen 15 EUR, scheduled) VerifyAddItem passes with two warnings (payouts may be
-  held; "Verkaufsprovision erlassen"). It reports InsertionFee 0.50 EUR, unchanged without
-  Sofort-Kaufen, without the scheduled start and with a 1 EUR start price. Open: whether eBay
-  really bills that to a private seller; to be read off the first real listing on ebay.de.
-- Payment: eBay managed payments, no extra configuration.
+  ohne Garantie oder Gewährleistung verkauft." Returns are excluded in the listing itself.
+- Every description contains "Lieferumfang wie abgebildet." (Id 6).
+- Pictures: JPEG, at most 24 per listing, at least 500 px; a smaller one stops the upload
+  with a message naming the file. In production they go through the Media API
+  (createImageFromFile; the hosted URL is valid 30 days unused), because the Trading call
+  UploadSiteHostedPictures answers HTTP 404 for the real account. The sandbox keeps the
+  Trading call.
+- Item specifics: eBay rejects a value over 65 characters (error 21919308). Such a value is a
+  list, so the app splits it at commas and semicolons into several values when it builds the
+  listing and cuts a part that is still too long at a word. What I see and edit stays as it
+  is.
+- Payment: eBay managed payments, nothing to configure.
 
 Id: 12
 Type: non-functional
-Name: Local state [decided]
+Name: Local state
 
-- Local store (SQLite via better-sqlite3, or JSON files if simpler) in the app's user data dir.
-- Entities: Picture (path, hash, taken-at, used-in-offers), Offer (wizard data, AI proposals,
-  my edits, eBay draft id/url), Status (draft, handed over, sold, cancelled).
-- Wizard can be resumed from any step; offer history is visible in a simple list.
-- Files are written atomically [fixed 2026-11-29]: settings, offers, keys and eBay tokens go
-  into a temporary file that is renamed over the old one (src/main/atomicWrite.ts). Before
-  that a write emptied the file first; on 2026-11-29 the settings came back empty after the
-  app was closed and were saved as defaults, losing the picture folder and the seller address.
-  A settings file that cannot be read is kept as config.json.broken instead of being
-  overwritten silently.
+- Plain files in the app's user data folder: config.json (settings), offers/<id>.json (one
+  per offer: wizard data, every AI round, my edits, the eBay listing), secrets.bin and
+  ebay-tokens-<env>.bin (Id 15), thumbs/ and variants/ (caches of previews and of pictures
+  rendered for eBay), phone-uploads/ (Id 29), barcode-reader.html (the page of Id 31).
+- An offer file from an older version gets defaults for the fields it lacks.
+- Every file is written atomically (temporary file, then rename). A config.json that cannot
+  be read is copied to config.json.broken before defaults replace it.
+- Saves of one offer run one after the other and a read waits for them.
 
 Id: 13
 Type: non-functional
-Name: AI usage [decided]
+Name: AI usage
 
-- All AI calls go through one module with typed request/response (JSON output, validated).
-- Prompts live in the repo as versioned files; responses are parsed defensively.
-- Pictures are downscaled before sending to the API (cost, speed).
-- Cost per offer should stay in the low cents range; cache identification results per offer.
-- Implementation [decided 2026-10-28]: official Anthropic TypeScript SDK with structured
-  output (zod schema, `messages.parse`), model claude-opus-5-5 with default adaptive thinking
-  (since 2026-11-30 the model can be chosen per step, Opus stays the default: Id 33).
-  [2026-12-02, Id 37: the model per task is set in config.json; draft and price run on Opus
-  5.5 in fast mode, category, specifics and pictures on Opus 5.5, the review on Sonnet 5.5.
-  Every call logs model, seconds and tokens.]
-  Pictures are sent as JPEG with the longest side 1024 px. Measured on the first real item
-  (5 pictures): about 4300 input and 1300 output tokens per round, roughly 4 cents. Prompt and
-  schema live in src/shared/ai/draft.ts; the API call in src/main/ai/draft.ts. Every round is
-  stored in the offer (Id 19); feedback rounds replay the earlier rounds as conversation turns.
-- Research window [decided 2026-10-28]: instead of an automatic web search, "Online
-  nachschlagen" in the Artikel step opens a browser window (persistent session) with a Google
-  search for the item. It has its own toolbar: back/forward, address bar (URL or search term)
-  and "Übernehmen". I click through to the right product page; "Übernehmen" hands the page's
-  visible text (max 12000 chars) to the AI for a new round and the Artikel step updates.
-  Feedback on "Übernehmen" [decided 2026-10-28, Nielsen: visibility of system status]: the
-  main window comes to the front at once, the Artikel step shows a sticky notice while the AI
-  works and then an explicit success or failure notice above the updated draft; the toolbar
-  shows the same status next to the button. A button that silently reverts is not acceptable. Deterministic,
-  cheap, and I decide which source counts. The window is not eBay, so Id 3 is untouched.
-- Web search [rejected 2026-10-28, see research window; tested]: the Claude API's server-side web_search tool works in
-  the same single request as the structured output (no agent loop needed). Three curl runs on
-  the test item (a speed skating suit by Skylar): one run found the right hit (skate-dump.com
-  "skylar skinsuit") but the filtered results did not reach the model; two runs searched for
-  the wrong things. Cost 18k-93k input tokens per round (7-40 cents) depending on filtering.
-  Verdict so far: possible but not reliable for a tricky item; the one-line feedback round
-  (4 cents) is the surer tool. Decide after trying it with pictures in the real flow.
+- All AI calls go through src/main/ai with typed requests and structured answers (zod schema,
+  `messages.parse`). Prompts, schemas and the cleanup of answers live in src/shared/ai and are
+  unit-tested.
+- Six calls: the draft (with pictures, a conversation, Id 19), the category pick, the
+  specifics fill, the price proposal, the picture set (with pictures, Id 24) and the text
+  review (Id 36). Model and effort per call: Id 37.
+- Pictures are sent upright as JPEG with the longest side 1024 px.
+- Every call logs task, model, seconds and tokens. No call saves the offer: it returns an
+  outcome that the renderer applies (Id 37).
+- Research window instead of an automatic web search: "Online nachschlagen" in Artikel opens
+  a browser window (persistent session) with a Google search for the item and its own toolbar:
+  back, forward, address bar, "Übernehmen". I click through to the right product page;
+  "Übernehmen" hands the page's visible text (12000 characters at most) to the AI as a new
+  draft round. The main window comes to the front at once, Artikel shows a notice while the AI
+  works and then success or failure; the toolbar shows the same.
+- The API's own web search was tried and rejected: unreliable for a tricky item and 7 to 40
+  cents per round. I decide which source counts.
 
 Id: 14
 Type: non-functional
-Name: Testing [decided]
+Name: Testing
 
-Unit tests (Vitest) for core logic only: pricing proposal, DHL tier mapping, box size calculation,
-data model and store, AI response parsing, eBay payload building. No E2E tests for the Electron UI.
+Unit tests (Vitest) for core logic only: pricing and listing checks, shipping tiers and box
+size, the data that goes to eBay, AI prompts and answer parsing, picture geometry. No E2E
+tests for the Electron UI; UI changes are checked in the running app (Id 25).
 
 Id: 15
 Type: non-functional
-Name: Security and secrets [decided 2026-10-27]
+Name: Security and secrets
 
-- Anthropic: plain API key. Workload Identity Federation was considered and rejected: it needs an
-  OIDC issuer with signed JWTs and a JWKS endpoint, which this desktop app does not have and eBay
-  does not provide (no OpenID Connect discovery, opaque access tokens).
-- Spend limit: none configured as of 2026-10-27. The key runs on promo credits ($100 per month),
-  so a limit is not needed yet. Revisit when the account moves to paid usage.
-- eBay: OAuth 2.0 user login once in the browser, refresh token (18 months) stored locally.
-- Keys never in the repo. `.env` (git-ignored, documented in `.env.example`) for development,
-  macOS keychain for the packaged app: Einstellungen > Schlüssel takes the Anthropic key and
-  the eBay production keyset (Client ID, Client Secret, RuName) and stores them with Electron's
-  safeStorage; values from the environment win and are shown as "aus .env". The sandbox and
-  EBAY_ENV are development-only and live in .env, never in the UI [built 2026-10-28]. No telemetry, no
-  cloud besides Anthropic and eBay APIs.
-- eBay environment [decided 2026-11-28]: the packaged app defaults to production (real ebay.de),
-  development (`pnpm dev`) defaults to the sandbox. An explicit EBAY_ENV (in .env or the process
-  environment) wins in both. Before this the packaged app was stuck on the sandbox without a way
-  to enter sandbox keys.
-- Missing keys [decided 2026-11-27]: when a key the app needs is missing (Anthropic, plus the eBay
-  keyset of the active environment), the app starts in Einstellungen and the Schlüssel section
-  sits open at the top with a polite request. Every field says where to find its key and has a
-  "Seite öffnen" link to that page (console.anthropic.com, developer.ebay.com/my/keys). Missing
-  sandbox keys are asked for too, pointing to .env. Once nothing is missing the section moves
-  back to the bottom, collapsed. eBay calls without keys fail with the same plain German hint.
+- Keys never go into the repo and are never logged. Development: `.env` (git-ignored,
+  documented in `.env.example`). Packaged app: Einstellungen > Schlüssel takes the Anthropic
+  key and the eBay production keyset (Client ID, Client Secret, RuName) and stores them with
+  Electron's safeStorage (keychain-backed on macOS; where the system offers no encryption, as
+  on a Linux box without a keyring, the files are plain text). The eBay refresh token is
+  stored the same way. Values from the environment win and are shown as "aus .env".
+- eBay environment: the packaged app defaults to production (real ebay.de), `pnpm dev` to the
+  sandbox; an explicit EBAY_ENV wins in both. The sandbox keys live in .env only, never in
+  the UI.
+- Missing keys (Anthropic, or the eBay keyset of the active environment): the app starts in
+  Einstellungen with the Schlüssel section open at the top; every field says where to find
+  its key and has a "Seite öffnen" link. eBay calls without keys fail with the same hint.
+- Anthropic: a plain API key (Workload Identity Federation needs an OIDC issuer this desktop
+  app does not have). No spend limit is configured; the key runs on promo credits. Revisit
+  when the account moves to paid usage.
+- No telemetry, no cloud besides the Anthropic and eBay APIs (and the LanguageTool server I
+  host myself, Id 27).
 
 Id: 16
 Type: constraint
 Name: Scope
 
-Single user, single eBay account, single marketplace (ebay.de). No multi-account, no multi-language
-listings, no inventory management, no order fulfilment beyond what eBay provides.
+Single user, single eBay account, single marketplace (ebay.de). No multi-account, no
+multi-language listings, no inventory management, no order fulfilment beyond what eBay
+provides.
 
 Id: 17
 Type: open
 Name: Open points
 
-- [decided 2026-10-28] Auction with Sofort-Kaufen via the Trading API (Id 7, Id 9).
-- [done 2026-10-28] DHL goes inline into the listing, no shipping policy needed (Id 8).
-- [done 2026-10-28] Picture upload: Trading API UploadSiteHostedPictures (Id 11).
-- [done 2026-10-28] eBay developer account, sandbox keys, RuName, test-user login, listing spike
-  end to end (scheduled auction 110591468083 in the sandbox).
-- [superseded 2026-11-28 by Id 29] Exact camera upload folder on the Mac (see Id 21
-  candidates) and whether HEIC arrives or JPEG; the HEIC/JPEG question moves to Id 29.
-- [done 2026-10-28] DHL price table source and update cadence (Id 8).
+Not yet seen in real use, as far as the notes say; strike what has been seen since.
+- eBay fees: VerifyAddItem reports InsertionFee 0.50 EUR for auctions and fixed-price
+  listings alike. Whether eBay bills that to a private seller is to be read off a real
+  listing.
+- Preisvorschlag (Id 34): a real fixed-price listing with the Preisvorschlag button on
+  ebay.de, a proposal arriving, "Jetzt online stellen" for one.
+- Kleinanzeigen (Id 32): the whole path on the real site in the running app, a passkey login
+  in its window, and the confirmation page that gives the ad number.
+- eBay login in the system browser with a passkey (Id 10).
+- Pictures (Id 24): a bundle with more than 24 pictures, and a title picture the AI composes.
+- Background calls (Id 37): a failed one (its error must show in its step), the cost cap
+  stopping them, a bundle with many pictures.
+- Packaged app (`pnpm build:mac`): starts in production without EBAY_ENV, keys from
+  Einstellungen land in the keychain, the Photos permission prompt, the macOS firewall prompt
+  for the phone upload, the "Seite öffnen" links.
+- Known gaps against Id 28 at the start size 1000x980: Preis with eight comps and a long
+  reasoning, Bilder with 20 pictures, Artikel for an offer with many bullet points.
+- Spellcheck without a LanguageTool server (Id 27): Einstellungen says "leer =
+  Systemprüfung", but the fields switch the built-in spellchecker off, so nothing is checked.
+  Either make the fallback work or drop it from Einstellungen.
+- Pictures changed after a listing was scheduled do not reach eBay with "Jetzt online
+  stellen" (Id 9); text and prices do.
+- The price proposal's prompt speaks of an auction also for a fixed price (Id 34).
+- The draft prompt asks for every detail in the bullet points; the text review (Id 36) then
+  removes the redundancy. Tightening the draft itself is untried.
 
 Id: 18
 Type: non-functional
 Name: README.md
 
-The project has a brief README.md explaining how to use the app: setup (eBay developer keys,
-Anthropic API key, connecting the phone, optional picture folder), running it, and the wizard
-steps. The reader knows the app's
-purpose; do not repeat the motivation. Keep it current when setup or commands change.
+A brief README.md explains how to use the app: setup (keys, eBay login, connecting the phone,
+optional picture folder), running it, the wizard steps, and where the AI models are set. The
+reader knows the app's purpose; no motivation, no history. Keep it current when setup or
+commands change.
 
 Id: 19
 Type: use-case
-Name: Correct the AI draft with feedback [decided 2026-10-27]
+Name: Correct the AI draft with feedback
 
-- If the identification is wrong or the draft describes the article poorly, I can type free-text
-  feedback in the Artikel step (e.g. "Das ist kein Bosch, sondern Makita, Modell DHP453, Akku
-  fehlt").
-- The app sends the feedback together with the pictures and the current draft to the LLM, which
-  returns an updated draft (identification, title, bullet points, description, category, item
-  specifics, size/weight estimate). The updated draft replaces the proposal; my manual edits in
-  other fields are kept where possible.
-- Feedback can be given repeatedly. Each round stays in the offer's history so the context is
-  available for the next round and I can see what changed.
-  [Fixed 2026-12-02, Id 38: the replay was off by one. Each stored round was replayed as its
-  draft followed by the correction that had produced it, so the AI read draft 0, draft 1,
-  "Korrektur 1", draft 2, ... Now the correction (or the page) comes before the draft it
-  produced; a round without either is replayed with a neutral "anew" request.]
-- Same model and prompt module as Id 5 and Id 13; feedback is an additional conversation turn,
-  not a new prompt from scratch.
+- If the identification is wrong or the draft is poor, I type free-text feedback in Artikel
+  (e.g. "Das ist kein Bosch, sondern Makita, Modell DHP453, Akku fehlt") and click
+  "Korrigieren". The AI returns a new draft that replaces title, description, bullet points,
+  specifics and estimates.
+- Feedback can be given repeatedly. Every round is stored in the offer and replayed as a
+  conversation: pictures and task, then for each earlier round the request that led to it (my
+  correction, a page from the research window, or a neutral "anew") and its draft, then the
+  new request. It always ends on a user turn.
+- "↻ Entwurf neu" (Id 38) is a round without a correction.
 
 Id: 20
 Type: constraint
-Name: Project name [decided 2026-10-28]
+Name: Project name
 
 The product is called SSF, full name "sell. stuff. fast.". Window title and app header say
-"SSF - sell. stuff. fast." [changed 2026-10-28]; the packaged product name is "SSF". The repository, npm package name and app id keep the technical id
-`ebay-sell`; renaming those is not worth the churn.
+"SSF - sell. stuff. fast."; the packaged product name is "SSF". Repository, npm package name,
+app id and the data folder of the development build keep the technical id `ebay-sell`;
+renaming those is not worth the churn.
 
 Id: 21
 Type: use-case
-Name: Taking pictures on the iPhone [decided 2026-10-28]
+Name: Taking pictures on the iPhone [superseded by Id 29]
 
-Question: can the iPhone camera save into a subfolder that the app watches (Id 4)?
-
-Decision: no special capture flow. Pictures are taken with the stock Camera app; the app watches
-the whole camera upload folder for new uploads while it is running (recursive scan and watch).
-The Shortcut below stays documented as an alternative if the camera roll turns out too noisy.
-[Superseded 2026-11-28 by Id 29: iCloud needed about 3.5 minutes per picture. Pictures are now
-taken from the app's upload page on the phone ("Foto aufnehmen" opens the camera) or picked from
-the library there, and go straight to the Mac. Watching the camera upload folder stays as an
-optional second source.]
-
-- The stock Camera app cannot. It always writes to the Photos library; there is no folder or
-  album setting. Albums exist in Photos but do not map to a folder on the Mac.
-- Alternative (not chosen): a Shortcut on the iPhone home screen (optionally on the Action button or Lock Screen)
-  named "SSF": "Take Photo" (multiple allowed, Show Camera Preview on) -> "Save File" to
-  iCloud Drive/SSF with "Ask Where to Save" off. One tap opens the normal camera UI; each picture
-  lands as a file in the folder and syncs to ~/Library/Mobile Documents/com~apple~CloudDocs/SSF
-  on the Mac within seconds. Pictures stay out of the Photos library unless a "Save to Photo
-  Album" step is added. Nothing to install, nothing to configure in the app beyond the folder.
-- Chosen: watch the whole camera upload folder. Candidates on the Mac: iCloud Photos originals
-  under ~/Pictures/Photos Library.photoslibrary/originals (needs "Download Originals to this
-  Mac" in Photos settings; pick the `originals` folder, not the library package, so the
-  downsized copies in resources/derivatives are not listed twice), or a Dropbox/Nextcloud
-  camera-upload folder. The picture pane (Id 4) copes with many unrelated pictures: newest
-  first, select what belongs to an offer. Drawback: every private picture shows up in the app;
-  nothing leaves the Mac unless selected for an offer.
-- To verify on the iPhone: file naming of "Save File" (whether it overwrites "IMG.jpg" or
-  numbers files), and whether HEIC or JPEG arrives (resolves the Id 17 point).
+Pictures are taken on the app's upload page on the phone (Id 29). Watching the camera roll
+through iCloud Photos stays as the optional folder of Id 4; it was too slow as the main way
+(about 3.5 minutes per picture). Not chosen: an iOS Shortcut saving into an iCloud Drive
+folder.
 
 Id: 22
 Type: non-functional
-Name: Software quality priorities [decided 2026-10-28]
+Name: Software quality priorities
 
 In the terms of ISO 25010, in this order:
-1. Usability: the app must make selling an item effortless (few clicks, sensible defaults,
-   nothing to remember, errors explained in plain German).
-2. Functional correctness: listings must be complete and right (eBay validation passes,
-   prices, shipping tiers and texts are what I confirmed).
-3. Maintainability, to a lesser extent: small modules, unit tests for core logic, readable code.
+1. Usability: selling an item is effortless (few clicks, sensible defaults, nothing to
+   remember, errors explained in plain German).
+2. Functional correctness: listings are complete and right (eBay's validation passes; prices,
+   shipping tiers and texts are what I confirmed).
+3. Maintainability, to a lesser extent: small modules, unit tests for core logic, readable
+   code.
 Reusability is explicitly not a goal: no generic frameworks, no abstractions for hypothetical
-other users or marketplaces (see KISS/YAGNI in CLAUDE.md).
+other users or marketplaces (KISS/YAGNI in CLAUDE.md).
+AI quality goes before speed: a wrong identification or a picture turned the wrong way costs
+more effort than a few seconds of waiting (Id 37).
 
 Id: 23
 Type: constraint
-Name: AI cost cap per article [decided 2026-10-28]
+Name: AI cost cap per article
 
-AI spend per offer is capped at 5 USD. The app sums the token usage of every round at the list
-prices of the model that answered (src/shared/ai/cost.ts, Id 33), stores it in the offer, shows
-it in the Artikel step (below one dollar with tenths of a cent) and refuses
-further AI rounds once the cap is reached. Promo credits would allow more, but beyond 5 USD the
-app stops making sense for selling cheap old stuff.
+AI spend per offer is capped at 5 USD. The app sums the token usage of every call at the list
+prices of the model that answered (src/shared/ai/cost.ts, prices in src/shared/ai/models.ts),
+stores the sum in the offer, shows it in the wizard (below one dollar with tenths of a cent)
+and refuses further AI calls once the cap is reached. A call is paid for whether its result
+is used or not. Beyond 5 USD the app makes no sense for selling cheap old stuff.
 
 Id: 24
 Type: use-case
-Name: eBay pictures: one set proposed by the AI in the Zusammenfassung [decided 2026-10-28, reworked twice on 2026-11-29]
+Name: eBay pictures: one set proposed by the AI
 
-Goal: without any click the listing gets pictures that differ, stand upright, show the article
-and not my desk, and start with one really attractive title picture.
+Goal: without any click the listing gets pictures that differ, stand upright, show the
+article and not my desk, and start with an attractive title picture.
 
-History: (1) 2026-10-28: an "Optimieren" button per picture in the Bilder step, square cut. I
-never found it on the Mac; its data only arrived in the Artikel step. (2) 2026-11-29 morning:
-optimising by default inside the identification round. Rejected the same day after trying it:
-optimising picture by picture in step 1 produced a pile of zoomed-in details instead of a
-coherent set. (3) Now: the optimisation sits in the last step and proposes one set.
-
-- Bilder is pure selection again: click what belongs to the offer, generously. Nothing is
-  optimised there and the identification round (Id 5) no longer does any picture work.
-- Zusammenfassung: when there is no proposal for the current selection, the click on "Weiter"
-  in Versand asks the AI (Id 35; before 2026-12-01 the page asked by itself)
-  [2026-12-02, Id 37: the set now starts by itself in the background after every draft round
-  when the selection has none, so it is usually there before I reach the Zusammenfassung;
-  "Weiter" in Versand starts it only when it is due and not running]
-  (one call with all selected pictures and the title, no conversation;
-  src/main/ai/pictures.ts, prompt and schema in src/shared/ai/pictures.ts). The AI does not edit
-  pictures, it says what to do with them and the app does the pixel work:
+- Bilder is pure selection: I click what belongs to the offer, generously. The set is
+  proposed as a whole; optimising picture by picture produced a pile of zoomed-in details.
+- One AI call with all selected pictures and the title, started in the background after a
+  draft round (Id 37). The AI does not edit pictures; it says what to do and the app does the
+  pixel work:
   - the order, best picture first;
-  - per picture a box around the whole article, the turn (0/90/180/270) that makes it upright
-    (a phone held flat over a table loses its orientation), its judgement of light and colour
-    cast, and which better picture it duplicates;
-  - optionally a composed title picture, possibly a zoomed-in part, when no photo shows the
-    article large and without surroundings;
+  - per picture a box around the whole article, the turn (0/90/180/270) that makes it
+    upright, its judgement of light and colour cast, and which better picture it duplicates;
+  - optionally a composed title picture when no photo shows the article large and without
+    surroundings;
   - at most two close-ups of things a buyer wants to see (type plate, technical data, a
-    defect), explicitly not of incidental things like barcodes or logos.
-- The proposal is stored in the offer as a concrete list (`ebaySet`): composed title picture,
-  the pictures that stay, the close-ups. A cut-out covering more than 70 % of the same area as
-  its source picture is dropped. Near-identical pictures are left out but stay selected.
+    defect), not of barcodes or logos.
+- The proposal is stored in the offer for the selection it was made for; another selection
+  makes it stale. A title picture or close-up that overlaps more than 70 % with the normal
+  cut of its source picture is dropped. Near-identical pictures are left out of the set but
+  stay selected.
 - My control, all on the Zusammenfassung: the set is shown exactly as it goes to eBay; "×"
   removes a picture; left-out pictures are shown pale with the reason and a click takes them
-  back in; "Meine Originale verwenden" switches to the unchanged selection and back; "Neu
-  vorschlagen" asks again. If the call fails, the page says so and the originals are used. A
-  changed selection makes the proposal stale; the next "Weiter" from Versand asks again, or
-  "Bilder zusammenstellen lassen" on the page (Id 35).
-- `ebayPictures(offer)` (src/shared/pictureVariant.ts, tested) is the one list the page and the
-  upload use: the proposed set while it fits the selection and is switched on, otherwise the
-  selected pictures as they are; at most 24, which is what eBay takes.
-- A bundle with more pictures than that [decided 2026-11-29]: the AI names for every picture
-  which part of the bundle it shows and gives pictures of the same part (its packaging, its
-  content, another side) the same name. If and only if the set is larger than eBay's limit,
-  the app joins pictures of the same part into one image, side by side, each complete and
-  undistorted: pairs first, at most four per image, from the end of the set, never the title
-  picture and never a close-up, and only as many as needed (src/shared/pictureVariant.ts
-  `joinParts`, src/shared/pictureCollage.ts, tested). A set that fits stays one picture per
-  photo. The Zusammenfassung says how many images are joined and labels them with the part.
-  I asked for this at "more than 12"; 12 was the app's limit by mistake, eBay's is 24.
-  A joined image is up to 2400 px on its longest side (a single picture: 1600), so each part
-  keeps its detail. An offer whose set is still too large cannot be created; the
-  Zusammenfassung says so and I take pictures out.
-  Verified 2026-11-29: 16 pictures of three different things (glasses, jigsaw, LED bars) sent
-  as a made-up bundle; the AI gave every picture the right one of three part names, and the
-  joined image (two pictures of the jigsaw's box) came out complete and upright. Not yet seen:
-  a real bundle with more than 24 pictures, and the page in the running app.
-- The cut keeps the box's shape plus 5 % margin (a square cut beheaded a long box), longest
-  side 1600 px, no side below eBay's 500 px where the original allows, JPEG 85. eBay fits any
-  shape into its square frame. Originals are never touched (Id 4).
-- Light and colour (src/shared/pictureTone.ts, tested): the AI only says whether something is
-  off; how much to correct is measured from the picture and kept mild, because a listing must
-  show the article's real colours. Flat pictures are stretched (at most a quarter), a gamma
-  curve moves the median brightness towards the middle when the AI calls the picture too dark
-  or too bright, a colour cast is taken out halfway and by at most 8 % per channel, and only
-  if the measurement agrees with the AI.
-- Verified 2026-11-29 with one real call on the five Casalux pictures: front, back (turned by
-  180 degrees), side with the technical data, one close-up "Technische Daten"; two
-  near-identical pictures left out; no composed title picture because the cut front already
-  is one. 9300 input and 900 output tokens, about 6 cents, 10 seconds. Not yet seen: the page
-  in the running app, and a case where the AI composes a title picture.
-- Considered and not needed: handing the pictures to Claude Code in a temporary folder with
-  tools to edit them. The API call covers it; that stays the last resort.
-- Geometry in src/shared/pictureVariant.ts, turning in src/shared/pictureOrientation.ts,
-  rendering in src/main/pictures/variants.ts.
+  back in; "Meine Originale verwenden" switches to the unchanged selection and back. If the
+  call fails, the page says so and the originals are used.
+- `ebayPictures(offer)` (src/shared/pictureVariant.ts) is the one list the page, the upload
+  and Kleinanzeigen use: the proposed set while it fits the selection and is switched on,
+  otherwise the selected pictures; at most 24.
+- Cutting: the box's shape plus 5 % margin, longest side 1600 px, no side below 500 px where
+  the original allows, JPEG 85. Originals are never touched.
+- Light and colour: the AI only says whether something is off; how much to correct is
+  measured from the picture and kept mild, because a listing must show the real colours
+  (src/shared/pictureTone.ts).
+- A bundle with more pictures than eBay takes: the AI names for every picture the part of the
+  bundle it shows. Only if the set is larger than 24, the app joins pictures of the same part
+  into one image, in rows of two, each complete: at most four per image, pairs before larger
+  groups, from the end of the set, never the title picture or a close-up, and only as many
+  as needed (longest side 2400 px). A set that is still too large cannot be created; the
+  Zusammenfassung says so.
 
 Id: 25
 Type: non-functional
-Name: Usability heuristics [decided 2026-10-28]
+Name: Usability heuristics
 
-The app must comply with Jakob Nielsen's ten usability heuristics (Nielsen, J., "10 Usability
-Heuristics for User Interface Design", Nielsen Norman Group, 24 April 1994, last reviewed
-30 January 2024, https://www.nngroup.com/articles/ten-usability-heuristics/):
- 1. Visibility of system status: keep users informed through timely, appropriate feedback.
- 2. Match between system and the real world: speak the user's language, natural and logical
-    order.
- 3. User control and freedom: a clearly marked way out of unwanted actions (undo, cancel).
- 4. Consistency and standards: same words and actions mean the same thing; follow platform
-    and industry conventions.
- 5. Error prevention: eliminate error-prone conditions or ask for confirmation before
-    committing.
- 6. Recognition rather than recall: make elements, actions and options visible; no
-    memorising across screens.
- 7. Flexibility and efficiency of use: shortcuts for the experienced without confusing
-    novices.
- 8. Aesthetic and minimalist design: no irrelevant or rarely needed information competing with
-    the essential.
- 9. Help users recognise, diagnose and recover from errors: plain-language error messages
-    that name the problem and suggest a solution.
-10. Help and documentation: task-focused, in context, with concrete steps, when needed at all.
+The app complies with Jakob Nielsen's ten usability heuristics
+(https://www.nngroup.com/articles/ten-usability-heuristics/):
+ 1. Visibility of system status
+ 2. Match between system and the real world
+ 3. User control and freedom
+ 4. Consistency and standards
+ 5. Error prevention
+ 6. Recognition rather than recall
+ 7. Flexibility and efficiency of use
+ 8. Aesthetic and minimalist design
+ 9. Help users recognise, diagnose and recover from errors
+10. Help and documentation
 
-Notes:
-- This requirement is checked on the run, while creating features: every new screen, button
-  or message is reviewed against the ten heuristics before it counts as done (example that
-  failed: the first "Übernehmen" button reverting without feedback, Id 5).
-- Nielsen's heuristics are required but not sufficient. End-user testing by Jan on real items
-  is still required before a feature is considered finished.
+- Every new screen, button or message is checked against them before it counts as done.
+  Every action shows progress, leads to its result and states success or failure in plain
+  German; a button that silently reverts is not acceptable.
+- The heuristics are required but not sufficient: a feature is finished when I have used it
+  on real items.
 
 Id: 26
 Type: use-case
-Name: Ship-by date and handling time [decided 2026-10-28, sharpened the same day]
+Name: Ship-by date and handling time
 
-- The Versand page shows a small month calendar: "Wann kannst du zur Post?". I click the day I
-  will hand the parcel to DHL. Days in the past are disabled.
-- Sofort-Kaufen means the item can sell the moment the listing is live, so the page makes the
-  time frame explicit before I pick: the listing is scheduled 21 days ahead (Id 9) but I must
-  assume it is online as of today; earliest possible sale = today (Sofort-Kaufen), latest
-  possible sale = today + duration (auction end). Both days are marked in the calendar.
-- eBay's handling time (DispatchTimeMax, business days after payment) is computed from the
-  earliest possible sale, i.e. business days from today to the chosen day, rounded up to a
-  value ebay.de allows (0-7, 10, 15, 20, 30; GeteBayDetails 2026-10-28). The page shows
-  "Bearbeitungszeit n Werktage". More than 30 business days away is not possible on eBay and
-  gives a warning.
-- The Summary step recomputes the handling time when I actually put the listing online.
-- A ship-by day that has passed must be picked anew [fixed 2026-12-01]. Counted from today it
-  gave a handling time of 0, a promise to ship on the day of payment, e.g. when I put a
-  scheduled listing online after its ship-by day or list an ended offer again. Now the
-  Zusammenfassung lists it as a problem ("Der Versandtag (…) ist vorbei. Bitte im Schritt
-  Versand einen neuen Tag wählen."), "Bei eBay anlegen" and "Jetzt online stellen" stay off
-  until then, the Versand step says the day is over, and the listing builder refuses such an
-  offer (`shipByProblem`, `shipByPassed`, tested). The ship-by day itself still gives 0.
-- Default for a new offer is the ship-by date of the last offer, as long as it is today or
-  later [added 2026-10-28]; otherwise none.
-- No ship-by date means eBay's default of the listing (3 business days).
-- Fixed price with Preisvorschlag (Id 34) [added 2026-12-01]: the listing has no end, so there
-  is no latest possible sale; it can sell on any day until I end it. The calendar stays, since
-  the handling time is still what eBay needs: the page says "Spätestmöglicher Verkauf: offen",
-  marks only today, and asks for the day I could hand the parcel in if it sold today. The
-  handling time computed from that (business days from today) stands in the listing for every
-  later sale, which the page says. Considered and left out [KISS]: asking for the number of
-  business days directly for fixed-price offers. Mind the remembered ship-by date: a day
-  picked for an auction two weeks away means a long handling time on a listing that may run
-  for months.
+- Versand shows a small month calendar: "Wann kannst du zur Post?". I click the day I will
+  hand the parcel in; past days are disabled.
+- With Sofort-Kaufen the item can sell the moment the listing is online, so the page marks
+  the earliest possible sale (today) and the latest (today + duration, the auction end).
+- eBay's handling time (DispatchTimeMax, business days after payment) is the number of
+  business days from today to the chosen day, rounded up to a value ebay.de allows (0-7, 10,
+  15, 20, 30); the page shows it. More than 30 is not possible and gives a warning. "Jetzt
+  online stellen" computes it again; a listing eBay starts by itself keeps the value from the
+  day it was created.
+- A ship-by day that has passed must be picked anew: the Zusammenfassung lists it as a
+  problem, "Bei eBay anlegen" and "Jetzt online stellen" stay off, and the listing builder
+  refuses the offer. Counted from today it would promise shipping on the day of payment.
+- Default for a new offer: the ship-by date of the last offer while it is today or later.
+  Without a date eBay's default applies (3 business days).
+- Fixed price (Id 34): the listing has no end, so the page says "Spätestmöglicher Verkauf:
+  offen" and asks for the day I could hand the parcel in if it sold today; that handling time
+  stands for every later sale.
 
 Id: 27
 Type: non-functional
-Name: Spellchecking [decided 2026-10-28]
+Name: Spellchecking
 
-All text fields (title, bullet points, description, condition text, feedback) are spellchecked
-against a self-hosted LanguageTool server (https://languagetool.org, API /v2/check, language
-de-DE). The server URL is configurable in Einstellungen ("Testen" shows the server's version);
-without a URL the fields fall back to Electron's built-in spellchecker (set to de-DE). Nothing is
-changed automatically.
-UX [built 2026-10-28, like the LanguageTool browser extension]: findings are underlined (wavy)
-inside the field; a click on the word opens a bubble with the message, the suggestions as
-buttons and "Ignorieren". Checked 800 ms after the last keystroke. Implementation: highlight
-layer behind a transparent textarea (src/renderer/src/components/SpellField.tsx), parsing and
-replacement in src/shared/spellcheck.ts (tested). The official extension was considered and
-rejected: Electron supports Chrome extensions only partially, no popup/options pages, no way
-to point it at the own server or ship it with the app.
-Test server: https://lt.oslo.jluehr.de (192.168.42.202, LanguageTool 6.8, Let's Encrypt
-certificate; TLS verified normally, never weakened).
-No personal dictionary [decided 2026-10-28, KISS]: brand names get flagged, "Ignorieren" hides
-a finding for the moment and that is enough.
+- All text fields (title, description, bullet points, condition, feedback) are checked
+  against a LanguageTool server I host myself (API /v2/check, de-DE). The URL is set in
+  Einstellungen ("Testen" shows the server's version). TLS is verified normally, never
+  weakened. Without a server nothing is checked (the built-in spellchecker was meant as the
+  fallback, Id 17).
+- Findings are underlined inside the field 800 ms after the last keystroke; a click on the
+  word opens a bubble with the message, the suggestions as buttons and "Ignorieren". Nothing
+  is changed automatically.
+- No personal dictionary [KISS]: brand names get flagged, "Ignorieren" is enough.
+- My server: https://lt.oslo.jluehr.de.
 
 Id: 28
 Type: non-functional
-Name: Avoid scrolling [decided 2026-10-28]
+Name: Avoid scrolling
 
-Wizard pages must fit the window without scrolling. When a step grows beyond that, split it into
-two pages with grouped content instead of making it scrollable. Applied 2026-10-28: Preis and
-Versand are two pages, Artikel (identification, title, bullets, description, correction) and
-Kategorie & Merkmale (eBay category, item specifics, size/weight estimate) are two pages.
-Checked for every new page, together with Id 25.
-Progress [added 2026-11-29]: whatever takes seconds on the Zusammenfassung (the AI composing the
-pictures, uploading and creating the listing) shows a spinner next to its text.
-One status line [2026-11-29]: the Zusammenfassung has a single status line. It shows what is
-happening right now, else what went wrong, else what is missing, else "Alles da"; never two at
-once ("Alles da" had stood next to a running spinner, twice).
-Window size [changed 2026-11-29]: Bilder, Artikel and Versand scrolled on the Mac although the
-screen had room; the window opened at 960x800, the size of the Linux dev window. The start size
-is now 1000x980, the size I dragged the window to on the Mac and found a good fit; a window I
-resize is restored as before. Tried and rejected the same day: full display height (I need room
-for other windows) and a window that grows by itself (not needed once the size is right).
+- Wizard pages fit the window without scrolling. A step that grows beyond that is split into
+  two pages (Preis and Versand; Artikel and Kategorie & Merkmale) or moves content into a
+  dialog or floating panel. Checked for every new page together with Id 25; known gaps are in
+  Id 17.
+- The window starts at 1000x980, the size that fits on my Mac; a size I drag it to is
+  restored.
+- Whatever takes seconds on Kategorie & Merkmale, on the Zusammenfassung and in the footer
+  shows a spinner next to its text; Artikel and Preis show a notice without one.
 
 Id: 29
 Type: use-case
-Name: Pictures straight from the phone [decided 2026-11-28]
+Name: Pictures straight from the phone
 
-Reason: measured on 2026-11-28, a picture taken on the iPhone needed about 3.5 minutes to reach
-the Mac through iCloud Photos (Id 4, Id 21). Jan judged that unacceptable. Goal: picture on the
-Mac within a couple of seconds, nothing to pick, no cloud in the path.
+Goal: a picture is on the Mac a couple of seconds after I took it, with nothing to pick and
+no cloud in the path (iCloud Photos needed about 3.5 minutes).
 
-Design [built 2026-11-28]:
-- The app runs a small HTTP server in the main process (Node http, no framework, no multipart
-  parser), started with the app, listening on all interfaces on the fixed port 47853
-  (src/shared/phoneUpload.ts). URL: http://<host>:47853/u/<token>. <host> is the Mac's Bonjour
-  name when os.hostname() ends in .local (survives a new DHCP address), otherwise the first LAN
-  IPv4 address. The token (128 bit, base64url) is generated once and kept in the config
-  (phoneUploadToken), so a home-screen bookmark keeps working across restarts. Plain HTTP on the
-  home network, no certificates, no accounts [KISS]; the token is the only lock.
+- The app runs a small HTTP server (Node http, no framework) on all interfaces, fixed port
+  47853. URL: http://<host>:47853/u/<token>; <host> is the Mac's Bonjour name when it has
+  one, otherwise the first LAN address. The token (128 bit) is generated once and kept in the
+  config, so a home-screen bookmark keeps working. Plain HTTP on the home network [KISS]; the
+  token is the only lock.
 - Two routes behind the token: GET serves the upload page, POST takes one picture as the raw
-  request body. Everything else, and any wrong token, is a plain 404. The request handling has
-  no Electron imports (src/main/phone/server.ts) and can be run on its own.
-- Hardening: the server names the file itself (phone-<date>-<time>-<counter>.<ext>), the
-  extension comes from the file's first bytes (JPEG, PNG, HEIC/HEIF; anything else is refused
-  with 415, also a declared content type other than those or application/octet-stream); the
-  client's name and type are not trusted. Bodies above 30 MB are refused (413, from
-  Content-Length before reading, or while reading). The body is collected in memory, written
-  under a hidden temp name and renamed, so the scanner never sees half a file; an aborted upload
-  leaves nothing behind. The page is sent with a strict Content-Security-Policy and no referrer.
-- Pictures land in userData/phone-uploads (app-owned). The scan covers that folder in addition
-  to the optional picture folder (Id 4); the existing Picture model, thumbnails and HEIC
-  handling apply unchanged. Phone pictures sort by arrival time (file date, no capture date),
-  so even an old picture picked from the library shows at the top. After an upload the main
-  process rescans, sends picturesChanged and then the new picture ids (rescans are serialised
-  so an older, slower one never overwrites a newer result).
-- When an offer is open on the Bilder step, a picture that arrives is appended to its selection,
-  same as a click. Otherwise it simply appears at the top of the pane.
-- The upload page (src/main/phone/page.ts): German, phone-first, inline, no framework, nothing
-  that needs a secure context. Two big buttons "Foto aufnehmen" (file input with
-  capture="environment") and "Aus Mediathek wählen" (multiple). Each file uploads at once, one
-  after the other; per picture a preview and a state (wartet / lädt hoch / angekommen /
-  fehlgeschlagen with "Erneut senden"), plus a running count. The inputs are reset after each
-  choice, so the next picture is one tap.
-- Connecting: "Handy verbinden" in the Bilder step opens a small floating panel (Id 28: no
-  permanent space on the page) with the QR code, the URL and two sentences: scan once, put the
-  page on the home screen, iPhone and Mac in the same WLAN. If the port is taken (e.g. SSF runs
-  twice) or the Mac has no network, the panel says so in plain German (Id 25); the rest of the
-  app works without the server.
-- The picture folder (iCloud Photos or any folder) stays as an optional second source; a
-  missing one no longer opens Einstellungen on start.
-
-Verified on the Mac (2026-11-28, server run standalone on another port, curl): page with the
-right token, 404 for wrong token, other paths and methods; a real JPEG and a HEIC stored
-byte-identical with server-chosen names; text labelled image/jpeg and text/plain refused (415);
-30 MB + 1 byte refused (413) with Content-Length and chunked; aborted uploads leave no file;
-a second server on the same port fails with EADDRINUSE. With the macOS firewall on (stealth
-mode) a connection to the Mac's LAN address from the Mac itself timed out for the unlisted node
-binary, while 127.0.0.1 and the .local name (resolves to 127.0.0.1 locally) worked.
-
-Open, to verify with the real iPhone:
-- "Foto aufnehmen" opens the camera from a plain-HTTP page, and one picture per tap.
-- Whether iOS sends JPEG or HEIC (Safari may convert HEIC to JPEG for file inputs), and whether
-  the capture date (EXIF) survives. The app does not depend on it (arrival time orders).
-- Whether the iPhone resolves the Mac's .local name; if not, uploadHost must prefer the IP
-  address (one-line change; the bookmark then breaks when the Mac gets a new address).
-- The macOS firewall prompt ("eingehende Verbindungen erlauben") for SSF / Electron on the
-  first start, and whether it comes back after every rebuild of the unsigned app.
-- Whether the page saved to the home screen keeps working (opens in Safari) and the upload
-  speed on the home Wi-Fi (expected 1-2 s per picture).
-- Taking one picture after the other [changed 2026-11-29, after the first use on the iPhone:
-  "using a picture navigates to a list; I don't need the list, I want to take the next
-  picture"]: the camera button fills nearly the whole screen and reads "Nächstes Foto" after
-  the first picture, so the next one is a tap anywhere. What was sent is a strip of small
-  pictures with a mark (… sending, ✓ arrived, ! failed, tap to send again) and one status
-  line; the list is gone. After a camera picture the page also tries to reopen the camera by
-  itself; browsers only allow that after a tap, so on the iPhone this is expected to do
-  nothing and the big button is the way. Staying inside the camera for several shots would
-  need a camera view inside the page, which browsers only give to HTTPS pages (see above).
-  Layout checked at phone size in a hidden window; not yet tried on the iPhone.
+  body. Everything else is a plain 404.
+- Hardening: the server names the file itself; the type comes from the file's first bytes
+  (JPEG, PNG, HEIC/HEIF; anything else 415); at most 30 MB (413); written under a temporary
+  name and renamed, so an aborted upload leaves nothing; strict Content-Security-Policy.
+- Pictures land in phone-uploads in the app's data folder and show at the top of the pane
+  (Id 4). When an offer is open on Bilder, an arriving picture is selected for it at once.
+- The upload page is German and phone-first, inline, no framework. The camera button fills
+  nearly the whole screen and reads "Nächstes Foto" after the first picture; "Aus Mediathek
+  wählen" takes several. Each file uploads at once; what was sent is a strip of small pictures
+  with a mark (sending, arrived, failed: tap to send again) and one status line. Staying
+  inside the camera for several shots would need HTTPS.
+- Connecting: "Handy verbinden" on Bilder opens a floating panel with the QR code, the URL
+  and two sentences (scan once, put the page on the home screen, same WLAN). A taken port or
+  a Mac without network is said there in plain German; the rest of the app works without the
+  server.
 
 Id: 30
 Type: non-functional
-Name: One window, one instance [decided 2026-11-29]
+Name: One window, one instance
 
-- Closing the window ends the app, also on macOS [changed 2026-11-29, was the Mac convention of
-  staying alive without a window]. SSF is a single window; a process left behind kept the
-  upload port and the folder watcher, and starting SSF again then ran a second copy next to it.
-  The window bounds are saved before the app ends; the login and research windows close with it.
-- Only one instance runs. Starting SSF a second time brings the running window to the front
-  instead. Two instances wrote the same settings and offer files, which is the likely cause of
-  the lost settings on 2026-11-29 (Id 12).
+- Closing the window ends the app, also on macOS; the login and research windows close with
+  it and the window bounds are saved first. A process left behind kept the upload port and
+  the folder watcher.
+- Only one instance runs; starting SSF again brings the running window to the front. Two
+  instances wrote the same settings and offer files.
 
 Id: 31
 Type: use-case
-Name: Barcode on a picture: read the EAN and look it up [decided 2026-11-29]
+Name: Barcode on a picture: read the EAN and look it up
 
-If one of the selected pictures shows a readable product barcode, the app uses it: the number
-identifies the product far better than a photo of its box.
+A product number identifies the product far better than a photo of its box.
 
-- Read locally, nothing installed and nothing uploaded: Chromium's BarcodeDetector, which on
-  macOS uses the system's Vision framework. It exists only inside a page, so a hidden window
-  with an empty local page does the reading (src/main/platform/barcode.ts). On Linux the engine
-  has no detector and the step finds nothing. Homebrew tools and an npm barcode library were
-  not needed.
-- Only real product numbers count: EAN-13, EAN-8, UPC-A or GTIN-14 with a correct check digit
-  (src/shared/ean.ts, tested). With one number on the pictures it is the article's EAN.
-  Numbers a shop makes up for itself do not count (GS1 prefixes 02, 04, 20-29; EAN-8 with a
-  leading 2) [2026-11-29]: the box of the DFB glasses carried 23162655, and on eBay the same
-  digits are a Citroen part number. Such a number is neither looked up nor sent as EAN.
-- A bundle (several products sold together, e.g. a slot car set with extra cars)
-  [decided 2026-11-29]: every picture is read, and each different number is looked up (at most
-  8). With more than one number the AI is told that several products are sold together and what
-  eBay lists under each number, so it can name every part; the listing gets no EAN, because none
-  of the numbers stands for the whole bundle. Independent of barcodes the AI is told to treat
-  several things on the pictures as one article: main product and "Set/Konvolut" in the title,
-  every part with its count in the bullet points, size and weight for all of it packed together.
-  Tested: the prompt text and the EAN rule (src/shared/ai/draft.test.ts). Not yet tried on real
-  pictures of a bundle or with the AI (the Anthropic usage limit was reached that day).
-- Looked up on the internet at eBay: the Browse API search for the number on ebay.de, up to
-  five listings with title and price (the app's existing application token, no new service).
-  Checked with curl (docs/spikes/ebay-ean-lookup.sh): the `gtin` filter and two free product
-  databases found nothing for an ALDI own-brand article, the plain search found two listings.
-- When: before the identification round in the Artikel step, once per selection of pictures;
-  the result is stored in the offer. The AI gets the number and the listings found as context
-  (the photos win where they show something else, e.g. another colour). The EAN goes into the
-  item specifics whatever the AI returns, and the Artikel step shows what was read.
-- No barcode, an unreadable one or a failed lookup changes nothing: the round runs as before.
-- Verified 2026-11-29 on the five Casalux pictures: EAN 4061459079890 read from two of them at
-  2000 px (about 0.3 s per picture; it still read at 1024 px), two listings found on ebay.de.
-  Not yet seen: the round with this context in the running app.
+- Read locally with Chromium's BarcodeDetector (on macOS the system's Vision framework) in a
+  hidden window; nothing is installed or uploaded. On Linux there is no detector and nothing
+  is found.
+- Only real product numbers count: EAN-13, EAN-8, UPC-A or GTIN-14 with a correct check
+  digit, and not the ranges shops use for their own numbers (src/shared/ean.ts).
+- Each number is looked up on ebay.de (Browse API search, up to five listings with title and
+  price). The dedicated `gtin` filter and free product databases found nothing for own-brand
+  articles.
+- Before every draft round, once per selection of pictures, while the pictures are prepared
+  for the AI. The AI gets the number and the listings as context (the photos win where they
+  show something else). The number read goes into the item specifics as the EAN, whatever the AI
+  returns, and Artikel shows what was read.
+- A bundle: every picture is read and up to 8 different numbers are looked up. With more than
+  one, the AI is told that several products are sold together, and the listing gets no EAN.
+  Independent of barcodes the AI treats several things on the pictures as one article: main
+  product and "Set/Konvolut" in the title, every part with its count in the bullet points,
+  size and weight for all of it packed together.
+- No barcode, an unreadable one or a failed lookup changes nothing.
 
 Id: 32
 Type: use-case
-Name: Kleinanzeigen as a second place to sell [decided and built 2026-11-29]
+Name: Kleinanzeigen as a second place to sell
 
-For things that cannot be shipped: Kleinanzeigen is local, so an ad there is pickup only
-("Nur Abholung"), always [decided 2026-11-29].
+For things that cannot be shipped. An ad there is always pickup only.
 
-- No official API for private sellers (searched 2026-11-29). The way in is Kleinanzeigen's own
-  form "Anzeige aufgeben" in an app window with my login: the app fills it, I check it and
-  click "Anzeige aufgeben" myself. The app never submits; I want it exactly this way
-  [confirmed 2026-11-29], it is not a stopgap.
-- Spike 2026-11-29 (docs/spikes/kleinanzeigen-form.md), on the real site with my account:
-  the site loads in an Electron window with a plain Chrome user agent, the login in that
-  window works, no captcha or block up to the filled form. Title, description, price, three pictures,
-  suggested category, condition, "Nur Abholung" and price type "VB" were all set by the app and
-  the form showed no error. Not tested: the submit itself, and whether a passkey works in
-  the window.
-- Differences to an eBay listing the feature has to handle: title at most 65 characters (eBay:
-  80), description plain text up to 4000 characters (no HTML), a fixed price or "VB" instead
-  of a start price, up to 20 pictures, the category comes from Kleinanzeigen's own suggestion
-  for the title, PLZ and name come from the account.
-- Not at the same time as a running eBay auction for the same thing: an auction with bids
-  cannot simply be withdrawn.
-- Terms of use (Nutzungsbedingungen valid from 2024-02-17, read 2026-11-29): the only clause
-  on automation, § 5 Nr. 1, forbids crawlers, scrapers "oder andere automatisierte Mechanismen
-  ... um auf die Kleinanzeigen-Dienste zuzugreifen und Inhalte zu sammeln" without written
-  consent, plus use beyond "bestimmungsgemäße Nutzung" and getting around access restrictions.
-  Nothing names filling in one's own ad. So: one ad per click of mine, published by me, no
-  collecting of content, and the window identifies itself as what it is (no disguised user
-  agent; the site loads with Electron's own). A rest of risk stays: Kleinanzeigen may delete
-  ads or block accounts on its own judgement (§ 6).
-- Built: button "Bei Kleinanzeigen einstellen …" in the Zusammenfassung, for any offer with a
-  title and pictures, also one that never goes to eBay (src/main/kleinanzeigen.ts,
-  src/shared/kleinanzeigen.ts with tests). An offer that is also on eBay asks first.
-  - Two steps [decided 2026-11-29, after the first real try]: first a login, as with eBay, in
-    a window of its own ("Bei Kleinanzeigen anmelden…" in Einstellungen, or by itself before
-    the first ad). I log in and answer the cookie banner there; the window closes by itself
-    and the session is kept. Then the form opens in a session that is ready.
-  - The cookie banner is mine to answer; the app never clicks it. It is a modal dialog that
-    appears about half a second after the page and locks the form. The first version typed
-    into it and lost input. Now the typing waits until the banner is answered (2.5 s without
-    a banner count as "none comes"), starts over if the form reloads (declining goes over a
-    settings page), and repeats once if the banner still comes in the middle.
-  - The window can always be closed. A form with text in it asks "leave the page?"; Electron
-    shows no such question and keeps the window open, and with it the whole app on quitting
-    (I had to force-quit). The window now overrides that.
-  - Title cut to 65 characters at a word; description as plain text (text, bullets, condition,
-    "Lieferumfang wie abgebildet.", "Nur Abholung.", the private-sale line of Id 11).
-  - Price: the estimated market value of the price proposal in whole euros as "VB", else my
-    Sofort-Kaufen price, never the start price; without either I type it in the form.
-  - Pictures: the same set that would go to eBay (Id 24).
-  - Category: Kleinanzeigen's own first suggestion for the title. Condition: eBay's condition
-    mapped to Neu / Sehr Gut / Gut / In Ordnung; "defekt" is left to me.
-  - Whatever could not be set is named in a message in the window; I fill it in by hand.
-  - After I publish, Kleinanzeigen's confirmation page gives the ad number; the offer keeps it
-    and the Zusammenfassung shows it.
-- Verified 2026-11-29: the filling code against a local copy of the form's structure (all
-  fields set, also with the window in the background, waiting for a banner that comes before the
-  typing, nothing submitted; a banner in the middle did not disturb the local copy, so the
-  repeat after a late banner is untested); that a page with unsaved input keeps a window open and
-  the override closes it; the login step on the real site as far as the login page (status
-  "not logged in", window opens, closing it reports "not logged in"). Not yet seen: the
-  button in the running app on the real site, a passkey login in the window, and the
-  confirmation page (its address is taken from the open-source kleinanzeigen-bot, untested).
+- There is no API for private sellers. The app opens Kleinanzeigen's own form "Anzeige
+  aufgeben" in a window with my login and fills it; I check it and click "Anzeige aufgeben"
+  myself. The app never submits, and I want it exactly this way.
+- Terms of use (read 2026-11-29): they forbid automated access to collect content, not
+  filling in one's own ad. So: one ad per click of mine, published by me, nothing collected,
+  and the window does not disguise its user agent. A rest of risk stays: Kleinanzeigen
+  deletes ads or blocks accounts on its own judgement.
+- "Bei Kleinanzeigen einstellen …" on the Zusammenfassung, for any offer with a title and
+  pictures, also one that never goes to eBay. An offer that is also on eBay asks first: an
+  auction with bids cannot simply be withdrawn.
+- Login first, in a window of its own ("Bei Kleinanzeigen anmelden…" in Einstellungen, or by
+  itself before the first ad); the session is kept.
+- The cookie banner is mine to answer; the app never clicks it and types only once it is
+  gone.
+- What the app fills: title cut to 65 characters at a word; description as plain text
+  (sentence, bullet points, condition, "Lieferumfang wie abgebildet.", "Nur Abholung.", the
+  private-sale line); price as "VB": the estimated market value in whole euros, else my
+  Sofort-Kaufen price, never the start price; up to 20 pictures, the same set as for eBay
+  (Id 24); Kleinanzeigen's own first category suggestion; the condition mapped to Neu / Sehr
+  Gut / Gut / In Ordnung ("defekt" is left to me); "Nur Abholung".
+- Whatever could not be set is named in a message in the window; I fill it in by hand.
+- The window can always be closed, also with text in the form.
+- After I publish, the confirmation page gives the ad number; the offer keeps it and the
+  Zusammenfassung shows it.
+- Selectors and timings: docs/spikes/kleinanzeigen-form.md.
 
 Id: 33
 Type: use-case
-Name: AI model per step, to try out cheaper models [decided 2026-11-30]
+Name: AI model per task
 
-AI cost is fine during the prototype (promo credits) but too high for the app to be useful:
-my first eight offers cost 0.11 to 0.88 USD each on Opus 5.5, median 0.19, 2.36 in total. The
-model is the only big lever, so I can choose it and see for myself what a cheaper one costs in
-quality. Opus stays the default everywhere.
-
-- One choice per wizard step, as radio buttons in that step, on one line (Id 28):
-  [Changed 2026-12-02, Id 37: the radio buttons are gone everywhere. The model per task
-  (draft, details, price, pictures, review) is set under `models` in config.json, read on
-  every call; the old clicks (`aiModels`) are dropped. Defaults: draft and price
-  `claude-opus-5-5-fast`, details and pictures `claude-opus-5-5`, review `claude-sonnet-5-5`.]
-  - Artikel: the draft (identification, title, text, every correction round).
-    The text review "Text prüfen lassen" (Id 36) always runs on Sonnet [changed 2026-12-01, it
-    first used this choice too, then always Opus].
-  - Kategorie & Merkmale: eBay's category and item specifics.
-  - Preis: the price proposal.
-  - Zusammenfassung: the set of pictures.
-- Models (src/shared/ai/models.ts, list prices per million tokens input / output, read
-  2026-11-30): Opus 5.5 4 / 20 USD, Sonnet 5.5 2 / 10, Haiku 5.5 0.10 / 0.50 (five times that
-  for a prompt over 100,000 tokens, about 95 pictures).
-  [Added 2026-12-02, Id 37: `claude-opus-5-5-fast`, Opus 5.5 in fast mode, 8 / 40 USD.]
-- The choice is kept in the config for all offers and counts from the next AI call on. No
-  call starts by itself; "Weiter" shows the next step's choice and starts its call (Id 35).
-  [2026-12-02, Id 37: category, specifics and the picture set start by themselves after a
-  draft round; nothing to choose in the wizard any more.]
+- The models the app knows, with their list prices: src/shared/ai/models.ts (Opus 5.5, Opus
+  5.5 in fast mode, Sonnet 5.5, Haiku 5.5). Which model does which task is set in
+  config.json (Id 37); there is no model choice in the wizard.
 - Every draft round records its model; Artikel shows the model of the last round. The cost
-  counter uses the prices of the model that answered.
-- Every call names its effort (draft and pictures "medium", which is what Opus does by itself,
-  the others "low"), so the models work equally hard and Opus behaves as before.
-- Where the money goes (measured 2026-11-30): a picture at 1024 px is 1,036 tokens and is sent
-  in every draft round and again for the picture set; the draft prompt and schema are 3,335
-  tokens. A draft with 5 pictures is 8,515 input tokens.
-- First comparison (2026-11-30, first draft of all eight offers, one run per model, judged by
-  reading): Sonnet 0.35 USD for all eight and on par with Opus; Haiku 0.02 USD, same articles
-  identified but rougher (advertising phrases despite the prompt, a wrong keyword in a title,
-  one part not recognised, weaker size estimates). Opus about 0.70 USD (output estimated).
-- Verified 2026-11-30 in a second instance on a copy of one offer: all four choices are kept,
-  and a correction round and the item specifics on Haiku, the price on Sonnet and the picture
-  set on Haiku ran and were counted at their own prices; every page still fits the window.
+  counter uses the prices of the model that answered (Id 23).
+- Where the money goes: a picture at 1024 px is about 1000 input tokens and is sent in every
+  draft round and again for the picture set.
 
 Id: 34
 Type: use-case
-Name: Preisvorschlag (Best Offer): a fixed price that buyers can undercut, my choice per offer [decided 2026-11-30, rewritten 2026-12-01]
+Name: Preisvorschlag (Best Offer): a fixed price that buyers can undercut
 
-A buyer buys at my Sofort-Kaufen price at once or proposes a lower one; I accept, decline or
-counter within 24 hours. One more way to get rid of a thing that nobody bids on.
+A buyer buys at my price at once or proposes a lower one; I accept, decline or counter within
+24 hours. One more way to get rid of a thing nobody bids on.
 
-History: built 2026-11-30 as an extra of the auction. The Preis step had "Sofort-Kaufen" or
-"Preisvorschlag" below the start price; with Preisvorschlag the auction went out without
-Sofort-Kaufen, with BestOfferEnabled and the start price as the minimum. Jan, 2026-12-01: "when
-selecting Preisvorschlag, Eingabe Startpreis remains. However, it needs Inputs for Sofort Kaufen
-Preis, minimal Preisvorschlag." That is Preisvorschlag as eBay's own selling form has it
-("Stellen Sie Ihren Artikel im Festpreisformat ein. … Preisvorschläge zulassen. Geben Sie den
-Mindestbetrag ein, den Sie akzeptieren.", ebay.de help page id=4144): a fixed-price listing, not
-an auction. The auction that takes Preisvorschläge is gone.
-
-- What eBay allows on ebay.de (checked 2026-12-01 in production; calls and answers in
-  docs/spikes/ebay-api.md):
-  - A fixed-price listing (Trading API `ListingType` FixedPriceItem, the price in `StartPrice`)
-    with `BestOfferEnabled`, for my private account: VerifyAddItem passes in the categories of
-    the I Robot DVD (617), the Lego mask (183448) and the trisuit (2918), with the same two
-    warnings as an auction. 14,822 of 14,917 categories allow Preisvorschlag at all (Metadata
-    API get_negotiated_price_policies, 2026-11-30), among them all of my offers so far.
-  - Duration: a fixed-price listing has exactly one, "Gültig bis auf Widerruf" (GTC), in all
-    14,917 categories (Metadata API get_listing_type_policies). It runs until it is sold or I
-    end it. Days_10 and Days_30 are not refused but turned into GTC (warning 21920214).
-  - The minimum (`ListingDetails.MinimumBestOfferPrice`, eBay declines lower proposals by
-    itself) is optional and must be below the price: at or above it VerifyAddItem fails with
-    error 22003. eBay also has a price from which it accepts by itself
-    (`BestOfferAutoAcceptPrice`, passes VerifyAddItem); not used: Jan asked for two inputs, and
-    I decide.
-  - The scheduled start (Id 9, ScheduleTime 21 days ahead) works as for an auction, and so
-    does listing without it.
-  - Fees: VerifyAddItem reports InsertionFee 0.50 EUR and the warning "Verkaufsprovision
-    erlassen", exactly as for an auction (Id 11; whether eBay bills it is still open).
-  - Auctions: Preisvorschlag only without a Sofort-Kaufen price (error 21919483), and the
-    first bid declines all proposals. The app no longer offers this.
-- My choice per offer, in the Preis step under "Format und Preis": "Verkaufen als: Auktion" or
-  "Festpreis mit Preisvorschlag" (`Offer.format`: auction | fixedPrice).
-  - Auktion: as before (Id 7): "Startpreis der Auktion", "Sofort-Kaufen-Preis" (empty =
-    without, at least 30 % above the start price), the Laufzeit. No Preisvorschlag.
-  - Festpreis mit Preisvorschlag: "Sofort-Kaufen-Preis" (needed) and "Mindestbetrag für
-    Preisvorschläge" (empty = every proposal comes to me; must be below the price). No
-    Laufzeit: the step says it runs until sold or ended.
-  - One pair of prices for both formats, so switching keeps what I entered: the least I
-    accept (`startPriceEur`: start price or minimum) and the price to buy at once
-    (`buyNowPriceEur`: Sofort-Kaufen of the auction or the fixed price). The AI's proposal
-    (Id 7) fills both the same way: its start price is the least I should accept, its
-    Sofort-Kaufen price is about market value. The proposal's prompt still speaks of an
-    auction; its reasoning can mention "Startpreis" and "Gebote" under Festpreis.
-  - The choice of the last offer is preselected for the next one (config `lastFormat`), like
-    the duration. First start and older offers: Auktion.
-- The listing (src/shared/ebay/addItem.ts `pricingFromOffer`, `pricingXml`, tested):
-  FixedPriceItem, `StartPrice` = the Sofort-Kaufen price, BestOfferEnabled,
-  MinimumBestOfferPrice if I set one, Quantity 1, ListingDuration GTC. The auction is unchanged
-  (Chinese, StartPrice, BuyItNowPrice, Days_n) and never carries BestOfferEnabled.
-- Checks (src/shared/listingChecks.ts `requiredPrice`, `priceProblems`, tested): "Weiter" in
-  Preis needs the price the format cannot do without (start price, or Sofort-Kaufen price of
-  the fixed price). The 30 % rule is checked for auctions only; for the fixed price the
-  minimum must be below the price. The Preis step and the Zusammenfassung say so.
-- Zusammenfassung: "Festpreis: Sofort-Kaufen 8,00 €, Preisvorschläge ab 4,00 €, läuft bis zum
-  Verkauf" ("in jeder Höhe" without a minimum) instead of the "Auktion" line.
-- Versand (Id 26): without an auction end there is no latest sale; see there.
-- Kleinanzeigen (Id 32) is not affected: market value, else the Sofort-Kaufen price.
-- The model choice in the Preis step (Id 33) is labelled "Preisschätzung", so that
-  "Preisvorschlag" means one thing in the app; two messages that still said "Preisvorschlag"
-  for the AI's estimate were renamed.
-- Offers from the first design: `Offer.bestOffer` is no longer read and such offers are
-  auctions with their Sofort-Kaufen price. Checked 2026-12-01 on my 14 offers: none was ever
-  listed that way. The only one with the flag, the Lego mask, went to eBay before the feature
-  existed, as an auction with Sofort-Kaufen 20 EUR and without Preisvorschlag (GetItem
-  147705075636, ended by me on 2026-12-01); I switched the flag on afterwards. The remembered
-  choice (`lastBestOffer: true` in my config) is read once as `lastFormat` fixedPrice, since
-  "Preisvorschlag" is what I chose last.
-- Verified 2026-12-01. With VerifyAddItem in production (validates, creates nothing), request
-  bodies from the app's own builder on the I Robot DVD offer: fixed price 3 EUR with minimum
-  1 EUR, scheduled and unscheduled, and without a minimum pass; minimum 3 and 5 EUR fail with
-  22003, which the app's check catches first; the auction still passes. In a second instance
-  on copies of the DVD and the Lego offer: both choices show their two inputs and keep the
-  values when switching; the price proposal (Haiku) filled Sofort-Kaufen 9 EUR and minimum
-  1 EUR into an offer set to Festpreis; a minimum at the price shows the error; an empty price
-  switches "Weiter" off; Versand and Zusammenfassung describe the format; a new offer starts
-  with the last choice, also from the old `lastBestOffer`; the Lego offer shows as an auction;
-  Preis, Versand and Zusammenfassung fit the window at 1085x1130 and at the 1000x980 start size
-  (emulated; Id 28). Not yet seen: a real fixed-price listing with the Preisvorschlag button on ebay.de,
-  a proposal arriving, and "Jetzt online stellen" for one.
+- On eBay this is a fixed-price listing (FixedPriceItem with BestOfferEnabled), not an
+  auction: an auction takes Preisvorschläge only without Sofort-Kaufen, and the first bid
+  declines them all. It runs until it is sold or I end it ("Gültig bis auf Widerruf", the only
+  duration eBay has for it). Calls and answers: docs/spikes/ebay-api.md.
+- My choice per offer on Preis, the last one preselected: "Auktion" or "Festpreis mit
+  Preisvorschlag".
+  - Auktion: "Startpreis der Auktion", "Sofort-Kaufen-Preis" (empty = without), the Laufzeit.
+  - Festpreis: "Sofort-Kaufen-Preis" (needed) and "Mindestbetrag für Preisvorschläge" (empty
+    = every proposal comes to me; must be below the price, eBay error 22003). eBay declines
+    lower proposals by itself. No Laufzeit.
+- One pair of prices for both formats, so switching keeps what I entered: the least I accept
+  (start price or minimum) and the price to buy at once (Sofort-Kaufen or the fixed price).
+  The AI's proposal (Id 7) fills them the same way for both.
+- "Weiter" on Preis needs the price the format cannot do without. The 30 % rule is checked
+  for auctions only.
+- Not used: eBay's price from which it accepts by itself. I decide.
+- In the app "Preisvorschlag" means only this; the AI's estimate is never called so (Preis
+  shows it as "KI-Vorschlag").
+- Versand: Id 26. Kleinanzeigen is not affected.
 
 Id: 35
 Type: use-case
-Name: No AI call starts by itself; "Weiter" confirms the model [decided 2026-12-01]
+Name: "Weiter" names and starts the next step's AI call
 
-Reason: "Before any AI lookup that allows to specify a model, I want to click an ok button.
-ATM, the model choice is not of use, because wizard executes the default immediately." The
-first draft, the category and specifics after every draft round, the price and the picture set
-all started on entering a step, on whatever model was chosen last. Then, on the plan with a
-start button inside each step: "let me make the model confirming and moving to the next step
-with just one click."
-
-- Rule: no AI call with a model choice (Id 33) starts by itself. Each starts from a click next
-  to the model it runs on.
-  [Replaced 2026-12-02 by Id 37: the reason for the rule was the model choice next to the
-  click, which is gone. Category and specifics and the picture set now start by themselves
-  after every draft round. "Weiter" keeps naming and starting the next step's call when it is
-  due and not already running (the first draft, the price, and whatever failed or did not run),
-  without a model next to it; the start buttons inside the steps stay.]
-- The click is "Weiter": when the step it leads to still needs its AI result, the footer shows
-  that step's model choice (compact, "KI-Modell: Opus Sonnet Haiku") next to the button, and
-  the button names the call. One click moves on and starts it on the model then selected:
-  - Bilder -> Artikel: "Weiter: Entwurf erstellen lassen" (the draft), when there is no draft.
-  - Artikel -> Kategorie & Merkmale: "Weiter: Kategorie und Merkmale vorschlagen lassen", when
-    there is no category or a draft round came after it was chosen (outdated).
-  - Zustand -> Preis: "Weiter: Preis vorschlagen lassen" (comps and proposal, one action), when
-    there is no proposal.
-  - Versand -> Zusammenfassung: "Weiter: Bilder zusammenstellen lassen", when there is no
-    picture set for the current selection and the offer is not on eBay.
-  When the next step has its result, "Weiter" only moves on, without a model choice. While
-  "Weiter" is disabled (e.g. no title yet) the footer shows neither. Which call is due is
-  `dueAiTask` in src/shared/ai/due.ts (tested); the wizard hands the step a one-time start
-  signal, nothing else starts it.
-- Fallback inside the step, for every other way in (resuming an offer at its last step, a step
-  pill, a failed call): the step shows a start button with its model choice next to it and
-  starts nothing: "Entwurf erstellen lassen" (Artikel, above the model line), "Kategorie und
-  Merkmale vorschlagen lassen" (Kategorie & Merkmale), "Preis vorschlagen lassen" (Preis, in
-  the model line), "Bilder zusammenstellen lassen" (Zusammenfassung, under the pictures; not
-  a primary button there, "Bei eBay anlegen" is the page's main action and works with my
-  original pictures too). The repeat actions stay as they were: Korrigieren, "Übernehmen" in
-  the research window, "Merkmale von der KI ausfüllen lassen", "Preis neu vorschlagen
-  lassen", "Neu vorschlagen".
-- A draft round makes only the draft; the chain of category proposal and specifics fill after
-  every round is gone. The offer notes for how many rounds category and specifics were chosen
-  (`detailsForRound`: set by the AI proposal, the AI fill and my own pick of a category). A
-  later round (Korrigieren, "Übernehmen") makes them outdated: Kategorie & Merkmale says so
-  ("Der Entwurf ist seitdem korrigiert worden; …") and offers the button again; nothing
-  re-runs by itself. Offers from before this change have no mark and are never outdated.
-- The category proposal (AI picks among eBay's suggestions) runs unless I picked the category
-  myself; then the click fills the specifics of my category. A proposal that changes the
-  category resets the condition value (Id 6). eBay's own suggestions still fill the category
-  dropdown without any AI call, but nothing is preselected: the AI pick is one click, and the
-  specifics need it anyway.
-- Picking a category by hand no longer fills the specifics by itself; eBay's required ones
-  show up as empty "Pflicht" rows and "Merkmale von der KI ausfüllen lassen" becomes the
-  primary button while one is empty.
-- Model and click do not race: the model choice is saved asynchronously, so every AI call
-  started from the renderer first waits for the last choice to be saved
-  (src/renderer/src/aiModelSave.ts).
-  [Gone 2026-12-02 with the model choice, Id 37.]
-- Barcode reading and eBay lookups have no model choice and stay automatic.
-- Verified 2026-12-01 in a second instance on copies of the I Robot DVD offer, every model set
-  to Sonnet in the config: for each of the four "Weiter" clicks I picked Haiku in the footer
-  and clicked at once; each call ran on Haiku (draft round recorded Haiku, log lines for the
-  category and specifics on Haiku, price and picture costs at Haiku prices), the draft round
-  left the category empty, and every page fit the window except Preis with eight comps and a
-  five-line AI reasoning, which overflows by 34 px with the layout from before this change
-  too. Resuming copies at Artikel, Kategorie & Merkmale (outdated), Preis and
-  Zusammenfassung started nothing (cost unchanged) and showed the start button with its
-  model; the Artikel and Kategorie & Merkmale buttons then ran on the model picked next to
-  them, and the outdated hint went away. An offer from before this change, resumed at
-  Artikel, showed a plain "Weiter", and Kategorie & Merkmale started nothing. Eight Haiku
-  calls in all, 0.007 USD. Not tried: clicking the Preis and Zusammenfassung start buttons
-  (the same calls as through "Weiter"), and a failed specifics fill.
+- When the step "Weiter" leads to still needs its AI result and that call is not running,
+  the button names it, moves on and starts it: "Weiter: Entwurf erstellen lassen" (no draft
+  yet), "Weiter: Kategorie und Merkmale vorschlagen lassen" (no category, or outdated),
+  "Weiter: Preis vorschlagen lassen" (no proposal), "Weiter: Bilder zusammenstellen lassen"
+  (no set for the selection, offer not on eBay). Otherwise it reads "Weiter" and only moves
+  on. Which call is due: `dueAiTask` in src/shared/ai/due.ts.
+- Every other way into a step (resuming an offer, the step bar, a failed call) starts
+  nothing; the step shows a start button for its missing result.
+- In practice "Weiter" starts the first draft and the price; the rest is usually there
+  already (Id 37).
+- Barcode reading and eBay lookups are no AI calls and run by themselves.
 
 Id: 36
 Type: use-case
-Name: Text prüfen lassen: an editorial review of description and bullets [decided 2026-12-01]
+Name: Text prüfen lassen: an editorial review of description and bullet points
 
-Reason (Jan): "The description is still redundant and not catchy. The Details-List contains
-similar bullet points, some can wrap and puts mental load on the reader." Around five bullets is
-typical but not fixed: the Carrera set has many real details, the trisuit's details were padding
-(many bullets about the fabric).
+Why: drafts were redundant and not catchy; similar bullet points put load on the reader.
 
-- Button "Text prüfen lassen" in the Artikel step. It sends the description and the bullets as
-  they stand in the fields (unsaved edits included) to the AI and shows the answer as a
-  proposal. Nothing changes before I click "Übernehmen"; "Verwerfen" (or Escape) leaves
-  everything as it was. After "Übernehmen" the fields hold the new text and stay editable.
-- In the background [changed 2026-12-01, Jan: "I don't want to wait for the review of
-  description. Do the review using opus in background. Present me the review when ready"; it
-  first opened the dialog at once with a spinner, and only "Abbrechen" was possible]: the click
-  starts the review and nothing blocks. The button reads "Text wird geprüft …" and is disabled,
-  the wizard footer shows "Textprüfung läuft …" in every step, and I can edit, correct the
-  draft or go on to other steps. The review lives in the wizard, so leaving the Artikel step does
-  not lose it; closing the wizard does (the call still finishes and is counted). When the answer
-  is there, the dialog opens by itself in whatever step I am; a failed call opens it with the
-  error. The dialog takes the focus itself, not its first button, so a key meant for a field
-  does not discard the proposal. If I changed description or bullets meanwhile, the dialog says
-  so above the columns: "Jetzt" is the text that was reviewed, and "Übernehmen" replaces my
-  newer edits too.
-  [2026-12-02, Id 37: the footer now has one status line for everything in the background,
-  "Im Hintergrund: Textprüfung, Kategorie & Merkmale, Bilder …"]
-- Starts by itself when text is there [changed 2026-12-01, Jan: "why does prüfen take so long?
-  I said: Do it in background, when text is there", then "repeat when text corrected"]: Opus
-  needed a while for a review (1,600-2,200 output tokens, thinking included), so waiting for it
-  after a click is still waiting. Every new draft round starts a review of its text right away:
-  the first draft, each "Korrigieren", a page taken over from "Online nachschlagen". A review
-  still running for an older round is dropped (its cost counts). Opening an offer that already
-  has drafts starts nothing, and nothing starts over the cost cap (Id 23). My own edits in the
-  fields start nothing; the button reviews them on demand. This is an exception to Id 35: the
-  review has no model choice, so there is nothing to confirm. Cost: about 0.03 USD per draft
-  round on Sonnet on top of the draft.
-- The proposal is a modal dialog (the Artikel page has no room left, Id 28): the current text
-  ("Jetzt") and the proposal ("Vorschlag") side by side; lines that go away or change are
-  struck through on the left, new or reworded ones marked on the right, with the count of
-  bullets on each side. Above them: the AI's note on what it changed and why, with the model
-  and the cost of the call, and, if any, remarks that do not belong in the text ("Hinweise
-  (nicht im Angebot)": facts that seem to be missing and a buyer would ask about, doubts and
-  contradictions, questions to me, suggestions for title, pictures or item specifics). The
-  review may not add facts, so "I would need to know X" goes there. The proposal is renderer
-  state only, not stored in the offer.
-- Criteria (prompt and cleanup in src/shared/ai/review.ts, tested):
-  - Description: one sentence (at most 160 characters, as in the draft) that makes a buyer want
-    the thing: what it is good for or whom it suits, not a row of properties; no repetition of
-    the title or the bullets; no advertising phrases.
-  - Bullets: only what matters for the decision; about five is usual, a bundle with many parts
-    and defects keeps ten or more, a simple item three. Similar points merged; padding dropped
-    (manufacturer marketing, commonplaces, what every such item has, what the title already
-    says such as brand and model); material and finish (fabric shares, seams, ventilation,
-    country of origin) in at most one bullet. Each bullet readable at a glance, at most about 80
-    characters, keywords, no sentences; a long one is shortened, split only into complete
-    points, never into continuation lines; every part of a bundle stays its own bullet with its
+- A review starts by itself in the background after every draft round; "Text prüfen lassen"
+  in Artikel reviews the fields as they stand, my edits included. Nothing blocks: I keep
+  working, also in other steps. A review still running for older text is dropped (its cost
+  counts). Opening an offer starts nothing.
+- When the answer is there, a dialog opens by itself in whatever step I am: the current text
+  and the proposal side by side, changed lines marked, the count of bullet points on each
+  side, the AI's note on what it changed, model and cost, and remarks that do not belong in
+  the text ("Hinweise (nicht im Angebot)": missing facts a buyer would ask about, doubts,
+  questions to me). Nothing changes before "Übernehmen"; "Verwerfen" or Escape leaves
+  everything as it was. If I changed the text meanwhile, the dialog says so. The proposal is
+  not stored in the offer.
+- Text only, no pictures: it may not add facts, so it does not need them. It gets
+  identification, title, eBay's condition value, my condition text, the item specifics (to
+  judge repetition), description and bullet points.
+- Criteria (prompt and cleanup in src/shared/ai/review.ts):
+  - Description: one sentence, at most 160 characters, that makes a buyer want the thing; no
+    repetition of title or bullet points; no advertising phrases.
+  - Bullet points: only what matters for the decision; about five is usual, a bundle keeps
+    ten or more, a simple item three. Similar points merged, padding dropped, material and
+    finish in at most one point. Each readable at a glance, about 80 characters at most,
+    keywords, no continuation lines; every part of a bundle stays its own point with its
     count.
-  - Never adds a fact (not from the model's knowledge, not from the item specifics) and never
-    drops what a buyer must know: defects, wear, missing parts, size, what is included with
-    counts, compatibility, important dimensions.
-  - Condition said once (Id 6): what my condition text says is not repeated; a bullet
-    "Zustand: …" stays where it is, since the listing puts my text there. Without a condition
-    text all statements about the condition stay.
-  - Defects are never softened ("deutlich", "stark", "defekt" stay).
-  - The lines the app adds itself (Lieferumfang, private sale) are dropped if the answer
-    repeats them.
-- eBay's own rules [added 2026-12-01, Jan: "It needs to review german"]: the prompt carries
-  eBay's sentences on the description verbatim in German (EBAY_GUIDANCE), marked as eBay's
-  text, copied 2026-12-01 from https://www.ebay.de/help/selling/listings/ein-angebot-erstellen?id=4105
-  (sections Artikelbeschreibung, Artikelzustand, Kurzbeschreibung für Mobilgeräte) and
-  https://www.ebay.de/help/policies/listing-policies/grundsatz-zur-artikelbeschreibung?id=4372.
-  Neither page says anything about the number of bullets, the length of a description or
-  bullets versus prose. My criteria above are the main rules: eBay's "vollständige Sätze" apply
-  to the description sentence, the bullets stay short; "keine Unklarheiten" means nothing a
-  buyer must know is missing, not more bullets; what wording cannot fix (a condition worded
-  differently in the title, an unclear scope of delivery, a symbol in the title) goes into the
-  remarks. eBay's English seller centre ("a detailed description that excites potential
-  buyers") is not in the prompt; the "catchy" criterion covers it.
-- Text only, no pictures: the review may not add facts, so it does not need them, and pictures
-  are most of a draft's cost. It gets identification, title, eBay's condition value, my
-  condition text, the item specifics (only to judge repetition), description and bullets.
-- Model: always Sonnet (REVIEW_MODEL in src/shared/ai/review.ts) [changed 2026-12-01, was the
-  Artikel step's choice, Id 33 task "draft", then always Opus; Jan: "use sonnet for review"]:
-  Haiku dropped facts and split bullets (measured below); Sonnet costs half of Opus, about
-  0.03 USD per review, and a review now runs after every draft round. Sonnet's reviews are not
-  measured yet: the runs below are Opus and Haiku. The Artikel step's model line reads "KI-Modell
-  für den Entwurf" again. Effort "medium", as for the draft. The cost cap (Id 23) is checked
-  first; the call's cost is added to the offer at Sonnet prices.
-  [2026-12-02, Id 37: REVIEW_MODEL is gone; the model is the task `review` in config.json,
-  default Sonnet, and the button's tooltip names the configured model.]
-- Measured 2026-12-01 in a second instance on copies of the trisuit and the Carrera set, with
-  the final prompt (one run per model): Opus 4,900-5,200 input and 1,600-2,200 output tokens,
-  0.05-0.07 USD per review (eBay's text added about 1,000 input tokens and the remarks some
-  output); Haiku the same input and 3,000-3,500 output, about 0.002 USD.
-  - Trisuit, Opus: 15 bullets to 7, the six bullets on fabric, seams, ventilation and origin
-    merged into one, brand and model dropped (in the title), the condition repetition left the
-    description. Remarks: measurements for the size, seat pad yes or no, any pilling or stains,
-    a picture of the label. Haiku kept 9 bullets (ventilation and material still separate).
-  - Carrera set, Opus: 8 bullets to 9, every part, number and count kept, the damaged boxes
-    moved from the description into a bullet of their own (my condition text does not say it),
-    "deutlich" kept; the two base-set bullets stay long (about 110 characters) because their
-    contents are kept, which the remarks point out. Remarks: which parts are missing and what is
-    defect, whether the trafo, controllers and cars work, whether the blue car's chassis is
-    included. Haiku kept the facts too but split contents and the fourth car into continuation
-    lines ("Dazu blaue Limousine …") and dropped "(Karton)" of one track; in an earlier run it
-    dropped the damaged boxes. So the proposal needs reading before "Übernehmen", especially on
-    Haiku.
-  - Tuning: the first prompt left material, seams and ventilation as four bullets and split long
-    Carrera bullets into "Darin: …" fragments (16 bullets); one run dropped "deutlich" from the
-    damaged boxes. The rules on material, on splitting and on softening came from that.
-  - In the window: no AI call when the Artikel step opens an offer with a draft; the proposal
-    appears without changing the fields, remarks shown above it; Verwerfen, Abbrechen and Escape leave them as they
-    were; Übernehmen replaces description and bullets, saved; the cost counter rose by the
-    model's price; the page and the dialog fit the window (1085x1098 and the 1000x980 start
-    size). The Carrera Artikel page does not fit at 1000x980 with or without this change
-    (966 px for 952; the longer model label adds a second line there, as "(letzte: Opus)" in the
-    cost line already does for every newer offer).
-- Mild wording the review adds to the description is fine [Jan, 2026-12-01]: on Opus it wrote
-  "für Bastler und Sammler" and "gut tragen lässt", which the old text did not say. Such words
-  make the sentence catchy and are no facts about the item; the rule "never add facts" stays
-  for everything a buyer could hold me to (parts, sizes, condition, function).
-- Not changed: the draft prompt still asks for every detail in the bullets and for the bullets
-  to repeat the description, which is where much of the redundancy comes from.
+  - Never adds a fact and never drops what a buyer must know (defects, wear, missing parts,
+    size, what is included with counts, compatibility). Defects are never softened.
+  - The condition is said once (Id 6): what my condition text says is not repeated.
+  - The lines the app adds itself (Lieferumfang, private sale) are dropped if repeated.
+- Mild wording the review adds on its own ("für Bastler und Sammler") is fine with me: it
+  is no fact a buyer could hold me to. The prompt does not ask for it.
+- The prompt carries eBay's own German sentences on descriptions verbatim (copied 2026-12-01
+  from ebay.de help pages id=4105 and id=4372); my criteria above are the main rules.
 
 Id: 37
 Type: use-case
-Name: Faster wizard without losing quality: models from the config, AI calls in the background [decided 2026-12-02]
+Name: Fast wizard without losing quality: models from the config, AI calls in the background
 
-Reason: Jan asked how to speed the wizard up: fixed models per task from the config file instead
-of radio buttons, calls in parallel or in the background, and whether batching helps. Then the
-constraint: "Do not sacrifice quality / accuracy for speed. It is fine to spend time on the
-pictures."
+Rule: speed never costs quality. Time is won by running calls in the background and side by
+side and by fast mode of the same model, not by a weaker model, less effort or a shorter
+prompt. Measurements per model and task: docs/spikes/ai-latency.md.
 
-- Measured 2026-12-02 with curl against the real API, the app's own prompts and schemas, four
-  real offers (LED bars and jigsaw 5 pictures, trisuit 7, SNES bundle 16), one or two runs each
-  (docs/spikes/ai-latency.md, with the script and how to repeat it):
-  - Waiting before, for a 5-picture offer, in four blocks: draft 12-18 s (Opus, plus about 2 s
-    barcode reading before it), category and specifics about 7 s (two AI calls of 2-4 s plus
-    eBay), price about 8 s (4-5 Browse searches one after the other of about 0.8 s each, a
-    condition lookup, then 3.5-4.5 s AI), picture set 6-13 s. The 16-picture bundle: draft
-    31 s, picture set 39 s.
-  - Draft (effort medium): Opus 5.5 11.6-31 s, Opus 5.5 in fast mode (`speed: "fast"`, the same
-    model) 4.5-16 s, Sonnet 5.5 8-15 s. Sonnet was worse: it did not recognise the speed skating
-    suit (Opus did), put the trisuit's zipper on the back (it is on the front), left the model
-    number PT120701 out of the jigsaw's title, and its sizes were off (LED bars 50x17x8 cm for a
-    box that says 32.5 cm). So: Opus, fast mode.
-  - Picture set (effort medium): Opus 5.6-39 s, Opus fast 4.3-17.5 s, Sonnet 4-12 s. Sonnet
-    turned 5 of 16 bundle pictures and 2 of 7 trisuit pictures wrong (Opus's 270 degrees are
-    right, checked on the pictures). So: Opus, in the background, standard speed.
-  - Category pick, specifics fill, price (effort low): 2-4.5 s on every model; thinking on or
-    off makes no reliable difference. Haiku (and Sonnet without thinking) picked another
-    category for the LED bars. Nothing to gain below Opus. Opus fast: price 2.0-3.3 s instead of
-    3.6-4.5 s.
-  - Text review (effort medium): Sonnet about 6 s, Opus 18 s. Stays on Sonnet (Id 36); it runs
-    in the background.
-  - eBay: category suggestions about 0.5 s, the specifics of a category 0.5-0.9 s, a Browse
-    search about 0.8 s.
-- Rejected:
-  - Batching calls: (1) the links of the chain need something between them (category pick ->
-    eBay's specifics of that category -> fill; my condition text -> price); (2) an answer is
-    generated token by token, so two parallel requests finish sooner than one request that
-    writes both answers; merging draft and picture set would roughly double the one wait that
-    cannot be avoided; (3) one prompt with the specifics lists of up to 20 candidate categories
-    (2,000-8,000 tokens each) would cost more and risks quality.
-  - Moving Zustand before Kategorie & Merkmale, so the price could run in the background: a
-    category change resets the condition (Id 6), for a gain of about 3 s.
-  - Cheaper models (quality, above), streaming, prompt caching, a prefetch cache for comps.
-- Built:
-  - Models from the config (replaces the radio buttons of Id 33): config.json (userData, on the
-    Mac ~/Library/Application Support/ebay-sell/config.json) has `models` with one model per
-    task: draft, details (category and specifics), price, pictures, review. Allowed:
-    claude-opus-5-5, claude-opus-5-5-fast, claude-sonnet-5-5, claude-haiku-5-5; missing or
-    unknown values are the task's default: draft and price claude-opus-5-5-fast, details and
-    pictures claude-opus-5-5, review claude-sonnet-5-5. Efforts unchanged (draft, pictures,
-    review medium; category, specifics, price low). The old key `aiModels` (my radio button
-    clicks) is dropped when the file is read, so the new defaults apply; the app writes the
-    file back on start, so the five values are there to edit. The file is read on every AI
-    call, so an edit counts from the next call without a restart. `claude-opus-5-5-fast` is an
-    id of the app: sent as model claude-opus-5-5 with `speed: "fast"` (no beta header on Opus
-    5.5; the answer's `usage.speed` says "fast"), priced 8 / 40 USD per million tokens (cache
-    write 10, read 0.4), mapped in one place for all six AI calls (src/shared/ai/models.ts
-    `apiModelParams`, src/main/ai/client.ts). The wizard shows the label "Opus schnell" for
-    the model of the last draft round. Each call logs "ai <task> <model> <seconds> s <input>
-    <output>". README says where the file is and what goes in it.
-  - Nothing overwrites anything: the main process no longer saves the offer after an AI call.
-    Every call (draft round incl. "Übernehmen" from the research window, category and
-    specifics, specifics fill, price, picture set, text review) returns an outcome: what the AI
-    and eBay produced plus the cost of that call. The renderer applies it with a pure function
-    (src/shared/ai/outcomes.ts, tested) to the offer as it stands when the answer comes and
-    saves it the normal way; costs are added, never set. A category and specifics result for an
-    older draft round, or against a category I picked myself meanwhile, only adds its cost; it
-    carries the round it was computed for, which becomes `detailsForRound`. Saves of one offer
-    run one after the other and a read waits for them (src/main/store.ts), so a call started
-    right after a change reads that change; in the renderer an older save's answer no longer
-    replaces a newer state (App.tsx). Listing and Kleinanzeigen still save from the main process.
-  - In the background, side by side: after every new draft round (first draft, Korrigieren,
-    "Übernehmen") category and specifics start at once, and the picture set when the selection
-    has none, next to the text review (Id 36); only for offers that can be listed and under the
-    cost cap (Id 23). Opening an offer that has drafts starts nothing. The run state of the
-    steps' calls lives in the wizard (src/renderer/src/hooks/useAiCalls.ts): a step entered
-    while its call runs shows its busy notice and starts nothing; its buttons repeat the call
-    through the same state; a failed background call shows its error only in its step.
-    "Weiter" names and starts the next step's call only when it is due and not running (Id 35,
-    without the model choice); the first draft and the price keep starting that way.
-  - One status line in the footer (Ids 25, 28): "Im Hintergrund: Textprüfung, Kategorie &
-    Merkmale, Bilder …" with the spinner, cut off rather than wrapped; a call is left out while
-    its own step shows it.
-  - Price: comps searched in parallel (Id 7, src/shared/comps.ts `findComps`, tested), the
-    condition lookup next to them.
-  - Draft round: the barcodes (Id 31) are read while the pictures are downscaled for the AI,
-    at most 4 pictures at a time (one offer has 34), and several EANs are looked up at once.
-- Expected effect: waiting for a 5-picture offer goes from about 35-48 s in four blocks to
-  about 5-7 s for the draft plus about 3-4 s for the price; category, specifics and pictures are
-  ready when I get to their step. Cost: fast mode doubles the price of the draft and the price
-  call, about 7-9 cents more per one-round offer (about 25 instead of 17 cents with my previous
-  settings).
-- Verified 2026-12-02 in a second instance on a copy of my data folder (Electron's
-  --user-data-dir; the copy's config.json was rewritten with `models` and without `aiModels`,
-  mine untouched), against production eBay (read-only lookups), driven over the DevTools
-  protocol, window 1085x870:
-  - New offer from the five Casalux pictures, "Weiter: Entwurf erstellen lassen": the draft was
-    in the fields 8.6 s after the click (draft call 6.1 s on Opus fast, the rest downscaling,
-    barcode and EAN lookup; EAN found). At once the footer read "Im Hintergrund: Textprüfung,
-    Kategorie & Merkmale, Bilder …"; review 6.6 s (Sonnet), category 2.3 s and specifics 3.9 s
-    (Opus), picture set 11.0 s (Opus); all done 20.2 s after the click. A title typed while
-    they ran was kept; the cost was the sum of the five calls (0.247 USD).
-  - Kategorie & Merkmale was ready on arrival (category, required "Produktart" filled), plain
-    "Weiter". Zustand -> "Weiter: Preis vorschlagen lassen": 3.8 s (comps 1.1 s, price 2.6 s on
-    Opus fast). Versand -> Zusammenfassung with plain "Weiter", the set already there.
-  - Leaving the Zusammenfassung while "Neu vorschlagen" ran: the footer showed "Bilder",
-    coming back showed the busy notice, and only one call ran.
-  - A correction round: draft 6.3 s, then review and category and specifics in the background
-    (the set for the unchanged selection did not start again), all done 15.5 s after the click.
-    With `models` edited in the file meanwhile, category and specifics ran on Haiku and "Preis
-    neu vorschlagen lassen" on Sonnet, without a restart.
-  - "Übernehmen" from the research window (a Google results page): the Artikel step showed its
-    notices, the third round was applied in the main window 7.2 s later and category, specifics
-    and review followed by themselves (17.9 s in all).
-  - Opening the offer again started nothing. Every page fit at 1085x870; at the start size
-    1000x980 (emulated) all pages fit except Preis with eight comps and a long reasoning
-    (997 px for 952, as noted in Id 35 before this change) and Bilder with about 200 older
-    pictures shown; the footer with three calls stays one line at 1000 px.
-- Not verified: a failed background call (its error in the step), the cost cap stopping the
-  background calls, a bundle with many pictures in the running app (the 4-at-a-time barcode
-  reading), and the speed on a slower network.
+- Models: config.json has `models` with one model per task; missing or unknown values are
+  the default. The file is read on every AI call (an edit counts from the next call) and the
+  app writes the five values into it on start.
+    draft     claude-opus-5-5-fast   effort medium   I wait for it
+    details   claude-opus-5-5        effort low      category pick and specifics fill
+    price     claude-opus-5-5-fast   effort low      I wait for it
+    pictures  claude-opus-5-5        effort medium   background; Sonnet turned pictures wrong
+    review    claude-sonnet-5-5      effort medium   background; Haiku dropped facts
+  Allowed: claude-opus-5-5, claude-opus-5-5-fast, claude-sonnet-5-5, claude-haiku-5-5.
+  `claude-opus-5-5-fast` is an id of the app: sent as claude-opus-5-5 with `speed: "fast"`,
+  at twice the price. Sonnet's drafts were worse than Opus's (wrong identification, wrong
+  details, weaker sizes).
+- In the background, side by side: after every new draft round (first draft, Korrigieren,
+  "Übernehmen", "↻ Entwurf neu") category and specifics start at once, and the picture set
+  when the selection has none, only for offers that can still be listed and under the cost
+  cap (Id 23). The text review (Id 36) starts next to them, under the cost cap. Opening an
+  offer starts nothing.
+- The run state of these calls lives in the wizard, not in the steps: a step entered while
+  its call runs shows its busy notice and starts nothing; its buttons repeat the call
+  through the same state; a failed background call shows its error in its step.
+- One status line in the footer: "Im Hintergrund: Textprüfung, Kategorie & Merkmale, Bilder
+  …", cut off rather than wrapped; a step's call is left out while its own step shows it
+  (the text review is always listed).
+- Nothing overwrites anything: the main process does not save the offer after an AI call.
+  Every call returns an outcome (what the AI and eBay produced plus the cost); the renderer
+  applies it with a pure function (src/shared/ai/outcomes.ts) to the offer as it stands when
+  the answer comes. Costs are added, never set. A category result for an older draft round,
+  or against a category I picked meanwhile, only adds its cost. Listing and Kleinanzeigen
+  still save from the main process.
+- Price: the comps searches run in parallel (Id 7), the condition lookup next to them.
+- Rejected: batching several tasks into one request (the tasks depend on each other's
+  results and one long answer takes longer than two parallel ones), cheaper models,
+  streaming, prompt caching, moving Zustand before Kategorie & Merkmale.
 
 Id: 38
 Type: use-case
-Name: Step bar jumps to every reachable step; one refresh per AI step [decided 2026-12-02]
+Name: Step bar jumps to every reachable step; one refresh per AI step
 
-Reason (Jan): "small ux-bugs: in the saw article: I cannot jump to a tab, although everything is
-filled out? how to regenerate a page? ... add a refresh button that repeats all AI generated
-calls for a screen".
-
-- Step bar (changes Id 3): a page is clickable when every page before it is complete, i.e. when
-  "Weiter" would go on from each of them. One rule for both (src/shared/steps.ts `stepMissing`,
-  `stepBlockedBy`, tested). Clickable pages are link-coloured, the current one filled, the
-  others grey and plain text with a hover note on what is missing first ("Erst im Schritt
-  „Zustand“ den Zustand wählen"). Jumping starts no AI call, as resuming does; a page whose
-  result is missing shows its own start button. Before, only pages before the current one were
-  clickable: the finished saw offer, resumed on Artikel, needed five "Weiter".
-- Refresh: one button in the wizard footer, next to "Schließen" (no page height, Id 28), on
-  every page with AI results: "↻ Entwurf neu" (Artikel), "↻ Kategorie & Merkmale neu", "↻ Preis
-  neu", "↻ Bilder neu" (Zusammenfassung, only while the offer can be listed). The tooltip says
-  in German which calls it repeats. It repeats all AI calls of that page through the wizard's
-  run state (Id 37), so it never runs next to a background call of the same kind: disabled while
-  that call runs, over the cost cap (Id 23, the tooltip says so) and without what the call needs
-  (pictures, a title). Bilder, Zustand and Versand have none.
-  - Artikel: a new draft round from the same pictures without a correction; review, category and
-    specifics and, if due, the picture set follow as after every round (Id 37). The round asks
-    with a neutral turn ("Erstelle den Entwurf bitte noch einmal neu, aus denselben Fotos und
-    nach denselben Regeln. Frühere Korrekturen des Verkäufers gelten weiter."); without it the
-    conversation ended on the last draft, which the API rejects. If I changed title,
-    description or bullets since the last round (by hand or by taking over the review), it asks
-    first: "Du hast Titel, Beschreibung oder Stichpunkte seit dem letzten Entwurf geändert. Der
-    neue Entwurf ersetzt sie. Trotzdem neu erstellen?" (Id 25, error prevention); untouched
-    fields, no question (src/shared/ai/draft.ts `textEditedSinceDraft`, tested).
-  - Kategorie & Merkmale: category proposal plus specifics; a category I picked myself still
-    wins, then only its specifics are filled.
-  - Preis: comps plus proposal; prices I set stay.
-  - Zusammenfassung: the picture set.
-  - Removed as duplicates: "Preis neu vorschlagen lassen" (Preis) and "Neu vorschlagen"
-    (Zusammenfassung). Kept: "Korrigieren", "Text prüfen lassen", "Merkmale von der KI ausfüllen
-    lassen" (specifics only), and the start buttons when a result is missing or a call failed.
-- Draft conversation fixed (Id 19): built in src/shared/ai/draft.ts `draftMessages` (tested):
-  pictures and task, then per earlier round the turn that asked for it and the draft it
-  produced, then the new request; it always ends on a user turn.
-- Verified 2026-12-02 in a second instance on a copy of my data folder (production eBay,
-  read-only), on the saw offer resumed on Artikel: every later page was clickable, a jump to
-  the Zusammenfassung started no call. Refresh: Bilder neu 5.3 s (Opus), Preis neu 3.7 s (comps
-  1.3 s, Opus fast 2.3 s), Kategorie & Merkmale neu 4.5 s (Opus), each disabled while it ran.
-  Entwurf neu with untouched fields: no question, a new round (Opus fast 6.6 s) and the
-  background calls after it; after editing the title: the question, "Abbrechen" left the edit
-  and started nothing, "OK" made a new round whose conversation held the earlier refresh round
-  (input tokens 9,474 -> 10,562), accepted by the API. A new offer shows the later pages grey
-  with "Erst im Schritt „Bilder“ Bilder auswählen". Every page except Bilder fits at 1000x980
-  and 1085x870 (emulated); Bilder with 20 pictures needs 1061 px at 1000x980 and 994 px at
-  1085x870, unchanged by this work. The confirmation was answered by a stand-in for the
-  browser's dialog, not clicked in the real one.
+- Step bar: a page is clickable when every page before it is complete, i.e. when "Weiter"
+  would go on from each of them; also pages after the current one. One rule for both
+  (src/shared/steps.ts). Clickable pages are link-coloured, the current one filled, the
+  others grey with a hover note on what is missing first ("Erst im Schritt „Zustand“ den
+  Zustand wählen"). Jumping starts no AI call (Id 35).
+- Refresh: one button in the wizard footer on every page with AI results; it repeats all AI
+  calls of that page and the tooltip says which: "↻ Entwurf neu" (Artikel), "↻ Kategorie &
+  Merkmale neu", "↻ Preis neu", "↻ Bilder neu" (Zusammenfassung, while the offer can be
+  listed). Disabled while that call runs, over the cost cap and without what the call needs.
+  - Entwurf neu: a new round from the same pictures; earlier corrections still count. If I
+    changed title, description or bullet points since the last round, it asks first, because
+    the new draft replaces them.
+  - Kategorie & Merkmale neu: a category I picked myself stays; then only its specifics are
+    filled.
+  - Preis neu: comps and proposal; prices I set stay.
+- Beside it stay "Korrigieren", "Text prüfen lassen", "Merkmale von der KI ausfüllen lassen"
+  and the start buttons for a missing result.

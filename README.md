@@ -1,74 +1,87 @@
 # SSF - sell. stuff. fast.
 
-Electron app to sell old personal stuff on eBay Germany with minimum effort (repo id `ebay-sell`).
-Requirements and decisions: `docs/reqs.txt`. Working conventions: `CLAUDE.md`.
+Electron app to sell old personal stuff on eBay Germany with minimum effort (repo id
+`ebay-sell`). What the app must do and why: `docs/reqs.txt`. Working conventions: `CLAUDE.md`.
 
-Setup: copy `.env.example` to `.env` and fill in the Anthropic and eBay keys (the app reads
-`.env` from the project folder in development; the packaged app takes the same keys under
-Einstellungen > Schlüssel and keeps them in the keychain; if a key is missing the app asks for it
-there on start and says where to find it). Then in Einstellungen: "Bei eBay anmelden…" (eBay's
-login in a window, once; with a passkey use "Im Browser anmelden (Passkey)…" and paste the
-address of eBay's confirmation page back), enter PLZ and Ort, and optionally the URL of a
-LanguageTool server for spellchecking (click a wavy-underlined word for suggestions).
-
-Pictures from the iPhone: in the Bilder step click "Handy verbinden" and scan the QR code with
-the iPhone camera once, then put the page on the home screen (Safari > Teilen > Zum
-Home-Bildschirm). iPhone and Mac must be in the same Wi-Fi. On the page, "Foto aufnehmen" or
-"Aus Mediathek wählen" sends each picture straight to the Mac (port 47853, stored in
-`phone-uploads` in the app's data folder); with an offer open on the Bilder step it is selected
-for that offer at once. With the macOS firewall on, macOS may ask on the first start whether SSF
-(in development: Electron) may accept incoming connections: allow it, otherwise the phone cannot
-connect. Not yet tried with a real iPhone (docs/reqs.txt Id 29).
-
-Optionally SSF also shows a picture folder on the Mac (Einstellungen > Bilder):
-"iCloud-Fotos verwenden" takes the Photos library of the Mac (needs iCloud Photos with
-"Originale auf diesen Mac laden" in Photos > Einstellungen > iCloud); "Anderen Ordner wählen…"
-takes any other folder the iPhone pictures are uploaded to. Subfolders are included; new pictures
-appear while the app runs. `pnpm dev` talks to the eBay sandbox unless `EBAY_ENV=production` is set (`./run` does that); the packaged app
-(`pnpm build:mac`) talks to the real ebay.de. eBay login for the sandbox: `sh docs/spikes/ebay-auth.sh` (see the script header).
+## Run
 
 ```sh
 pnpm install
-pnpm dev        # run the app
-./run           # run the app against the real ebay.de (./run sandbox = pnpm dev)
-pnpm test       # unit tests (Vitest)
-pnpm check      # lint + typecheck + test
-pnpm build:mac  # package for macOS
+./run           # the app against the real ebay.de; output goes to log.txt
+./run sandbox   # against the eBay sandbox (same as pnpm dev)
+pnpm check      # lint + typecheck + unit tests
+pnpm build:mac  # package for macOS (talks to the real ebay.de)
 ```
 
-Wizard steps: Bilder (select pictures generously, click order = picture order) -> Artikel (the
-app reads a product barcode off the pictures if there is one and looks the EAN up on eBay; the AI
-identifies the item and drafts title, bullet points and description; correct it with free-text
-feedback, or look the item up in the research window and hand the product page to the AI; "Text
-prüfen lassen" has the AI propose a tighter description and bullet points, which replace yours
-only on "Übernehmen") -> Kategorie & Merkmale (the AI picks the eBay category and fills eBay's
-item specifics) -> Zustand -> Preis (auction with optional Sofort-Kaufen, or a fixed price that
-takes Preisvorschläge) -> Versand ->
-Zusammenfassung (the AI proposes the set of pictures for eBay: cut to the article, upright,
-without look-alikes; "Bei eBay anlegen" creates the listing scheduled 21 days ahead; review it
-on eBay, then "Jetzt online stellen" or "Verwerfen"). After every draft (the first one, each
-correction, a page taken over from the research window) the category and item specifics, the set
-of pictures and the text review start by themselves in the background, side by side; the footer
-says what runs ("Im Hintergrund: …"), and their steps are ready when you get there. When the next
-step still needs an AI call that is not running, "Weiter" names it, moves on and starts it (e.g.
-"Weiter: Entwurf erstellen lassen", "Weiter: Preis vorschlagen lassen").
+## Setup, once
 
-AI models: which model does what is set in the settings file, not in the wizard. On macOS it is
-`~/Library/Application Support/ebay-sell/config.json` (where `./run` and `pnpm dev` keep their
-data; a packaged app from `pnpm build:mac` uses `…/Application Support/SSF/`), key `models`, one entry per task: `draft` (identification,
-title and text, every correction round), `details` (eBay category and item specifics), `price`
-(the price proposal), `pictures` (the set of pictures for eBay) and `review` ("Text prüfen
-lassen"). Allowed values: `claude-opus-5-5`, `claude-opus-5-5-fast` (the same model in fast
-mode, faster at twice the price), `claude-sonnet-5-5`, `claude-haiku-5-5`. A missing or unknown
-value is the default (draft and price `claude-opus-5-5-fast`, details and pictures
-`claude-opus-5-5`, review `claude-sonnet-5-5`; why: docs/reqs.txt Id 37). The file is read on
-every AI call, so an edit counts from the next call on; the app writes the five values into it
-on start.
+1. **Keys.** Copy `.env.example` to `.env` and fill in the Anthropic key and the eBay keyset
+   (the comments there say where to get them). The packaged app takes the same keys under
+   Einstellungen > Schlüssel and keeps them in the keychain. If a key is missing, the app
+   starts in Einstellungen and says which one and where to find it.
+2. **eBay login.** Einstellungen > "Bei eBay anmelden…" (eBay's login in a window). With a
+   passkey use "Im Browser anmelden (Passkey)…" and paste the address of eBay's confirmation
+   page back. For the sandbox: `sh docs/spikes/ebay-auth.sh` (see the script header).
+3. **PLZ and Ort** in Einstellungen; every listing carries them.
+4. **Phone.** On the Bilder step click "Handy verbinden", scan the QR code with the iPhone
+   camera and put the page on the home screen (Safari > Teilen > Zum Home-Bildschirm). iPhone
+   and Mac must be in the same Wi-Fi. If macOS asks whether SSF (in development: Electron)
+   may accept incoming connections, allow it.
 
-Things that cannot be shipped go to Kleinanzeigen instead: "Bei Kleinanzeigen einstellen …" in
-the Zusammenfassung opens Kleinanzeigen's own form in a window (log in there once), fills it
-from the offer as pickup only, and leaves the final click on "Anzeige aufgeben" to you.
+Optional, all in Einstellungen:
 
-`test-pictures/` holds real photos of a tricky item for trying the identification step: point
-the picture folder at it in Einstellungen. It is a Skylar speed skating suit (Eisschnelllauf),
-which the AI does not recognise from the pictures alone.
+- **Picture folder**: "iCloud-Fotos verwenden" shows the Photos library of the Mac (needs
+  "Originale auf diesen Mac laden" in Photos > Einstellungen > iCloud), "Anderen Ordner
+  wählen…" any other folder. Subfolders are included, new pictures appear while the app runs.
+- **Spellcheck**: the URL of a LanguageTool server; click an underlined word for suggestions.
+- **Kleinanzeigen**: "Bei Kleinanzeigen anmelden…".
+
+## Selling one thing
+
+On the phone page, "Foto aufnehmen" or "Aus Mediathek wählen" sends each picture straight to
+the Mac; with an offer open on Bilder it is selected for that offer at once. Then the wizard:
+
+1. **Bilder**: select what belongs to the offer, generously.
+2. **Artikel**: the AI identifies the item (a barcode on a picture helps) and drafts title,
+   description and bullet points. Correct it with a line of feedback, or hand it a product
+   page with "Online nachschlagen".
+3. **Kategorie & Merkmale**: the AI picks the eBay category and fills eBay's item specifics.
+4. **Zustand**: eBay's condition value and your own words, which go into the listing verbatim.
+5. **Preis**: comparable listings and a price proposal; auction with optional Sofort-Kaufen,
+   or a fixed price that takes Preisvorschläge.
+6. **Versand**: shipping options (DHL, Hermes, pickup) and the day you can get to the post
+   office.
+7. **Zusammenfassung**: the pictures the AI put together for eBay and everything else that
+   goes out. "Bei eBay anlegen" creates the listing scheduled 21 days ahead; review it on
+   eBay, then "Jetzt online stellen" or "Verwerfen".
+
+After every draft, category and specifics, the pictures and a text review run by themselves
+in the background; the footer says what runs. When the next step still needs an AI call,
+"Weiter" names it and starts it. "↻ … neu" in the footer repeats a step's AI calls.
+
+Things that cannot be shipped go to Kleinanzeigen instead: "Bei Kleinanzeigen einstellen …"
+on the Zusammenfassung opens their form in a window, fills it as pickup only and leaves the
+click on "Anzeige aufgeben" to you.
+
+## AI models
+
+Which model does what is set in the settings file, key `models`, not in the app:
+`~/Library/Application Support/ebay-sell/config.json` for `./run` and `pnpm dev`,
+`…/Application Support/SSF/config.json` for the packaged app. The file is read on every AI
+call, so an edit counts at once.
+
+| Task       | Does                                 | Default                |
+| ---------- | ------------------------------------ | ---------------------- |
+| `draft`    | identification and text, every round | `claude-opus-5-5-fast` |
+| `details`  | eBay category and item specifics     | `claude-opus-5-5`      |
+| `price`    | the price proposal                   | `claude-opus-5-5-fast` |
+| `pictures` | the set of pictures for eBay         | `claude-opus-5-5`      |
+| `review`   | "Text prüfen lassen"                 | `claude-sonnet-5-5`    |
+
+Allowed: `claude-opus-5-5`, `claude-opus-5-5-fast` (the same model in fast mode, at twice the
+price), `claude-sonnet-5-5`, `claude-haiku-5-5`. Why these defaults: `docs/reqs.txt` Id 37.
+
+## Test pictures
+
+`test-pictures/` holds photos of a tricky item (a Skylar speed skating suit) for trying the
+identification: point the picture folder at it in Einstellungen.
