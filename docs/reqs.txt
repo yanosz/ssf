@@ -638,6 +638,10 @@ Name: Correct the AI draft with feedback [decided 2026-10-27]
   other fields are kept where possible.
 - Feedback can be given repeatedly. Each round stays in the offer's history so the context is
   available for the next round and I can see what changed.
+  [Fixed 2026-12-02, Id 38: the replay was off by one. Each stored round was replayed as its
+  draft followed by the correction that had produced it, so the AI read draft 0, draft 1,
+  "Korrektur 1", draft 2, ... Now the correction (or the page) comes before the draft it
+  produced; a round without either is replayed with a neutral "anew" request.]
 - Same model and prompt module as Id 5 and Id 13; feedback is an additional conversation turn,
   not a new prompt from scratch.
 
@@ -1534,3 +1538,57 @@ pictures."
 - Not verified: a failed background call (its error in the step), the cost cap stopping the
   background calls, a bundle with many pictures in the running app (the 4-at-a-time barcode
   reading), and the speed on a slower network.
+
+Id: 38
+Type: use-case
+Name: Step bar jumps to every reachable step; one refresh per AI step [decided 2026-12-02]
+
+Reason (Jan): "small ux-bugs: in the saw article: I cannot jump to a tab, although everything is
+filled out? how to regenerate a page? ... add a refresh button that repeats all AI generated
+calls for a screen".
+
+- Step bar (changes Id 3): a page is clickable when every page before it is complete, i.e. when
+  "Weiter" would go on from each of them. One rule for both (src/shared/steps.ts `stepMissing`,
+  `stepBlockedBy`, tested). Clickable pages are link-coloured, the current one filled, the
+  others grey and plain text with a hover note on what is missing first ("Erst im Schritt
+  „Zustand“ den Zustand wählen"). Jumping starts no AI call, as resuming does; a page whose
+  result is missing shows its own start button. Before, only pages before the current one were
+  clickable: the finished saw offer, resumed on Artikel, needed five "Weiter".
+- Refresh: one button in the wizard footer, next to "Schließen" (no page height, Id 28), on
+  every page with AI results: "↻ Entwurf neu" (Artikel), "↻ Kategorie & Merkmale neu", "↻ Preis
+  neu", "↻ Bilder neu" (Zusammenfassung, only while the offer can be listed). The tooltip says
+  in German which calls it repeats. It repeats all AI calls of that page through the wizard's
+  run state (Id 37), so it never runs next to a background call of the same kind: disabled while
+  that call runs, over the cost cap (Id 23, the tooltip says so) and without what the call needs
+  (pictures, a title). Bilder, Zustand and Versand have none.
+  - Artikel: a new draft round from the same pictures without a correction; review, category and
+    specifics and, if due, the picture set follow as after every round (Id 37). The round asks
+    with a neutral turn ("Erstelle den Entwurf bitte noch einmal neu, aus denselben Fotos und
+    nach denselben Regeln. Frühere Korrekturen des Verkäufers gelten weiter."); without it the
+    conversation ended on the last draft, which the API rejects. If I changed title,
+    description or bullets since the last round (by hand or by taking over the review), it asks
+    first: "Du hast Titel, Beschreibung oder Stichpunkte seit dem letzten Entwurf geändert. Der
+    neue Entwurf ersetzt sie. Trotzdem neu erstellen?" (Id 25, error prevention); untouched
+    fields, no question (src/shared/ai/draft.ts `textEditedSinceDraft`, tested).
+  - Kategorie & Merkmale: category proposal plus specifics; a category I picked myself still
+    wins, then only its specifics are filled.
+  - Preis: comps plus proposal; prices I set stay.
+  - Zusammenfassung: the picture set.
+  - Removed as duplicates: "Preis neu vorschlagen lassen" (Preis) and "Neu vorschlagen"
+    (Zusammenfassung). Kept: "Korrigieren", "Text prüfen lassen", "Merkmale von der KI ausfüllen
+    lassen" (specifics only), and the start buttons when a result is missing or a call failed.
+- Draft conversation fixed (Id 19): built in src/shared/ai/draft.ts `draftMessages` (tested):
+  pictures and task, then per earlier round the turn that asked for it and the draft it
+  produced, then the new request; it always ends on a user turn.
+- Verified 2026-12-02 in a second instance on a copy of my data folder (production eBay,
+  read-only), on the saw offer resumed on Artikel: every later page was clickable, a jump to
+  the Zusammenfassung started no call. Refresh: Bilder neu 5.3 s (Opus), Preis neu 3.7 s (comps
+  1.3 s, Opus fast 2.3 s), Kategorie & Merkmale neu 4.5 s (Opus), each disabled while it ran.
+  Entwurf neu with untouched fields: no question, a new round (Opus fast 6.6 s) and the
+  background calls after it; after editing the title: the question, "Abbrechen" left the edit
+  and started nothing, "OK" made a new round whose conversation held the earlier refresh round
+  (input tokens 9,474 -> 10,562), accepted by the API. A new offer shows the later pages grey
+  with "Erst im Schritt „Bilder“ Bilder auswählen". Every page except Bilder fits at 1000x980
+  and 1085x870 (emulated); Bilder with 20 pictures needs 1061 px at 1000x980 and 994 px at
+  1085x870, unchanged by this work. The confirmation was answered by a stand-in for the
+  browser's dialog, not clicked in the real one.

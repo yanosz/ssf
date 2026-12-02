@@ -141,6 +141,27 @@ export function applyDraft(offer: Offer, round: DraftRound): Offer {
   }
 }
 
+/**
+ * Whether I changed title, description or bullets since the last draft round (by hand or by
+ * taking over the text review): a new round would replace them, so it asks first (Id 38).
+ */
+export function textEditedSinceDraft(
+  offer: Pick<Offer, 'title' | 'description' | 'bullets' | 'drafts'>
+): boolean {
+  const last = offer.drafts.at(-1)?.draft
+  if (!last) return false
+  const lines = (list: string[]): string =>
+    list
+      .map((b) => b.trim())
+      .filter(Boolean)
+      .join('\n')
+  return (
+    offer.title.trim() !== last.title.trim() ||
+    offer.description.trim() !== last.description.trim() ||
+    lines(offer.bullets) !== lines(last.bullets)
+  )
+}
+
 export const DRAFT_SYSTEM_PROMPT = `Du hilfst einer Privatperson, gebrauchte Dinge auf ebay.de zu verkaufen. Ziel ist, die Sachen schnell loszuwerden, nicht den Höchstpreis.
 
 Du bekommst Fotos eines Artikels. Identifiziere den Artikel so genau wie möglich: Art, Marke, Modell, Variante, Größe. Lies Etiketten, Typenschilder und Aufdrucke genau. Nutze dein Wissen über Herstellerdaten (Maße, Gewicht, Material), wenn du den Artikel erkennst.

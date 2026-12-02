@@ -11,6 +11,7 @@ import {
   feedbackPrompt,
   normalizeDraft,
   REDRAFT_PROMPT,
+  textEditedSinceDraft,
   type DraftRound,
   type ItemDraft
 } from './draft'
@@ -207,5 +208,26 @@ describe('draftMessages', () => {
     const last = draftMessages(['a'], [made('Entwurf 0')], { page }, null).at(-1)
     expect(last?.role).toBe('user')
     expect(last?.content).toContain('Maße 30 cm')
+  })
+})
+
+describe('textEditedSinceDraft', () => {
+  const last = normalizeDraft(draft)
+  const offer = {
+    title: last.title,
+    description: last.description,
+    bullets: last.bullets,
+    drafts: [{ createdAt: '', feedback: null, pageUrl: null, draft: last }]
+  }
+  it('is false while the fields hold the last draft, blank lines and spaces aside', () => {
+    expect(textEditedSinceDraft(offer)).toBe(false)
+    expect(textEditedSinceDraft({ ...offer, bullets: [...last.bullets, ' ', ''] })).toBe(false)
+    expect(textEditedSinceDraft({ ...offer, title: ` ${last.title} ` })).toBe(false)
+    expect(textEditedSinceDraft({ ...offer, drafts: [] })).toBe(false)
+  })
+  it('is true when title, description or a bullet changed', () => {
+    expect(textEditedSinceDraft({ ...offer, title: 'Mein Titel' })).toBe(true)
+    expect(textEditedSinceDraft({ ...offer, description: 'Anders.' })).toBe(true)
+    expect(textEditedSinceDraft({ ...offer, bullets: last.bullets.slice(1) })).toBe(true)
   })
 })

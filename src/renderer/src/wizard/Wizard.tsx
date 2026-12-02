@@ -1,5 +1,8 @@
 import { useState } from 'react'
+import { AI_COST_CAP_USD } from '@shared/ai/cost'
+import { textEditedSinceDraft } from '@shared/ai/draft'
 import { dueAiTask, type StepAiTask } from '@shared/ai/due'
+import { canBeListed } from '@shared/listingChecks'
 import type { AppConfig, Offer } from '@shared/types'
 import { ReviewDialog } from '../components/ReviewDialog'
 import { useAiCalls } from '../hooks/useAiCalls'
@@ -28,6 +31,36 @@ const BACKGROUND: Record<StepAiTask, { label: string; step: StepKey }> = {
   details: { label: 'Kategorie & Merkmale', step: 'details' },
   price: { label: 'Preis', step: 'price' },
   pictures: { label: 'Bilder', step: 'summary' }
+}
+
+/**
+ * The refresh of a step (Id 38): repeats all AI calls of that step, the same button in the same
+ * place on every step with AI results.
+ */
+const REFRESH: Partial<Record<StepKey, { task: StepAiTask; label: string; title: string }>> = {
+  item: {
+    task: 'draft',
+    label: 'Entwurf neu',
+    title:
+      'Die KI schreibt aus denselben Bildern einen neuen Entwurf (Titel, Beschreibung, Stichpunkte, Merkmale, Maße). Danach laufen wie nach jedem Entwurf Textprüfung, Kategorie & Merkmale und, wenn nötig, die Bilder.'
+  },
+  details: {
+    task: 'details',
+    label: 'Kategorie & Merkmale neu',
+    title:
+      'Die KI schlägt die eBay-Kategorie neu vor und füllt ihre Merkmale aus. Eine selbst gewählte Kategorie bleibt, dann füllt sie nur die Merkmale.'
+  },
+  price: {
+    task: 'price',
+    label: 'Preis neu',
+    title:
+      'Sucht die Vergleichsangebote neu und lässt die KI den Preis neu schätzen. Preise, die du eingetragen hast, bleiben.'
+  },
+  summary: {
+    task: 'pictures',
+    label: 'Bilder neu',
+    title: 'Die KI stellt die Bilder für eBay neu aus deiner Auswahl zusammen.'
+  }
 }
 
 interface Props {
@@ -82,6 +115,33 @@ export function Wizard({
         task === 'details' && ai.state.details?.fillOnly ? 'Merkmale' : BACKGROUND[task].label
       )
   ]
+
+  // the step's refresh; the Zusammenfassung only while the offer can still be listed
+  const refresh =
+    step.key === 'summary' && !canBeListed(offer.status) ? undefined : REFRESH[step.key]
+  const overCap = offer.aiCostUsd >= AI_COST_CAP_USD
+  const refreshBlocked =
+    !refresh || ai.running(refresh.task) || overCap
+      ? true
+      : refresh.task === 'details'
+        ? !offer.title.trim()
+        : refresh.task === 'price'
+          ? false
+          : offer.pictureIds.length === 0
+  const runRefresh = (): void => {
+    if (!refresh) return
+    // a new draft replaces title, description and bullets: ask if I changed them (Id 25)
+    if (
+      refresh.task === 'draft' &&
+      textEditedSinceDraft(offer) &&
+      !window.confirm(
+        'Du hast Titel, Beschreibung oder Stichpunkte seit dem letzten Entwurf geändert. Der neue Entwurf ersetzt sie. Trotzdem neu erstellen?'
+      )
+    ) {
+      return
+    }
+    ai.start(refresh.task)
+  }
 
   return (
     <div className="wizard">
@@ -149,6 +209,20 @@ export function Wizard({
       )}
       <footer className="wizard-footer">
         <button onClick={onClose}>Schließen</button>
+        {refresh && (
+          <button
+            className="refresh"
+            disabled={refreshBlocked}
+            title={
+              overCap
+                ? `Kostenlimit von ${AI_COST_CAP_USD} USD für diesen Artikel erreicht.`
+                : refresh.title
+            }
+            onClick={runRefresh}
+          >
+            ↻ {refresh.label}
+          </button>
+        )}
         {background.length > 0 && (
           <span
             className="muted background-status"

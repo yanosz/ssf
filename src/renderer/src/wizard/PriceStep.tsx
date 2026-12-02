@@ -174,11 +174,6 @@ export function PriceStep({ offer, config, onConfig, onChange, ai }: Props): Rea
         </>
       )}
       {priceError && <p className="error">{priceError}</p>}
-      {proposal && (
-        <button className="link" disabled={busy} onClick={propose}>
-          Preis neu vorschlagen lassen
-        </button>
-      )}
       <h3>Laufzeit</h3>
       {fixed ? (
         <p className="muted">

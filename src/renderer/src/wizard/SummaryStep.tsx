@@ -262,14 +262,9 @@ export function SummaryStep({ offer, onChange, ai }: Props): React.JSX.Element {
                   {set.use ? 'Meine Originale verwenden' : 'Vorschlag der KI verwenden'}
                 </button>
               )}{' '}
-              {offer.pictureIds.length > 0 &&
-                (current ? (
-                  <button className="link" onClick={() => void propose()}>
-                    Neu vorschlagen
-                  </button>
-                ) : (
-                  <button onClick={() => void propose()}>Bilder zusammenstellen lassen</button>
-                ))}
+              {offer.pictureIds.length > 0 && !current && (
+                <button onClick={() => void propose()}>Bilder zusammenstellen lassen</button>
+              )}
             </p>
           )}
           {pictureError && (
