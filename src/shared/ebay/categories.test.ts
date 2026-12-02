@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { defaultCondition, leafName, mergeCategories } from './categories'
+import type { Offer } from '../types'
+import { categoryQueries, defaultCondition, leafName, mergeCategories } from './categories'
 
 describe('mergeCategories', () => {
   it('keeps order and drops duplicates by id', () => {
@@ -34,5 +35,20 @@ describe('leafName', () => {
   it('returns the last path segment', () => {
     expect(leafName('Sport > Wintersport > Eislaufen > Bekleidung')).toBe('Bekleidung')
     expect(leafName('')).toBe('')
+  })
+})
+
+describe('categoryQueries', () => {
+  it('asks for the text, the AI search terms and the path leaf, each once', () => {
+    const offer = {
+      categoryPath: 'Sport > Wintersport > Bekleidung',
+      drafts: [{ draft: { categorySearchTerms: ['Eisschnelllauf Anzug', 'Bekleidung'] } }]
+    } as unknown as Pick<Offer, 'drafts' | 'categoryPath'>
+    expect(categoryQueries('Skylar Anzug', offer)).toEqual([
+      'Skylar Anzug',
+      'Eisschnelllauf Anzug',
+      'Bekleidung'
+    ])
+    expect(categoryQueries('', { categoryPath: '', drafts: [] })).toEqual([])
   })
 })

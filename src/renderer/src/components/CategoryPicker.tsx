@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { leafName, mergeCategories } from '@shared/ebay/categories'
+import { categoryQueries, mergeCategories } from '@shared/ebay/categories'
 import type { EbayCategory, Offer } from '@shared/types'
 import { api } from '../api'
 
@@ -20,15 +20,7 @@ export function CategoryPicker({ offer, onChange }: Props): React.JSX.Element {
     setError(null)
     try {
       const lists = await Promise.all(
-        [
-          ...new Set(
-            [
-              text,
-              ...(offer.drafts.at(-1)?.draft.categorySearchTerms ?? []),
-              leafName(offer.categoryPath)
-            ].filter(Boolean)
-          )
-        ].map((q) => api.searchCategories(q).catch(() => []))
+        categoryQueries(text, offer).map((q) => api.searchCategories(q).catch(() => []))
       )
       setOptions(mergeCategories(offer.ebayCategory ? [offer.ebayCategory] : [], ...lists))
     } catch (e) {

@@ -18,7 +18,7 @@ import type {
 } from '@shared/ai/outcomes'
 import { findComps } from '@shared/comps'
 import { isProductNumber } from '@shared/ean'
-import { leafName, mergeCategories } from '@shared/ebay/categories'
+import { categoryQueries, mergeCategories } from '@shared/ebay/categories'
 import { mapLimit } from '@shared/mapLimit'
 import { offeredTiers } from '@shared/shipping/dhl'
 import { loadConfig } from '../config'
@@ -235,15 +235,7 @@ async function proposeCategory(
   offer: Offer
 ): Promise<{ category: EbayCategory | null; costUsd: number }> {
   try {
-    const queries = [
-      ...new Set(
-        [
-          offer.title,
-          ...(offer.drafts.at(-1)?.draft.categorySearchTerms ?? []),
-          leafName(offer.categoryPath)
-        ].filter(Boolean)
-      )
-    ]
+    const queries = categoryQueries(offer.title, offer)
     const lists = await Promise.all(queries.map((q) => suggestCategories(q).catch(() => [])))
     const candidates = mergeCategories(...lists).slice(0, 20)
     if (candidates.length === 0) return { category: offer.ebayCategory, costUsd: 0 }
