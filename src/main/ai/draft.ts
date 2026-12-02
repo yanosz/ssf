@@ -1,61 +1,31 @@
-import type Anthropic from '@anthropic-ai/sdk'
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod'
 import {
   DRAFT_SYSTEM_PROMPT,
   ItemDraftSchema,
-  draftUserPrompt,
-  feedbackPrompt,
+  draftMessages,
   normalizeDraft,
-  pagePrompt,
+  type DraftInput,
   type DraftRound,
-  type ItemDraft,
-  type PageContext
+  type ItemDraft
 } from '@shared/ai/draft'
 import type { TokenUsage } from '@shared/ai/cost'
 import type { AiModelId } from '@shared/ai/models'
 import type { BarcodeCheck } from '@shared/types'
 import { getClient, logUsage, modelParams } from './client'
 
-export function imageBlocks(imagesBase64: string[]): Anthropic.ImageBlockParam[] {
-  return imagesBase64.map((data) => ({
-    type: 'image',
-    source: { type: 'base64', media_type: 'image/jpeg', data }
-  }))
-}
-
 /**
  * One identification round. Previous rounds are replayed as conversation turns so feedback
- * builds on the earlier draft (Id 19) instead of starting over.
+ * builds on the earlier draft (Id 19) instead of starting over; without feedback or a page the
+ * round asks for the draft anew (Id 38).
  */
 export async function requestDraft(
   imagesBase64: string[],
   previousRounds: DraftRound[],
-  input: { feedback: string } | { page: PageContext } | null,
+  input: DraftInput,
   barcode: BarcodeCheck | null,
   model: AiModelId
 ): Promise<{ draft: ItemDraft; usage: TokenUsage }> {
-  const messages: Anthropic.MessageParam[] = [
-    {
-      role: 'user',
-      content: [
-        ...imageBlocks(imagesBase64),
-        { type: 'text', text: draftUserPrompt(imagesBase64.length, barcode) }
-      ]
-    }
-  ]
-  for (const round of previousRounds) {
-    messages.push({ role: 'assistant', content: JSON.stringify(round.draft) })
-    if (round.feedback) messages.push({ role: 'user', content: feedbackPrompt(round.feedback) })
-    else if (round.pageUrl) {
-      messages.push({ role: 'user', content: `Produktseite übernommen: ${round.pageUrl}` })
-    }
-  }
-  if (input && 'feedback' in input) {
-    messages.push({ role: 'user', content: feedbackPrompt(input.feedback) })
-  } else if (input && 'page' in input) {
-    messages.push({ role: 'user', content: pagePrompt(input.page) })
-  }
-
+  const messages = draftMessages(imagesBase64, previousRounds, input, barcode)
   const startedAt = Date.now()
   const response = await getClient().messages.parse({
     ...modelParams(model),

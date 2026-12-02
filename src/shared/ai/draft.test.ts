@@ -6,8 +6,12 @@ import {
   applyDraft,
   barcodePrompt,
   fitTitle,
+  draftMessages,
   draftUserPrompt,
+  feedbackPrompt,
   normalizeDraft,
+  REDRAFT_PROMPT,
+  type DraftRound,
   type ItemDraft
 } from './draft'
 
@@ -142,5 +146,66 @@ describe('barcode', () => {
     expect(applyDraft(offer, own).aspects).toEqual([{ name: 'Marke', value: 'Skylar' }])
     // an empty list of further numbers is the single product again
     expect(barcodePrompt({ ...check, more: [] })).toContain('Auf einem der Fotos')
+  })
+})
+
+describe('draftMessages', () => {
+  const made = (title: string, asked: Partial<DraftRound> = {}): DraftRound => ({
+    createdAt: '2026-12-02T10:00:00.000Z',
+    feedback: null,
+    pageUrl: null,
+    draft: { ...draft, title },
+    ...asked
+  })
+  /** Role and a short tag per turn: the pictures, a draft by its title, or the text asked. */
+  const turns = (messages: ReturnType<typeof draftMessages>): string[] =>
+    messages.map((m) =>
+      typeof m.content !== 'string'
+        ? `${m.role}: Fotos`
+        : m.role === 'assistant'
+          ? `assistant: ${JSON.parse(m.content).title}`
+          : `user: ${m.content}`
+    )
+
+  it('starts with the pictures and the task for the first draft', () => {
+    const messages = draftMessages(['a', 'b'], [], null, null)
+    expect(turns(messages)).toEqual(['user: Fotos'])
+    const content = messages[0].content as { type: string; text?: string }[]
+    expect(content.map((c) => c.type)).toEqual(['image', 'image', 'text'])
+    expect(content[2].text).toContain('2 Fotos')
+  })
+  it('replays each correction before the draft it produced and ends on the new request', () => {
+    const rounds = [
+      made('Entwurf 0'),
+      made('Entwurf 1', { feedback: 'Kein Bosch, sondern Makita' }),
+      made('Entwurf 2', { pageUrl: 'https://example.com/p' }),
+      made('Entwurf 3')
+    ]
+    expect(turns(draftMessages(['a'], rounds, { feedback: 'Akku fehlt' }, null))).toEqual([
+      'user: Fotos',
+      'assistant: Entwurf 0',
+      `user: ${feedbackPrompt('Kein Bosch, sondern Makita')}`,
+      'assistant: Entwurf 1',
+      'user: Produktseite übernommen: https://example.com/p',
+      'assistant: Entwurf 2',
+      `user: ${REDRAFT_PROMPT}`,
+      'assistant: Entwurf 3',
+      `user: ${feedbackPrompt('Akku fehlt')}`
+    ])
+  })
+  it('asks anew without a correction, so the conversation never ends on a draft', () => {
+    const messages = draftMessages(['a'], [made('Entwurf 0')], null, null)
+    expect(turns(messages)).toEqual([
+      'user: Fotos',
+      'assistant: Entwurf 0',
+      `user: ${REDRAFT_PROMPT}`
+    ])
+    expect(REDRAFT_PROMPT).toContain('Frühere Korrekturen')
+  })
+  it('sends the page text of a page taken over now', () => {
+    const page = { url: 'https://example.com/p', title: 'Produkt', text: 'Maße 30 cm' }
+    const last = draftMessages(['a'], [made('Entwurf 0')], { page }, null).at(-1)
+    expect(last?.role).toBe('user')
+    expect(last?.content).toContain('Maße 30 cm')
   })
 })

@@ -10,7 +10,7 @@ import {
   type PictureProposal
 } from '@shared/ai/pictures'
 import { getClient, logUsage, modelParams } from './client'
-import { imageBlocks } from './draft'
+import { imageBlocks } from '@shared/ai/draft'
 
 /**
  * Asks the AI to compose the set of pictures for eBay from all selected pictures at once

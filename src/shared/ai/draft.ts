@@ -1,3 +1,4 @@
+import type Anthropic from '@anthropic-ai/sdk'
 import { z } from 'zod'
 import type { BarcodeCheck, Offer } from '../types'
 import type { AiModelId } from './models'
@@ -212,4 +213,68 @@ Erstelle den Entwurf neu und nutze die Daten der Seite (Produktname, Verwendungs
 
 export function feedbackPrompt(feedback: string): string {
   return `Korrektur des Verkäufers zum letzten Entwurf: ${feedback}\n\nErstelle den Entwurf neu und berücksichtige die Korrektur. Behalte, was richtig war.`
+}
+
+/**
+ * A new round without a correction ("Neu erstellen lassen" in Artikel, Id 38): the API needs a
+ * user turn after the last draft, and the round is replayed with it later.
+ */
+export const REDRAFT_PROMPT =
+  'Erstelle den Entwurf bitte noch einmal neu, aus denselben Fotos und nach denselben Regeln. Frühere Korrekturen des Verkäufers gelten weiter.'
+
+/** What the seller asked for in a draft round: a correction, a product page, or just anew. */
+export type DraftInput = { feedback: string } | { page: PageContext } | null
+
+/** The user turn that asked for a stored round, as it is replayed. */
+function askedFor(round: DraftRound): string | null {
+  if (round.feedback) return feedbackPrompt(round.feedback)
+  // the page text is not stored; the round's draft carries what was taken from it
+  if (round.pageUrl) return `Produktseite übernommen: ${round.pageUrl}`
+  return null
+}
+
+export function imageBlocks(imagesBase64: string[]): Anthropic.ImageBlockParam[] {
+  return imagesBase64.map((data) => ({
+    type: 'image',
+    source: { type: 'base64', media_type: 'image/jpeg', data }
+  }))
+}
+
+/**
+ * The conversation of a draft round (Id 19): pictures and the task, then every earlier round as
+ * the turn that asked for it followed by the draft it produced, then what is asked now. It
+ * always ends on a user turn. Fixed 2026-12-02 (Id 38): before, a round's correction was replayed
+ * after the draft it produced instead of before it.
+ */
+export function draftMessages(
+  imagesBase64: string[],
+  previousRounds: DraftRound[],
+  input: DraftInput,
+  barcode: BarcodeCheck | null
+): Anthropic.MessageParam[] {
+  const messages: Anthropic.MessageParam[] = [
+    {
+      role: 'user',
+      content: [
+        ...imageBlocks(imagesBase64),
+        { type: 'text', text: draftUserPrompt(imagesBase64.length, barcode) }
+      ]
+    }
+  ]
+  previousRounds.forEach((round, i) => {
+    // every round after the first was asked for; a round without correction or page asked anew
+    const asked = askedFor(round) ?? (i > 0 ? REDRAFT_PROMPT : null)
+    if (asked) messages.push({ role: 'user', content: asked })
+    messages.push({ role: 'assistant', content: JSON.stringify(round.draft) })
+  })
+  const now =
+    input && 'feedback' in input
+      ? feedbackPrompt(input.feedback)
+      : input && 'page' in input
+        ? pagePrompt(input.page)
+        : previousRounds.length > 0
+          ? REDRAFT_PROMPT
+          : null
+  if (now) messages.push({ role: 'user', content: now })
+  return messages
 }
