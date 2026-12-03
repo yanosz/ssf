@@ -861,3 +861,78 @@ are different things to do.
     open in its own window and what I do there, then the ad number.
 - The ad number arrives from the Kleinanzeigen window whatever the app shows then (list,
   another step) and is saved with the offer.
+
+Id: 40
+Type: open
+Name: finn.no as a third place to sell (planned, nothing built but its view)
+
+For things I sell in Norway. What is known about finn.no without a login, with the wording
+of its rules: docs/spikes/finn-no.md.
+
+Decided:
+- No API for private sellers (FINN's API is for business partners). As with Kleinanzeigen
+  (Id 32) the app opens FINN's own form "Ny annonse" in a window with my login and fills it;
+  I check it and publish it myself. The app never submits.
+- FINN's terms forbid automated services that copy its content systematically, and its
+  robots.txt forbids crawling. So the app fetches nothing from finn.no, no comps either. One
+  ad per click of mine, published by me, the window does not disguise its user agent. The
+  rest of risk is the one of Id 32.
+- An offer is made for finn.no ("Neues Angebot für finn.no" in its view, Id 39) and is sold
+  there only. FINN allows one ad per thing: "einstellen" for an offer that has an ad asks
+  first.
+- Norwegian (Bokmål), all of it:
+  - The ad: FINN takes ads in Norwegian, Swedish, Danish and English only. The AI drafts
+    title, description and bullet points in Norwegian from the pictures, with a Norwegian
+    draft prompt of its own; nothing is translated from a German draft.
+  - The wizard of a finn.no offer: step names, labels, buttons, hints, messages and the AI's
+    remarks to me. The offer list, Einstellungen and the wizards of the other places stay
+    German. A small table of texts per language in the renderer, no i18n library (Id 2).
+    Errors from code below the wizard that all places share (AI client, pictures, cost cap)
+    stay German at first.
+  - My condition text: I write it in Norwegian and it goes into the ad word for word, as in
+    Id 6. No AI translates it.
+  - The fixed lines get Norwegian counterparts (what is included, private sale "as it is");
+    I approve the wording once.
+- Handing over, my choice per offer, the last one preselected: pickup only, or pickup and
+  FINN's own shipping and payment ("Fiks ferdig"). No DHL or Hermes tiers.
+- Price in whole NOK, in a field of its own in the offer. The AI estimates what the thing
+  sells for used in Norway and says that it has no comps; the eBay comps in euros are not
+  used. If that proves too rough: the research window (Id 13) on a finn.no search I do
+  myself, "Übernehmen" hands that one page to the price call.
+
+Screenflow: Bilder -> Artikkel -> Tilstand -> Pris -> Oppsummering, the short way of an offer
+for Kleinanzeigen (Id 39) with these differences:
+- Artikkel: Norwegian draft, corrections (Id 19) and text review (Id 36) in Norwegian. FINN's
+  rules go into the prompt: no capitals beyond normal grammar in the title, no search words
+  for other things, no e-mail address, no mention of other marketplaces.
+- Tilstand: the values of FINN's form (seen on an ad: "Pent brukt - I god stand"; the rest
+  from the form) and my Norwegian text.
+- Pris: the estimate, the price in kr (empty is allowed on FINN), and the choice between
+  pickup only and Fiks ferdig, unless Fiks ferdig needs so much that it becomes a page.
+- Oppsummering: what goes into the form, one status line, "Legg ut på finn.no …", after it
+  the FINN-kode and "Se på finn.no".
+- No eBay category, specifics, auction format, duration or ship-by date. The category is
+  FINN's own suggestion; category fields the app cannot set are named in the window.
+- Einstellungen gets "Bei finn.no anmelden…"; the session is kept.
+
+Order of work:
+1. Spike on the real form with my login, nothing submitted (docs/spikes/finn-form.md): the
+   address after /create-item/start, whether it starts with the pictures and proposes title
+   and category, fields and how typed text is taken, limits, the Tilstand values, Fiks
+   ferdig, what an ad costs, the page after publishing and where it carries the FINN-kode,
+   the cookie banner, and whether the login (Vend account, maybe BankID or a passkey) works
+   in an Electron window.
+2. `platform: 'finn'`, the offer's NOK price, handing over and ad number; src/shared/finn.ts
+   with tests (the ad from an offer, limits, condition, FINN-kode from the address); steps
+   and views.
+3. AI: the Norwegian draft, review and NOK price prompts, compared on real things before
+   they count (Id 37).
+4. The Norwegian wizard pages and their text table.
+5. src/main/finn.ts: window, login, filling; what it shares with kleinanzeigen.ts (waiting
+   for the cookie banner, typed text, file input) moves into one helper then, not before.
+6. A real ad from the first picture; what is still untried goes to Id 17.
+
+Open:
+- Everything the spike of step 1 has to find.
+- The wording of the fixed Norwegian lines.
+- Spellchecking Norwegian in the fields (Id 27): the system's checker with lang "nb".
