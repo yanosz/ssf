@@ -59,18 +59,20 @@ export function OfferList({
           ))}
         </div>
         <span className="spacer" />
-        <button
-          className="primary"
-          disabled={platform === null}
-          title={platform === null ? `${current.label} ist noch nicht angebunden.` : undefined}
-          onClick={() => platform && onNew(platform)}
-        >
-          Neues Angebot für {current.label}
-        </button>
+        {platform === null ? (
+          // finn.no speaks Norwegian in everything that belongs to it (Id 40)
+          <button className="primary" disabled title="finn.no er ikke koblet til ennå.">
+            Ny annonse på finn.no
+          </button>
+        ) : (
+          <button className="primary" onClick={() => onNew(platform)}>
+            Neues Angebot für {current.label}
+          </button>
+        )}
       </div>
       {platform === null ? (
         <p className="muted">
-          {current.label} ist noch nicht angebunden. Angebote dafür lassen sich noch nicht anlegen.
+          finn.no er ikke koblet til ennå. Det er foreløpig ikke mulig å lage annonser her.
         </p>
       ) : shown.length === 0 ? (
         <p className="muted">

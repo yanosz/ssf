@@ -25,15 +25,17 @@ any work.
   personal selling. Every piece of complexity must relate to the overarching goal: selling a lot
   of old stuff with superb UX, i.e. minimum effort for Jan. If it does not, leave it out.
 - Usability comes first (Ids 22, 25). Every action shows progress, leads to its result and
-  states success or failure in plain German. Check every new control against that before
+  states success or failure in plain words, in the language of the place (see Conventions). Check every new control against that before
   calling it done.
 - AI quality goes before speed (Id 37): no weaker model, lower effort or shorter prompt unless a
   comparison on real offers shows the answers are as good.
 
 ## Conventions
 
-- Language: code, comments, commit messages and docs in English. UI text and generated eBay
-  content (titles, descriptions) in German.
+- Language: code, comments, commit messages and docs in English. UI text and generated content
+  (titles, descriptions) in the language of the place to sell, never mixed: German for ebay.de
+  and Kleinanzeigen, Norwegian (Bokmål) for everything about finn.no (Ids 3, 40). What belongs
+  to no place (header, Einstellungen) is German.
 - Git: work directly on `main`. Small commits after each coherent step, Conventional Commits
   (`feat:`, `fix:`, `chore:`, `docs:`, `test:`, `refactor:`). Push only when Jan says "push".
 - Tests: unit tests (Vitest) for core logic only: pricing, shipping tier mapping, data model,

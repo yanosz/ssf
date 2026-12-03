@@ -56,7 +56,9 @@ Name: UX
 - Irreversible actions (Löschen, Verwerfen, Jetzt online stellen) ask for confirmation first.
 - Minimal UI. One light theme, independent of the macOS appearance; the colours are variables
   in src/renderer/src/assets/base.css.
-- All UI text is German and plain (Ids 22, 25).
+- All UI text is plain (Ids 22, 25) and in the language of the place to sell: German for
+  ebay.de and Kleinanzeigen, Norwegian (Bokmål) for finn.no (Id 40). What belongs to no
+  place (header, Einstellungen) is German.
 
 Id: 4
 Type: use-case
@@ -845,7 +847,8 @@ are different things to do.
 - Which offers a view shows: those made for its place. An eBay offer with an ad on
   Kleinanzeigen (Id 32) shows in both, marked "auch Kleinanzeigen" / "auch eBay", each view
   with the status there (Kleinanzeigen: "Entwurf" or "Eingestellt").
-- finn.no is not connected yet (Id 40): its view says so and its button is off.
+- finn.no is not connected yet (Id 40): its view says so, in Norwegian, and its button
+  ("Ny annonse på finn.no") is off.
 - An offer made for Kleinanzeigen is a pickup ad, so its wizard is shorter: Bilder ->
   Artikel -> Zustand -> Preis -> Zusammenfassung (src/shared/steps.ts).
   - No eBay category, no item specifics, no shipping; the AI call for category and specifics
@@ -880,15 +883,18 @@ Decided:
 - An offer is made for finn.no ("Neues Angebot für finn.no" in its view, Id 39) and is sold
   there only. FINN allows one ad per thing: "einstellen" for an offer that has an ad asks
   first.
-- Norwegian (Bokmål), all of it:
+- One language per place, never mixed: I speak German, English and Norwegian, but switching
+  costs me. ebay.de and Kleinanzeigen are German, finn.no is Norwegian (Bokmål), all of it:
   - The ad: FINN takes ads in Norwegian, Swedish, Danish and English only. The AI drafts
     title, description and bullet points in Norwegian from the pictures, with a Norwegian
     draft prompt of its own; nothing is translated from a German draft.
-  - The wizard of a finn.no offer: step names, labels, buttons, hints, messages and the AI's
-    remarks to me. The offer list, Einstellungen and the wizards of the other places stay
-    German. A small table of texts per language in the renderer, no i18n library (Id 2).
-    Errors from code below the wizard that all places share (AI client, pictures, cost cap)
-    stay German at first.
+  - The app, wherever it is about finn.no: the finn.no view of Angebote (columns, status,
+    buttons) and the whole wizard of a finn.no offer: step names, labels, buttons, hints,
+    confirmations, the AI's remarks to me, and every message, also the errors that come from
+    code all places share (AI client, pictures, cost cap). So such an error carries a key or
+    is made for the offer's language; no German sentence shows up in a finn.no offer.
+  - Header, the tabs' own names, Einstellungen and the other places stay German. A small
+    table of texts per language, no i18n library (Id 2).
   - My condition text: I write it in Norwegian and it goes into the ad word for word, as in
     Id 6. No AI translates it.
   - The fixed lines get Norwegian counterparts (what is included, private sale "as it is");
@@ -924,7 +930,7 @@ Order of work:
    in an Electron window.
 2. `platform: 'finn'`, the offer's NOK price, handing over and ad number; src/shared/finn.ts
    with tests (the ad from an offer, limits, condition, FINN-kode from the address); steps
-   and views.
+   and views; the messages of shared code in both languages.
 3. AI: the Norwegian draft, review and NOK price prompts, compared on real things before
    they count (Id 37).
 4. The Norwegian wizard pages and their text table.
