@@ -30,6 +30,7 @@ const STAGE_LABEL: Record<Offer['status'], string> = {
   draft: 'Geplant',
   discarded: 'Geplant',
   ended: 'Geplant',
+  deleted: 'Geplant',
   scheduled: 'Geplant',
   live: 'Online',
   sold: 'Verkauft'
@@ -40,11 +41,14 @@ export function SummaryStep({ offer, onChange, ai }: Props): React.JSX.Element {
   const [conditions, setConditions] = useState<ConditionOption[]>([])
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  /** What a finished call has to say beyond its new state, e.g. that eBay had already deleted it. */
+  const [note, setNote] = useState<string | null>(null)
 
   /** Runs a button's call with its status line; an offer that comes back is the new state. */
   const run = async (label: string, call: () => Promise<Offer | void>): Promise<void> => {
     setBusy(label)
     setError(null)
+    setNote(null)
     try {
       const saved = await call()
       if (saved) onChange(saved)
@@ -68,6 +72,48 @@ export function SummaryStep({ offer, onChange, ai }: Props): React.JSX.Element {
       api.openKleinanzeigen(offer.id)
     )
   }
+  // "Jetzt online stellen" (Id 9). A planned listing that eBay no longer has (deleted on ebay.de)
+  // comes back as "deleted": then one more question lists it anew, with the pictures uploaded
+  // again. A deleted offer goes online the same way.
+  const listNowLabel = 'Bilder werden hochgeladen und das Angebot online gestellt'
+  const publishNow = async (): Promise<void> => {
+    if (
+      !window.confirm(
+        'Jetzt online stellen? Das Angebot läuft dann sofort und ist für alle sichtbar.'
+      )
+    )
+      return
+    if (offer.status === 'deleted') {
+      await run(listNowLabel, () => api.publishNow(offer.id))
+      return
+    }
+    let gone = false
+    await run('Angebot wird online gestellt', async () => {
+      const saved = await api.publishNow(offer.id)
+      gone = saved.status === 'deleted'
+      return saved
+    })
+    if (!gone) return
+    if (
+      window.confirm(
+        'Das geplante Angebot gibt es bei eBay nicht mehr (gelöscht). Jetzt neu online stellen?'
+      )
+    ) {
+      await run(listNowLabel, () => api.publishNow(offer.id))
+    } else {
+      setNote(
+        'Das geplante Angebot gibt es bei eBay nicht mehr (gelöscht). Du kannst es hier neu anlegen oder sofort online stellen.'
+      )
+    }
+  }
+  const discard = (): Promise<void> =>
+    run('Geplantes Angebot wird verworfen', async () => {
+      const { offer: saved, alreadyGone } = await api.discardListing(offer.id)
+      if (alreadyGone) {
+        setNote('Das geplante Angebot war bei eBay schon gelöscht. Es ist jetzt verworfen.')
+      }
+      return saved
+    })
   // the main process notes the ad once I published it in the Kleinanzeigen window
   useEffect(
     () => api.onOfferUpdated((updated) => updated.id === offer.id && onChange(updated)),
@@ -127,6 +173,8 @@ export function SummaryStep({ offer, onChange, ai }: Props): React.JSX.Element {
     working(`${busy} …`)
   ) : error ? (
     <p className="notice error">{error}</p>
+  ) : note ? (
+    <p className="notice ok">{note}</p>
   ) : !editable ? (
     offer.status === 'scheduled' && shipByGone ? (
       <p className="notice error">{shipByGone}</p>
@@ -282,11 +330,22 @@ export function SummaryStep({ offer, onChange, ai }: Props): React.JSX.Element {
           >
             Bei eBay anlegen (Start {formatDay(scheduledStart(now))})
           </button>
+          {offer.status === 'deleted' && (
+            <button
+              disabled={problems.length > 0 || busy !== null || proposing}
+              onClick={() => void publishNow()}
+            >
+              Jetzt online stellen
+            </button>
+          )}
           {offer.status === 'discarded' && (
             <span className="muted">Vorher verworfen; neu anlegen möglich.</span>
           )}
           {offer.status === 'ended' && (
             <span className="muted">Bei eBay ohne Verkauf beendet; hier legst du es neu an.</span>
+          )}
+          {offer.status === 'deleted' && (
+            <span className="muted">Bei eBay gelöscht; hier legst du es neu an.</span>
           )}
         </div>
       ) : (
@@ -307,11 +366,7 @@ export function SummaryStep({ offer, onChange, ai }: Props): React.JSX.Element {
               <button
                 className="primary"
                 disabled={busy !== null || shipByGone !== null}
-                onClick={() =>
-                  window.confirm(
-                    'Jetzt online stellen? Das Angebot läuft dann sofort und ist für alle sichtbar.'
-                  ) && run('Angebot wird online gestellt', () => api.publishNow(offer.id))
-                }
+                onClick={() => void publishNow()}
               >
                 Jetzt online stellen
               </button>
@@ -321,7 +376,7 @@ export function SummaryStep({ offer, onChange, ai }: Props): React.JSX.Element {
                 onClick={() =>
                   window.confirm(
                     'Geplantes Angebot bei eBay verwerfen? Das Angebot bleibt in der App.'
-                  ) && run('Geplantes Angebot wird verworfen', () => api.discardListing(offer.id))
+                  ) && void discard()
                 }
               >
                 Verwerfen

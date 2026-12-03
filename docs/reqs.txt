@@ -207,13 +207,25 @@ do nothing, eBay starts it on that day.
 - "Jetzt online stellen": builds the new listing first (an offer that cannot be listed as it
   is leaves the scheduled one in place), ends the scheduled listing and adds it again without
   a schedule. "Verwerfen" ends the scheduled listing.
+- A listing I deleted by hand on ebay.de: eBay answers Trading API error 17 ("Artikel kann
+  nicht aufgerufen werden") for it; a listing that ended or sold answers normally with
+  ListingStatus Completed. Only error 17 counts as deleted (src/shared/ebay/listingStatus.ts),
+  never the German text.
+  - The offer gets the status "deleted" ("Bei eBay gelöscht") and can be created again like an
+    ended one: "Bei eBay anlegen", or "Jetzt online stellen", which uploads the pictures again
+    and lists it at once (I reviewed it on ebay.de while it was scheduled).
+  - "Jetzt online stellen" on a scheduled offer whose listing is gone lists nothing and asks
+    "Das geplante Angebot gibt es bei eBay nicht mehr (gelöscht). Jetzt neu online stellen?";
+    yes lists it at once as above, no leaves it deleted.
+  - "Verwerfen" on such an offer marks it discarded and says that eBay had already deleted it.
 - Why the Trading API (XML) and not the Inventory API: it supports Sofort-Kaufen on auctions,
   a handling time per listing and inline shipping.
-- Offer status: draft -> scheduled -> live / sold / ended / discarded. On start the app asks
-  eBay about scheduled and live listings and updates sold, ended and live. The offer list
+- Offer status: draft -> scheduled -> live / sold / ended / discarded / deleted. On start the
+  app asks eBay about scheduled and live listings and updates sold, ended, live and deleted. The offer list
   shows each offer's status; the day a scheduled listing starts is on its Zusammenfassung.
-- An ended or discarded offer can be listed again and deleted; a sold one cannot.
-- "Jetzt online stellen" uses the pictures uploaded when the listing was created.
+- An ended, discarded or deleted offer can be listed again and deleted; a sold one cannot.
+- "Jetzt online stellen" on a scheduled offer uses the pictures uploaded when the listing was
+  created.
 - The Zusammenfassung shows on one page what goes to eBay: title, category, condition, format
   and prices, shipping options with ship-by date and handling time, the schedule, AI cost, the
   pictures (Id 24) and the exact description. A completeness check lists in plain German what
@@ -357,6 +369,11 @@ Not yet seen in real use, as far as the notes say; strike what has been seen sin
 - Kleinanzeigen (Id 32): the whole path on the real site in the running app, a passkey login
   in its window, and the confirmation page that gives the ad number.
 - eBay login in the system browser with a passkey (Id 10).
+- A listing deleted by hand on ebay.de (Id 9): only GetItem was seen (production, error 17).
+  EndItem's answer is taken from the error the app showed (same text as error 17, code not
+  logged). Not yet seen: the app turning such an offer into "deleted" on start, "Jetzt neu
+  online stellen" listing it with freshly uploaded pictures, "Verwerfen" on one, and the same
+  in the sandbox.
 - Pictures (Id 24): a bundle with more than 24 pictures, and a title picture the AI composes.
 - Background calls (Id 37): a failed one (its error must show in its step), the cost cap
   stopping them, a bundle with many pictures.

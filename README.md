@@ -52,7 +52,9 @@ the Mac; with an offer open on Bilder it is selected for that offer at once. The
    office.
 7. **Zusammenfassung**: the pictures the AI put together for eBay and everything else that
    goes out. "Bei eBay anlegen" creates the listing scheduled 21 days ahead; review it on
-   eBay, then "Jetzt online stellen" or "Verwerfen".
+   eBay, then "Jetzt online stellen" or "Verwerfen". A listing you deleted on ebay.de shows
+   as "Bei eBay gelöscht"; create it again with "Bei eBay anlegen" or "Jetzt online
+   stellen".
 
 After every draft, category and specifics, the pictures and a text review run by themselves
 in the background; the footer says what runs. When the next step still needs an AI call,

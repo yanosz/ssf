@@ -22,7 +22,7 @@ type ListingPricing =
   | { format: 'fixedPrice'; priceEur: number; minOfferEur: number | null }
 
 /** Everything the Trading API AddItem needs, derived from an offer (Id 9, Id 10). */
-interface ListingInput {
+export interface ListingInput {
   title: string
   descriptionHtml: string
   categoryId: string

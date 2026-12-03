@@ -181,7 +181,7 @@ export async function registerIpc(): Promise<void> {
   ipcMain.handle(IPC.createListing, (_event, id: string) =>
     createScheduledListing(id, currentPictures())
   )
-  ipcMain.handle(IPC.publishNow, (_event, id: string) => publishNow(id))
+  ipcMain.handle(IPC.publishNow, (_event, id: string) => publishNow(id, currentPictures()))
   ipcMain.handle(IPC.discardListing, (_event, id: string) => discardListing(id))
   ipcMain.handle(IPC.refreshListingStatuses, () => refreshStatuses())
 

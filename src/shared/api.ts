@@ -88,10 +88,15 @@ export interface Api {
   ebayFinishBrowserLogin(pastedAddress: string): Promise<EbayAuthStatus>
   ebayLogout(): Promise<EbayAuthStatus>
   saveSeller(seller: AppConfig['seller']): Promise<AppConfig>
-  /** Listing (Id 9): create scheduled, put online now, discard. Each returns the saved offer. */
+  /**
+   * Listing (Id 9): create scheduled, put online now, discard. Each returns the saved offer.
+   * publishNow on a scheduled offer whose listing eBay no longer has lists nothing and returns
+   * it as "deleted"; on a deleted offer it lists it anew. discardListing says whether the
+   * listing was already gone at eBay.
+   */
   createListing(offerId: string): Promise<Offer>
   publishNow(offerId: string): Promise<Offer>
-  discardListing(offerId: string): Promise<Offer>
+  discardListing(offerId: string): Promise<{ offer: Offer; alreadyGone: boolean }>
   /** Kleinanzeigen (Id 32): opens their form in a window and fills it; I publish it myself. */
   openKleinanzeigen(offerId: string): Promise<void>
   /** Kleinanzeigen session: logged in or not, the login window, forgetting the session. */

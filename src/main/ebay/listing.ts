@@ -3,8 +3,10 @@ import {
   buildAddItemXml,
   buildEndItemXml,
   listingInputFromOffer,
+  type ListingInput,
   type SellerSetup
 } from '@shared/ebay/addItem'
+import { listingGone, statusFromGetItem } from '@shared/ebay/listingStatus'
 import { errorText } from '@shared/ebay/xml'
 import { scheduledStart } from '@shared/listingChecks'
 import type { Offer, Picture } from '@shared/types'
@@ -91,18 +93,39 @@ export async function createScheduledListing(
   return saved
 }
 
-/** "Jetzt online stellen": end the scheduled listing and list again without a schedule. */
-export async function publishNow(offerId: string): Promise<Offer> {
+/**
+ * "Jetzt online stellen" (Id 9). A scheduled offer: end the scheduled listing and list again
+ * without a schedule, with the pictures uploaded for it. If eBay no longer has the scheduled
+ * listing (deleted on ebay.de), nothing is listed: the offer comes back as "deleted" and the
+ * renderer asks whether to list it anew. A deleted offer: upload the pictures again (those of a
+ * deleted listing may be gone) and list it without a schedule.
+ */
+export async function publishNow(offerId: string, pictures: Map<string, Picture>): Promise<Offer> {
   const offer = await store.getOffer(offerId)
-  if (!offer.ebay.itemId) throw new Error('Kein geplantes Angebot bei eBay.')
+  if (offer.status === 'deleted') {
+    const setup = await sellerOrThrow()
+    const token = await userAccessToken()
+    const pictureUrls = await uploadPictures(offer, pictures, token)
+    const input = listingInputFromOffer(offer, pictureUrls, setup, new Date(), null)
+    return listNow({ ...offer, ebay: { ...offer.ebay, pictureUrls } }, input, token)
+  }
+  if (offer.status !== 'scheduled' || !offer.ebay.itemId) {
+    throw new Error('Kein geplantes Angebot bei eBay.')
+  }
   const setup = await sellerOrThrow()
   const token = await userAccessToken()
   // Built first: if the offer cannot be listed as it is (e.g. the ship-by day has passed), the
   // planned listing must still be there afterwards.
   const input = listingInputFromOffer(offer, offer.ebay.pictureUrls, setup, new Date(), null)
   const ended = await tradingCall('EndItem', buildEndItemXml(offer.ebay.itemId), token)
+  if (listingGone(ended)) return markDeleted(offer)
   if (ended.ack === 'Failure')
     throw new Error(`Geplantes Angebot konnte nicht beendet werden:\n${errorText(ended)}`)
+  return listNow(offer, input, token)
+}
+
+/** AddItem without a schedule; saves the offer as live and opens the listing. */
+async function listNow(offer: Offer, input: ListingInput, token: string): Promise<Offer> {
   const added = await tradingCall('AddItem', buildAddItemXml('AddItem', input), token)
   const itemId = added.get('ItemID')
   if (!itemId) throw new Error(`eBay hat das Angebot nicht online gestellt:\n${errorText(added)}`)
@@ -121,24 +144,40 @@ export async function publishNow(offerId: string): Promise<Offer> {
   return saved
 }
 
-/** "Verwerfen": end the scheduled listing on eBay; the offer stays in the app as discarded. */
-export async function discardListing(offerId: string): Promise<Offer> {
-  const offer = await store.getOffer(offerId)
-  if (!offer.ebay.itemId) throw new Error('Kein geplantes Angebot bei eBay.')
-  const token = await userAccessToken()
-  const ended = await tradingCall('EndItem', buildEndItemXml(offer.ebay.itemId), token)
-  if (ended.ack === 'Failure')
-    throw new Error(`Angebot konnte nicht beendet werden:\n${errorText(ended)}`)
+/** eBay no longer has the listing (Id 9): the offer stops claiming it, keeping the item id. */
+function markDeleted(offer: Offer): Promise<Offer> {
   return store.saveOffer({
     ...offer,
-    status: 'discarded',
-    ebay: { ...offer.ebay, scheduledFor: null }
+    status: 'deleted',
+    ebay: { ...offer.ebay, url: null, scheduledFor: null }
   })
 }
 
 /**
- * Asks eBay for every scheduled or live offer whether it ended, sold or still runs (Id 9),
- * and saves the new status. Errors for single items are logged, not thrown.
+ * "Verwerfen": end the scheduled listing on eBay; the offer stays in the app as discarded.
+ * alreadyGone: eBay no longer had the listing (deleted on ebay.de), so there was nothing to end.
+ */
+export async function discardListing(
+  offerId: string
+): Promise<{ offer: Offer; alreadyGone: boolean }> {
+  const offer = await store.getOffer(offerId)
+  if (!offer.ebay.itemId) throw new Error('Kein geplantes Angebot bei eBay.')
+  const token = await userAccessToken()
+  const ended = await tradingCall('EndItem', buildEndItemXml(offer.ebay.itemId), token)
+  const alreadyGone = listingGone(ended)
+  if (ended.ack === 'Failure' && !alreadyGone)
+    throw new Error(`Angebot konnte nicht beendet werden:\n${errorText(ended)}`)
+  const saved = await store.saveOffer({
+    ...offer,
+    status: 'discarded',
+    ebay: { ...offer.ebay, scheduledFor: null, url: alreadyGone ? null : offer.ebay.url }
+  })
+  return { offer: saved, alreadyGone }
+}
+
+/**
+ * Asks eBay for every scheduled or live offer whether it ended, sold, still runs or no longer
+ * exists (Id 9), and saves the new status. Errors for single items are logged, not thrown.
  */
 export async function refreshStatuses(): Promise<Offer[]> {
   const offers = await store.listOffers()
@@ -156,16 +195,10 @@ export async function refreshStatuses(): Promise<Offer[]> {
     try {
       const xml = `<?xml version="1.0" encoding="utf-8"?><GetItemRequest xmlns="urn:ebay:apis:eBLBaseComponents"><ItemID>${offer.ebay.itemId}</ItemID><OutputSelector>ListingStatus</OutputSelector><OutputSelector>QuantitySold</OutputSelector><OutputSelector>StartTime</OutputSelector></GetItemRequest>`
       const item = await tradingCall('GetItem', xml, token)
-      if (item.ack === 'Failure') continue
-      const listingStatus = item.get('ListingStatus')
-      const sold = Number(item.get('QuantitySold') ?? '0') > 0
-      const started = item.get('StartTime')
-      let status = offer.status
-      if (listingStatus === 'Completed' || listingStatus === 'Ended')
-        status = sold ? 'sold' : 'ended'
-      else if (listingStatus === 'Active' && started && new Date(started) <= new Date())
-        status = 'live'
-      if (status !== offer.status) {
+      const status = statusFromGetItem(offer.status, item, new Date())
+      if (status === 'deleted') await markDeleted(offer)
+      else if (status !== offer.status) {
+        const started = item.get('StartTime')
         await store.saveOffer({
           ...offer,
           status,

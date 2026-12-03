@@ -136,6 +136,8 @@ describe('canBeListed', () => {
     expect(canBeListed('discarded')).toBe(true)
     // ended without a sale: I can list it again
     expect(canBeListed('ended')).toBe(true)
+    // deleted by hand on ebay.de: I can create it again
+    expect(canBeListed('deleted')).toBe(true)
   })
 
   it('is false for a planned, running or sold listing', () => {

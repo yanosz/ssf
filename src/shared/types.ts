@@ -171,7 +171,12 @@ export type SecretsStatus = Record<
   'env' | 'stored' | 'missing'
 >
 
-export type OfferStatus = 'draft' | 'scheduled' | 'live' | 'sold' | 'ended' | 'discarded'
+/**
+ * Where the offer stands on eBay (Id 9). "deleted": eBay no longer has the listing (removed by
+ * hand on ebay.de); it can be created again like an ended one.
+ */
+export type OfferStatus =
+  'draft' | 'scheduled' | 'live' | 'sold' | 'ended' | 'discarded' | 'deleted'
 
 /** One offer = one wizard run. Grows with each wizard step. */
 export interface Offer {

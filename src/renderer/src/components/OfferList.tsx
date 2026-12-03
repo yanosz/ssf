@@ -15,7 +15,8 @@ const STATUS_LABEL: Record<Offer['status'], string> = {
   live: 'Online',
   sold: 'Verkauft',
   ended: 'Beendet',
-  discarded: 'Verworfen'
+  discarded: 'Verworfen',
+  deleted: 'Bei eBay gelöscht'
 }
 
 export function OfferList({ offers, onNew, onOpen, onDelete }: Props): React.JSX.Element {

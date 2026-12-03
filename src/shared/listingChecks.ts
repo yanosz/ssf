@@ -12,10 +12,11 @@ export function scheduledStart(now: Date): Date {
 
 /**
  * Nothing of the offer is on eBay or planned there (Id 9): never created, discarded while it was
- * planned, or ended without a sale. Only then can a listing be created, also again.
+ * planned, ended without a sale, or deleted on ebay.de. Only then can a listing be created, also
+ * again.
  */
 export function canBeListed(status: OfferStatus): boolean {
-  return status === 'draft' || status === 'discarded' || status === 'ended'
+  return status === 'draft' || status === 'discarded' || status === 'ended' || status === 'deleted'
 }
 
 /** A ship-by day that has passed, in plain German; null = fine (Id 26). */
