@@ -750,11 +750,13 @@ prompt. Measurements per model and task: docs/spikes/ai-latency.md.
     details   claude-opus-5-5        effort low      category pick and specifics fill
     price     claude-opus-5-5-fast   effort low      I wait for it
     pictures  claude-opus-5-5        effort medium   background; Sonnet turned pictures wrong
-    review    claude-sonnet-5-5      effort medium   background; Haiku dropped facts
+    review    claude-opus-5-5-fast   effort medium   its dialog pops up while I work
   Allowed: claude-opus-5-5, claude-opus-5-5-fast, claude-sonnet-5-5, claude-haiku-5-5.
   `claude-opus-5-5-fast` is an id of the app: sent as claude-opus-5-5 with `speed: "fast"`,
   at twice the price. Sonnet's drafts were worse than Opus's (wrong identification, wrong
-  details, weaker sizes).
+  details, weaker sizes). The review runs on Opus fast by my choice, since its dialog should
+  come soon: about 7 s and 0.11 USD per review (Sonnet about 6.5 s and 0.02 USD). Haiku
+  dropped facts in the review.
 - In the background, side by side: after every new draft round (first draft, Korrigieren,
   "Übernehmen", "↻ Entwurf neu") category and specifics start at once, and the picture set
   when the selection has none, only for offers that can still be listed and under the cost

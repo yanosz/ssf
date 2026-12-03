@@ -74,7 +74,7 @@ the file as it was when it was built.
 | `details`  | eBay category and item specifics     | `claude-opus-5-5`      |
 | `price`    | the price proposal                   | `claude-opus-5-5-fast` |
 | `pictures` | the set of pictures for eBay         | `claude-opus-5-5`      |
-| `review`   | "Text prüfen lassen"                 | `claude-sonnet-5-5`    |
+| `review`   | "Text prüfen lassen"                 | `claude-opus-5-5-fast` |
 
 Allowed: `claude-opus-5-5`, `claude-opus-5-5-fast` (the same model in fast mode, at twice the
 price), `claude-sonnet-5-5`, `claude-haiku-5-5`. Why these defaults: `docs/reqs.txt` Id 37.
