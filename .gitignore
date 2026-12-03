@@ -9,3 +9,5 @@ log.txt
 !.env.example
 .DS_Store
 .claude/worktrees/
+# written by pnpm install as a placeholder for build-script approval
+pnpm-workspace.yaml
