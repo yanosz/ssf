@@ -2,7 +2,7 @@ import { app } from 'electron'
 import { randomUUID } from 'crypto'
 import { promises as fs } from 'fs'
 import { join } from 'path'
-import type { Offer } from '@shared/types'
+import type { Offer, Platform } from '@shared/types'
 import { writeFileAtomic } from './atomicWrite'
 
 /** Offers live as one JSON file each in <userData>/offers. */
@@ -20,6 +20,7 @@ function emptyOffer(): Offer {
   const now = new Date().toISOString()
   return {
     id: randomUUID(),
+    platform: 'ebay',
     status: 'draft',
     createdAt: now,
     updatedAt: now,
@@ -90,11 +91,12 @@ export async function getOffer(id: string): Promise<Offer> {
 }
 
 export async function createOffer(
+  platform: Platform,
   durationDays: Offer['durationDays'] = 7,
   shipByDate: string | null = null,
   format: Offer['format'] = 'auction'
 ): Promise<Offer> {
-  return saveOffer({ ...emptyOffer(), durationDays, shipByDate, format })
+  return saveOffer({ ...emptyOffer(), platform, durationDays, shipByDate, format })
 }
 
 export async function saveOffer(offer: Offer): Promise<Offer> {

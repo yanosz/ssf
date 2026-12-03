@@ -7,14 +7,12 @@ import {
   kleinanzeigenProblems
 } from '@shared/kleinanzeigen'
 import { composeDescription } from '@shared/listingText'
-import { removeFromSet, takeBackIn } from '@shared/ai/pictures'
-import { EBAY_MAX_PICTURES, ebayPictures, isCurrentSet } from '@shared/pictureVariant'
 import { offeredTiers } from '@shared/shipping/dhl'
 import { handlingDaysFor, parseIsoDate } from '@shared/shipping/handling'
-import type { ConditionOption, EbaySet, Offer } from '@shared/types'
+import type { ConditionOption, Offer } from '@shared/types'
 import { api } from '../api'
 import { eur, formatDay } from '../format'
-import { EbayPictureThumbnail } from '../components/EbayPictureThumbnail'
+import { PictureSet } from '../components/PictureSet'
 import type { AiCalls } from '../hooks/useAiCalls'
 import { useCategoryAspects } from '../hooks/useCategoryAspects'
 
@@ -114,11 +112,6 @@ export function SummaryStep({ offer, onChange, ai }: Props): React.JSX.Element {
       }
       return saved
     })
-  // the main process notes the ad once I published it in the Kleinanzeigen window
-  useEffect(
-    () => api.onOfferUpdated((updated) => updated.id === offer.id && onChange(updated)),
-    [offer.id, onChange]
-  )
   // an offer that does not know eBay's required specifics yet learns them here (Id 5)
   useCategoryAspects(offer, onChange)
   const categoryId = offer.ebayCategory?.id
@@ -137,17 +130,8 @@ export function SummaryStep({ offer, onChange, ai }: Props): React.JSX.Element {
   // The pictures for eBay (Id 24): the AI composes one set from everything I selected. It starts
   // after a draft round, by "Weiter" into this step or by the button below the pictures (Id 37).
   const proposing = ai.running('pictures')
-  const pictureError = ai.state.pictures?.error ?? null
   // nothing of it is on eBay or planned there: the listing can be created, also again (Id 9)
   const editable = canBeListed(offer.status)
-  const set = offer.ebaySet ?? null
-  const current = isCurrentSet(set, offer.pictureIds)
-  const propose = ai.pictures
-  const changeSet = (next: EbaySet): void => onChange({ ...offer, ebaySet: next })
-  const forEbay = ebayPictures(offer)
-  const proposed = set !== null && current && set.use && set.pictures.length > 0
-  // a bundle with more pictures than eBay takes: pictures of the same part share an image
-  const joined = proposed ? forEbay.filter((spec) => spec.beside && spec.beside.length > 0) : []
 
   const now = new Date()
   const problems = listingProblems(offer, now)
@@ -246,70 +230,7 @@ export function SummaryStep({ offer, onChange, ai }: Props): React.JSX.Element {
           <dd>{formatUsd(offer.aiCostUsd)}</dd>
         </dl>
         <div>
-          <ul className="summary-pictures">
-            {forEbay.map((spec, i) => (
-              <li key={JSON.stringify(spec)} className={i === 0 ? 'hero' : ''}>
-                <EbayPictureThumbnail spec={spec} />
-                {spec.detail !== null && <span className="picture-caption">{spec.detail}</span>}
-                {spec.detail === null && spec.beside && spec.beside.length > 0 && (
-                  <span className="picture-caption">
-                    {spec.part} ({spec.beside.length + 1} Fotos)
-                  </span>
-                )}
-                {proposed && editable && forEbay.length > 1 && (
-                  <button
-                    className="remove"
-                    title="Dieses Bild nicht verwenden"
-                    onClick={() => changeSet(removeFromSet(set, i))}
-                  >
-                    ×
-                  </button>
-                )}
-              </li>
-            ))}
-            {proposed &&
-              editable &&
-              set.leftOut.map((entry, i) => (
-                <li
-                  key={`out-${JSON.stringify(entry.picture)}`}
-                  className="left-out"
-                  title={`Weggelassen: ${entry.reason}. Anklicken, um es doch zu verwenden.`}
-                  onClick={() => changeSet(takeBackIn(set, i))}
-                >
-                  <EbayPictureThumbnail spec={entry.picture} />
-                  <span className="add">+</span>
-                </li>
-              ))}
-          </ul>
-          {editable && !proposing && (
-            <p className="muted picture-set-status">
-              {proposed
-                ? `Vorschlag der KI: ${forEbay.length} ${forEbay.length === 1 ? 'Bild' : 'Bilder'}, zugeschnitten und aufrecht${
-                    set.leftOut.length > 0
-                      ? `; ${set.leftOut.length} fast gleiche${set.leftOut.length === 1 ? 's' : ''} weggelassen (blass, anklicken zum Verwenden)`
-                      : ''
-                  }${
-                    joined.length > 0
-                      ? `; eBay nimmt höchstens ${EBAY_MAX_PICTURES} Bilder, deshalb ${joined.length === 1 ? 'zeigt 1 Bild' : `zeigen ${joined.length} Bilder`} mehrere Fotos desselben Teils nebeneinander`
-                      : ''
-                  }.`
-                : 'Deine Bilder, wie ausgewählt.'}{' '}
-              {set !== null && current && (
-                <button className="link" onClick={() => changeSet({ ...set, use: !set.use })}>
-                  {set.use ? 'Meine Originale verwenden' : 'Vorschlag der KI verwenden'}
-                </button>
-              )}{' '}
-              {offer.pictureIds.length > 0 && !current && (
-                <button onClick={() => void propose()}>Bilder zusammenstellen lassen</button>
-              )}
-            </p>
-          )}
-          {pictureError && (
-            <p className="notice error">
-              Der Bildvorschlag hat nicht geklappt ({pictureError}). Ohne ihn gehen deine Bilder
-              unverändert zu eBay.
-            </p>
-          )}
+          <PictureSet offer={offer} onChange={onChange} ai={ai} place="eBay" />
           <div
             className="description-preview"
             dangerouslySetInnerHTML={{ __html: composeDescription(offer) }}

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+  KA_CONDITIONS,
+  KA_DEFAULT_CONDITION,
   KA_TITLE_MAX,
   kleinanzeigenAd,
   kleinanzeigenCondition,
@@ -61,6 +63,24 @@ describe('kleinanzeigenPrice', () => {
     expect(
       kleinanzeigenPrice({ priceProposal: { ...proposal, marketValueEur: 0 }, buyNowPriceEur: 9 })
     ).toBeNull()
+  })
+})
+
+describe('an offer made for Kleinanzeigen (Id 39)', () => {
+  it('takes the price of its Preis step, not the proposal', () => {
+    const ad = { platform: 'kleinanzeigen', priceProposal: proposal } as const
+    expect(kleinanzeigenPrice({ ...ad, buyNowPriceEur: 18 })).toBe(18)
+    expect(kleinanzeigenPrice({ ...ad, buyNowPriceEur: null })).toBeNull()
+    expect(kleinanzeigenAd({ ...offer, ...ad, buyNowPriceEur: 18 }).priceEur).toBe(18)
+  })
+  it('offers exactly the four conditions of the form, "Gut" preselected', () => {
+    expect(KA_CONDITIONS.map((c) => [c.name, kleinanzeigenCondition(c.id)])).toEqual([
+      ['Neu', 'new'],
+      ['Sehr gut', 'like_new'],
+      ['Gut', 'ok'],
+      ['In Ordnung', 'alright']
+    ])
+    expect(kleinanzeigenCondition(KA_DEFAULT_CONDITION)).toBe('ok')
   })
 })
 

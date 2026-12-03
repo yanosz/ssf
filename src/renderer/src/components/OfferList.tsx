@@ -1,67 +1,148 @@
+import { kleinanzeigenAdUrl } from '@shared/kleinanzeigen'
 import { canBeListed } from '@shared/listingChecks'
+import { VIEWS, inView, platformOfView, statusInView, type ViewKey } from '@shared/platform'
 import type { Offer } from '@shared/types'
 import { api } from '../api'
+import { shortDateTime } from '../format'
 
 interface Props {
   offers: Offer[]
-  onNew: () => void
+  /** The view that is open; it also says for which platform "Neues Angebot" creates an offer. */
+  view: ViewKey
+  onView: (view: ViewKey) => void
+  onNew: (platform: Offer['platform']) => void
   onOpen: (offer: Offer) => void
   onDelete: (offer: Offer) => void
 }
 
-const STATUS_LABEL: Record<Offer['status'], string> = {
-  draft: 'Entwurf',
-  scheduled: 'Geplant bei eBay',
-  live: 'Online',
-  sold: 'Verkauft',
-  ended: 'Beendet',
-  discarded: 'Verworfen',
-  deleted: 'Bei eBay gelöscht'
+/** The offer's page in the place the view is about, if it has one there. */
+function linkInView(offer: Offer, view: ViewKey): { url: string; title: string } | null {
+  if (view === 'kleinanzeigen') {
+    return offer.kleinanzeigen
+      ? { url: kleinanzeigenAdUrl(offer.kleinanzeigen.adId), title: 'Auf Kleinanzeigen ansehen' }
+      : null
+  }
+  return offer.ebay.url ? { url: offer.ebay.url, title: 'Auf eBay ansehen' } : null
 }
 
-export function OfferList({ offers, onNew, onOpen, onDelete }: Props): React.JSX.Element {
+/**
+ * Angebote (Id 39): one view per place to sell, each a packed table with one line per offer.
+ * "Neues Angebot" makes an offer for the place whose view is open and says so.
+ */
+export function OfferList({
+  offers,
+  view,
+  onView,
+  onNew,
+  onOpen,
+  onDelete
+}: Props): React.JSX.Element {
+  const current = VIEWS.find((v) => v.key === view)!
+  const platform = platformOfView(view)
+  const shown = offers.filter((offer) => inView(offer, view))
   return (
-    <section>
+    <section className="offers">
       <div className="row">
         <h2>Angebote</h2>
+        <div className="tabs" role="tablist">
+          {VIEWS.map((v) => (
+            <button
+              key={v.key}
+              role="tab"
+              aria-selected={v.key === view}
+              className={v.key === view ? 'tab active' : 'tab'}
+              onClick={() => onView(v.key)}
+            >
+              {v.label}
+              <span className="count">{offers.filter((o) => inView(o, v.key)).length}</span>
+            </button>
+          ))}
+        </div>
         <span className="spacer" />
-        <button className="primary" onClick={onNew}>
-          Neues Angebot
+        <button
+          className="primary"
+          disabled={platform === null}
+          title={platform === null ? `${current.label} ist noch nicht angebunden.` : undefined}
+          onClick={() => platform && onNew(platform)}
+        >
+          Neues Angebot für {current.label}
         </button>
       </div>
-      {offers.length === 0 ? (
-        <p className="muted">Noch keine Angebote. Leg mit „Neues Angebot“ los.</p>
+      {platform === null ? (
+        <p className="muted">
+          {current.label} ist noch nicht angebunden. Angebote dafür lassen sich noch nicht anlegen.
+        </p>
+      ) : shown.length === 0 ? (
+        <p className="muted">
+          Noch keine Angebote für {current.label}. Leg mit „Neues Angebot für {current.label}“ los.
+        </p>
       ) : (
-        <ul className="offer-list">
-          {offers.map((offer) => (
-            <li key={offer.id} className="row">
-              <button className="link" onClick={() => onOpen(offer)}>
-                {offer.title || 'Ohne Titel'}
-              </button>
-              <span className="muted">
-                {offer.pictureIds.length} Bilder · {STATUS_LABEL[offer.status]} ·{' '}
-                {new Date(offer.updatedAt).toLocaleString('de-DE')}
-              </span>
-              <span className="spacer" />
-              {offer.ebay.url && (
-                <button className="link" onClick={() => api.openExternal(offer.ebay.url!)}>
-                  Auf eBay ansehen
-                </button>
-              )}
-              {canBeListed(offer.status) && (
-                <button
-                  className="danger"
-                  onClick={() =>
-                    window.confirm(`Angebot „${offer.title || 'Ohne Titel'}“ löschen?`) &&
-                    onDelete(offer)
-                  }
-                >
-                  Löschen
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
+        <table className="offer-table">
+          <thead>
+            <tr>
+              <th>Titel</th>
+              <th className="number">Bilder</th>
+              <th>Status</th>
+              <th>Geändert</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map((offer) => {
+              const title = offer.title || 'Ohne Titel'
+              const link = linkInView(offer, view)
+              // an eBay offer that also has an ad on Kleinanzeigen shows in both views (Id 32)
+              const also =
+                view === 'kleinanzeigen' && offer.platform === 'ebay'
+                  ? 'auch eBay'
+                  : view === 'ebay' && offer.kleinanzeigen
+                    ? 'auch Kleinanzeigen'
+                    : null
+              return (
+                <tr key={offer.id}>
+                  <td className="title">
+                    <button className="link" title={title} onClick={() => onOpen(offer)}>
+                      {title}
+                    </button>
+                  </td>
+                  <td className="number">{offer.pictureIds.length}</td>
+                  <td>
+                    {statusInView(offer, view)}
+                    {also && <span className="muted"> · {also}</span>}
+                  </td>
+                  <td className="muted">{shortDateTime(offer.updatedAt)}</td>
+                  <td className="actions">
+                    {link && (
+                      <button
+                        className="link"
+                        title={link.title}
+                        onClick={() => api.openExternal(link.url)}
+                      >
+                        Ansehen
+                      </button>
+                    )}
+                    {canBeListed(offer.status) && (
+                      <button
+                        className="danger"
+                        onClick={() =>
+                          window.confirm(
+                            `Angebot „${title}“ löschen?${
+                              offer.kleinanzeigen
+                                ? ' Die Anzeige bei Kleinanzeigen bleibt bestehen; dort löschst du sie selbst.'
+                                : ''
+                            }`
+                          ) && onDelete(offer)
+                        }
+                      >
+                        Löschen
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
       )}
     </section>
   )

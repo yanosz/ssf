@@ -6,8 +6,10 @@ import type {
   ListingFormat,
   ListingText,
   Offer,
-  Picture
+  Picture,
+  Platform
 } from '@shared/types'
+import { isPlatform } from '@shared/platform'
 import type { EbayPicture } from '@shared/pictureVariant'
 import { shipByPassed } from '@shared/shipping/handling'
 import { broadcast } from './broadcast'
@@ -116,13 +118,14 @@ export async function registerIpc(): Promise<void> {
   )
 
   ipcMain.handle(IPC.listOffers, (): Promise<Offer[]> => store.listOffers())
-  ipcMain.handle(IPC.createOffer, async (): Promise<Offer> => {
+  ipcMain.handle(IPC.createOffer, async (_event, platform: Platform): Promise<Offer> => {
+    if (!isPlatform(platform)) throw new Error(`unknown platform ${String(platform)}`)
     const config = await loadConfig()
     // Last used ship-by date is the default while it is still today or later (Id 26); today is
     // the local day, not the UTC one, which is still yesterday shortly after midnight.
     const last = config.lastShipByDate
     const shipBy = last && !shipByPassed(last, new Date()) ? last : null
-    return store.createOffer(config.lastDurationDays, shipBy, config.lastFormat)
+    return store.createOffer(platform, config.lastDurationDays, shipBy, config.lastFormat)
   })
   ipcMain.handle(IPC.saveOffer, (_event, offer: Offer): Promise<Offer> => store.saveOffer(offer))
   ipcMain.handle(IPC.deleteOffer, (_event, id: string): Promise<void> => store.deleteOffer(id))

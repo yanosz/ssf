@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { STEPS, stepBlockedBy, stepMissing } from './steps'
+import { STEPS, stepBlockedBy, stepMissing, stepsFor } from './steps'
 import type { Offer } from './types'
 
 /** Everything filled in, as the saw offer was. */
 const complete = {
+  platform: 'ebay',
   pictureIds: ['a'],
   title: 'Workzone Pendelhub-Stichsäge',
   ebayCategory: { id: '42', path: 'Sägen' },
@@ -13,6 +14,7 @@ const complete = {
   buyNowPriceEur: null
 } as Pick<
   Offer,
+  | 'platform'
   | 'pictureIds'
   | 'title'
   | 'ebayCategory'
@@ -67,5 +69,34 @@ describe('stepBlockedBy', () => {
     const fresh = { ...complete, pictureIds: [], title: '', conditionId: null }
     expect(stepBlockedBy(index('pictures'), fresh)).toBeNull()
     expect(stepBlockedBy(index('item'), fresh)).toBe('Erst im Schritt „Bilder“ Bilder auswählen')
+  })
+})
+
+describe('the wizard of a Kleinanzeigen offer (Id 39)', () => {
+  const ad = { ...complete, platform: 'kleinanzeigen', ebayCategory: null } as typeof complete
+  it('leaves out eBay category and shipping', () => {
+    expect(stepsFor('kleinanzeigen').map((s) => s.label)).toEqual([
+      'Bilder',
+      'Artikel',
+      'Zustand',
+      'Preis',
+      'Zusammenfassung'
+    ])
+    expect(stepsFor('ebay')).toBe(STEPS)
+    // an offer file from before the views has no platform: an eBay offer
+    expect(stepsFor(undefined)).toBe(STEPS)
+  })
+  it('needs no eBay category and no price to reach the Zusammenfassung', () => {
+    const noPrice = { ...ad, startPriceEur: null }
+    expect(stepsFor('kleinanzeigen').map((_, i) => stepBlockedBy(i, noPrice))).toEqual([
+      null,
+      null,
+      null,
+      null,
+      null
+    ])
+    expect(stepBlockedBy(3, { ...ad, conditionId: null })).toBe(
+      'Erst im Schritt „Zustand“ den Zustand wählen'
+    )
   })
 })

@@ -58,7 +58,8 @@ any work.
   unit-tested code lives: `types.ts` (Offer, AppConfig), `api.ts` (the IPC contract), `ai/`
   (prompts, schemas, answer cleanup, models and cost, what an AI answer changes in an offer),
   `ebay/` (listing XML, item specifics, categories), `shipping/` (price tables, tiers, handling
-  time), picture geometry, listing text and checks, wizard step rules.
+  time), picture geometry, listing text and checks, wizard step rules per platform, the views of
+  the offer list (`platform.ts`).
 - `src/main`: Electron main process. `ipc.ts` only registers the handlers. `ai/` makes the
   Anthropic calls: `client.ts` is the one request helper, `tasks.ts` runs what a wizard step asks
   for (draft round, category and specifics, price, picture set, text review), the other files

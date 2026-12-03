@@ -140,7 +140,8 @@ export function useAiCalls(
     rounds.current = now
     const current = latest.current
     if (!newRound || !canBeListed(current.status) || current.aiCostUsd >= AI_COST_CAP_USD) return
-    details()
+    // eBay's category and specifics: not for an offer made for Kleinanzeigen (Id 39)
+    if (current.platform !== 'kleinanzeigen') details()
     if (dueAiTask('summary', current) === 'pictures' && !active.current.has('pictures')) {
       pictures()
     }

@@ -1,6 +1,6 @@
 import { fitTitle } from './ai/draft'
 import { PRIVATE_SALE_LINE, SCOPE_LINE, placeCondition } from './listingText'
-import type { Offer } from './types'
+import type { ConditionOption, Offer } from './types'
 
 /** Limits of Kleinanzeigen's form "Anzeige aufgeben" (seen 2026-11-29, Id 32). */
 export const KA_TITLE_MAX = 65
@@ -38,15 +38,35 @@ export function kleinanzeigenCondition(conditionId: string | null): Kleinanzeige
 }
 
 /**
- * The price for Kleinanzeigen: what the thing is worth according to the price proposal, else my
- * Sofort-Kaufen price (of the auction or the fixed-price listing). Never the auction's start
- * price or the minimum for Preisvorschläge, which are set low on purpose.
+ * What Zustand offers in an offer made for Kleinanzeigen (Id 39): the four steps of their form,
+ * under the eBay condition ids `kleinanzeigenCondition` maps back onto them. There is no eBay
+ * category to ask for a list. A defect goes into my condition text.
+ */
+export const KA_CONDITIONS: ConditionOption[] = [
+  { id: '1000', name: 'Neu' },
+  { id: '4000', name: 'Sehr gut' },
+  { id: '5000', name: 'Gut' },
+  { id: '6000', name: 'In Ordnung' }
+]
+export const KA_DEFAULT_CONDITION = '5000'
+
+/** A price in whole euros as the form takes it; null below one euro. */
+export function wholeEuros(price: number | null | undefined): number | null {
+  return price !== null && price !== undefined && price >= 1 ? Math.round(price) : null
+}
+
+/**
+ * The price for Kleinanzeigen. An offer made for Kleinanzeigen (Id 39): the price in its Preis
+ * step, which the price proposal fills with the market value. An eBay offer: what the thing is
+ * worth according to the price proposal, else my Sofort-Kaufen price (of the auction or the
+ * fixed-price listing); never the auction's start price or the minimum for Preisvorschläge,
+ * which are set low on purpose.
  */
 export function kleinanzeigenPrice(
-  offer: Pick<Offer, 'priceProposal' | 'buyNowPriceEur'>
+  offer: Pick<Offer, 'priceProposal' | 'buyNowPriceEur'> & Partial<Pick<Offer, 'platform'>>
 ): number | null {
-  const price = offer.priceProposal?.marketValueEur ?? offer.buyNowPriceEur
-  return price !== null && price !== undefined && price >= 1 ? Math.round(price) : null
+  if (offer.platform === 'kleinanzeigen') return wholeEuros(offer.buyNowPriceEur)
+  return wholeEuros(offer.priceProposal?.marketValueEur ?? offer.buyNowPriceEur)
 }
 
 /** An offer as an ad on Kleinanzeigen: shorter title, plain text, a price, pickup only. */
@@ -60,7 +80,8 @@ export function kleinanzeigenAd(
     | 'conditionId'
     | 'priceProposal'
     | 'buyNowPriceEur'
-  >
+  > &
+    Partial<Pick<Offer, 'platform'>>
 ): KleinanzeigenAd {
   const { bullets, paragraph } = placeCondition(offer)
   const parts = [

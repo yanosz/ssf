@@ -1,3 +1,4 @@
+import { wholeEuros } from '../kleinanzeigen'
 import { NO_TIER, offeredTiers } from '../shipping/dhl'
 import type {
   BarcodeCheck,
@@ -91,6 +92,19 @@ export function applyDetailsOutcome(offer: Offer, outcome: DetailsOutcome): Offe
  */
 export function applyPriceOutcome(offer: Offer, outcome: PriceOutcome): Offer {
   const { proposal } = outcome
+  // an offer for Kleinanzeigen (Id 39) has one price, the ad's: what the thing is worth
+  if (offer.platform === 'kleinanzeigen') {
+    return addAiCost(
+      {
+        ...offer,
+        comps: outcome.comps,
+        compsQuery: outcome.compsQuery,
+        priceProposal: proposal,
+        buyNowPriceEur: offer.buyNowPriceEur ?? wholeEuros(proposal.marketValueEur)
+      },
+      outcome.costUsd
+    )
+  }
   const noShipping = !proposal.shippingWorthIt || offeredTiers(offer).length === 0
   return addAiCost(
     {

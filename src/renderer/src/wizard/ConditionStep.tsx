@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { defaultCondition } from '@shared/ebay/categories'
+import { KA_CONDITIONS, KA_DEFAULT_CONDITION } from '@shared/kleinanzeigen'
 import type { ConditionOption, Offer } from '@shared/types'
 import { api } from '../api'
 
@@ -8,21 +9,32 @@ interface Props {
   onChange: (offer: Offer) => void
 }
 
-/** Zustand (Id 6): eBay condition from the category's allowed values, plus my free text. */
+/**
+ * Zustand (Id 6): eBay condition from the category's allowed values, plus my free text. An offer
+ * made for Kleinanzeigen (Id 39) has the four conditions of their form instead.
+ */
 export function ConditionStep({ offer, onChange }: Props): React.JSX.Element {
-  const [options, setOptions] = useState<ConditionOption[] | null>(null)
+  const forKleinanzeigen = offer.platform === 'kleinanzeigen'
+  const [loaded, setLoaded] = useState<ConditionOption[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const categoryId = offer.ebayCategory?.id
+  const options = forKleinanzeigen ? KA_CONDITIONS : loaded
 
   // Load the category's allowed values; preselect "Gebraucht" (or the first) if nothing valid is set.
   useEffect(() => {
+    if (forKleinanzeigen) {
+      if (!KA_CONDITIONS.some((o) => o.id === offer.conditionId)) {
+        onChange({ ...offer, conditionId: KA_DEFAULT_CONDITION })
+      }
+      return
+    }
     if (!categoryId) return
     let active = true
     api
       .getConditions(categoryId)
       .then((list) => {
         if (!active) return
-        setOptions(list)
+        setLoaded(list)
         if (!list.some((o) => o.id === offer.conditionId)) {
           onChange({ ...offer, conditionId: defaultCondition(list) })
         }
@@ -32,12 +44,12 @@ export function ConditionStep({ offer, onChange }: Props): React.JSX.Element {
       active = false
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [categoryId])
+  }, [categoryId, forKleinanzeigen])
 
   return (
     <section className="item-step">
       <h2>Zustand</h2>
-      {!categoryId ? (
+      {!categoryId && !forKleinanzeigen ? (
         <p className="error">Erst im Schritt Kategorie & Merkmale eine eBay-Kategorie wählen.</p>
       ) : error ? (
         <p className="error">{error}</p>
@@ -60,7 +72,10 @@ export function ConditionStep({ offer, onChange }: Props): React.JSX.Element {
       )}
       <label>
         Beschreibung des Zustands{' '}
-        <span className="muted">(Mängel, fehlende Teile, Alter, Nutzung; steht so im Angebot)</span>
+        <span className="muted">
+          (Mängel, fehlende Teile, Alter, Nutzung; steht so{' '}
+          {forKleinanzeigen ? 'in der Anzeige' : 'im Angebot'})
+        </span>
         <textarea
           spellCheck
           lang="de"

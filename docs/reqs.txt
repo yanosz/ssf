@@ -48,7 +48,8 @@ Name: UX
 
 - A wizard with one page per screen: Bilder -> Artikel -> Kategorie & Merkmale -> Zustand ->
   Preis -> Versand -> Zusammenfassung. Back and forward; the state is saved on every change and
-  the wizard resumes on the page I left.
+  the wizard resumes on the page I left. An offer made for Kleinanzeigen has fewer pages
+  (Id 39).
 - Step bar: see Id 38. "Weiter" and the AI calls it starts: see Id 35.
 - The listing is reviewed in the system browser; the app embeds no eBay page except the login
   window (Id 10).
@@ -222,7 +223,7 @@ do nothing, eBay starts it on that day.
   a handling time per listing and inline shipping.
 - Offer status: draft -> scheduled -> live / sold / ended / discarded / deleted. On start the
   app asks eBay about scheduled and live listings and updates sold, ended, live and deleted. The offer list
-  shows each offer's status; the day a scheduled listing starts is on its Zusammenfassung.
+  shows each offer's status (Id 39); the day a scheduled listing starts is on its Zusammenfassung.
 - An ended, discarded or deleted offer can be listed again and deleted; a sold one cannot.
 - "Jetzt online stellen" on a scheduled offer uses the pictures uploaded when the listing was
   created.
@@ -352,9 +353,9 @@ Id: 16
 Type: constraint
 Name: Scope
 
-Single user, single eBay account, single marketplace (ebay.de). No multi-account, no
-multi-language listings, no inventory management, no order fulfilment beyond what eBay
-provides.
+Single user, one account per place to sell: ebay.de and Kleinanzeigen (Id 32); finn.no is
+planned (Id 40). No multi-account, no inventory management, no order fulfilment beyond what
+the places provide. Listings are German; only finn.no will need another language (Id 40).
 
 Id: 17
 Type: open
@@ -368,6 +369,10 @@ Not yet seen in real use, as far as the notes say; strike what has been seen sin
   ebay.de, a proposal arriving, "Jetzt online stellen" for one.
 - Kleinanzeigen (Id 32): the whole path on the real site in the running app, a passkey login
   in its window, and the confirmation page that gives the ad number.
+- Angebote and the platform of an offer (Id 39): seen in a test instance with made-up offers
+  only. Not yet: the views with my real offers, and an offer made for Kleinanzeigen from the
+  first picture to the published ad (the price proposal without shipping, the form filled
+  from it, the ad number arriving in the view).
 - eBay login in the system browser with a passkey (Id 10).
 - A listing deleted by hand on ebay.de (Id 9): only GetItem was seen (production, error 17).
   EndItem's answer is taken from the error the app showed (same text as error 17, code not
@@ -638,17 +643,19 @@ For things that cannot be shipped. An ad there is always pickup only.
   filling in one's own ad. So: one ad per click of mine, published by me, nothing collected,
   and the window does not disguise its user agent. A rest of risk stays: Kleinanzeigen
   deletes ads or blocks accounts on its own judgement.
-- "Bei Kleinanzeigen einstellen …" on the Zusammenfassung, for any offer with a title and
-  pictures, also one that never goes to eBay. An offer that is also on eBay asks first: an
-  auction with bids cannot simply be withdrawn.
+- Two ways in. An offer made for Kleinanzeigen ("Neues Angebot für Kleinanzeigen", Id 39)
+  has its own short wizard that ends in "Bei Kleinanzeigen einstellen …". An eBay offer has
+  the same button on its Zusammenfassung, for any offer with a title and pictures; one that
+  is also on eBay asks first: an auction with bids cannot simply be withdrawn.
 - Login first, in a window of its own ("Bei Kleinanzeigen anmelden…" in Einstellungen, or by
   itself before the first ad); the session is kept.
 - The cookie banner is mine to answer; the app never clicks it and types only once it is
   gone.
 - What the app fills: title cut to 65 characters at a word; description as plain text
   (sentence, bullet points, condition, "Lieferumfang wie abgebildet.", "Nur Abholung.", the
-  private-sale line); price as "VB": the estimated market value in whole euros, else my
-  Sofort-Kaufen price, never the start price; up to 20 pictures, the same set as for eBay
+  private-sale line); price as "VB": for an eBay offer the estimated market value in whole
+  euros, else my Sofort-Kaufen price, never the start price; for an offer made for
+  Kleinanzeigen the price of its Preis step; up to 20 pictures, the same set as for eBay
   (Id 24); Kleinanzeigen's own first category suggestion; the condition mapped to Neu / Sehr
   Gut / Gut / In Ordnung ("defekt" is left to me); "Nur Abholung".
 - Whatever could not be set is named in a message in the window; I fill it in by hand.
@@ -817,3 +824,40 @@ Name: Step bar jumps to every reachable step; one refresh per AI step
   - Preis neu: comps and proposal; prices I set stay.
 - Beside it stay "Korrigieren", "Text prüfen lassen", "Merkmale von der KI ausfüllen lassen"
   and the start buttons for a missing result.
+
+Id: 39
+Type: use-case
+Name: Angebote: a view per place to sell, and an offer is made for one place
+
+Why: the list of offers had grown beyond the window, and ebay.de, Kleinanzeigen and finn.no
+are different things to do.
+
+- Angebote has one view (tab) per place: ebay.de, Kleinanzeigen, finn.no, each with the
+  number of its offers. The view stays while the app runs; it starts on ebay.de.
+- Each view is a packed table, one line per offer, the lines alternately shaded: title (cut
+  with "…", the full one on hover; a click opens the offer), number of pictures, status in
+  that place, last change, and at the end "Ansehen" (the listing or ad in the browser) and
+  "Löschen". About 35 offers fit the window at its start size (Id 28).
+- An offer is made for one place (`platform` in the offer; offers from before are eBay
+  offers). "Neues Angebot" creates it for the place whose view is open and says so on the
+  button: "Neues Angebot für ebay.de", "Neues Angebot für Kleinanzeigen". The wizard shows
+  the place in front of its steps.
+- Which offers a view shows: those made for its place. An eBay offer with an ad on
+  Kleinanzeigen (Id 32) shows in both, marked "auch Kleinanzeigen" / "auch eBay", each view
+  with the status there (Kleinanzeigen: "Entwurf" or "Eingestellt").
+- finn.no is not connected yet (Id 40): its view says so and its button is off.
+- An offer made for Kleinanzeigen is a pickup ad, so its wizard is shorter: Bilder ->
+  Artikel -> Zustand -> Preis -> Zusammenfassung (src/shared/steps.ts).
+  - No eBay category, no item specifics, no shipping; the AI call for category and specifics
+    does not start. Draft, text review and picture set run as for eBay.
+  - Zustand offers the four conditions of Kleinanzeigen's form (Neu, Sehr gut, Gut, In
+    Ordnung; "Gut" preselected) plus my text; a defect goes into the text.
+  - Preis: the comps from ebay.de and the AI's estimate as for eBay, told that it is pickup
+    only; one price, offered as "VB". The proposal fills it with the estimated market value
+    in whole euros unless I set one; empty = I type it into their form.
+  - Zusammenfassung: what goes into the form (title cut to 65 characters, condition, price,
+    pickup only, the pictures of Id 24, the plain text), one status line, and "Bei
+    Kleinanzeigen einstellen …" as the main button; after it the line says that the form is
+    open in its own window and what I do there, then the ad number.
+- The ad number arrives from the Kleinanzeigen window whatever the app shows then (list,
+  another step) and is saved with the offer.

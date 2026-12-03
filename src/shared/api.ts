@@ -13,6 +13,7 @@ import type {
   Picture,
   PhoneUploadInfo,
   PictureFolderStatus,
+  Platform,
   SecretsStatus,
   TextReviewResult
 } from './types'
@@ -38,7 +39,8 @@ export interface Api {
   proposePictures(offerId: string): Promise<PicturesOutcome>
   onPicturesChanged(listener: (pictures: Picture[]) => void): () => void
   listOffers(): Promise<Offer[]>
-  createOffer(): Promise<Offer>
+  /** A new offer for the platform of the view "Neues Angebot" was clicked in (Id 39). */
+  createOffer(platform: Platform): Promise<Offer>
   saveOffer(offer: Offer): Promise<Offer>
   deleteOffer(offerId: string): Promise<void>
   /** Runs one AI identification round (Id 5, Id 19). */

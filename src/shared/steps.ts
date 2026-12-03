@@ -1,5 +1,5 @@
 import { requiredPrice } from './listingChecks'
-import type { Offer } from './types'
+import type { Offer, Platform } from './types'
 
 /** The wizard's pages in order (Id 3). */
 export const STEPS = [
@@ -13,9 +13,19 @@ export const STEPS = [
 ] as const
 
 export type StepKey = (typeof STEPS)[number]['key']
+type Step = (typeof STEPS)[number]
+
+/** What an ad on Kleinanzeigen has no use for (Id 39): eBay's category and specifics, shipping. */
+const EBAY_ONLY: readonly StepKey[] = ['details', 'shipping']
+
+/** The pages of an offer's wizard: all of them for eBay, the shorter way for Kleinanzeigen. */
+export function stepsFor(platform: Platform | undefined): readonly Step[] {
+  return platform === 'kleinanzeigen' ? STEPS.filter((s) => !EBAY_ONLY.includes(s.key)) : STEPS
+}
 
 type StepOffer = Pick<
   Offer,
+  | 'platform'
   | 'pictureIds'
   | 'title'
   | 'ebayCategory'
@@ -37,19 +47,22 @@ export function stepMissing(key: StepKey, offer: StepOffer): string | null {
     case 'condition':
       return offer.conditionId !== null ? null : 'den Zustand wählen'
     case 'price':
-      return requiredPrice(offer) !== null ? null : 'einen Preis eintragen'
+      // Kleinanzeigen takes an ad without a price from the app: I type it into their form
+      return offer.platform === 'kleinanzeigen' || requiredPrice(offer) !== null
+        ? null
+        : 'einen Preis eintragen'
     default:
       return null
   }
 }
 
 /**
- * Whether the step bar may jump to a step: every step before it is complete, i.e. "Weiter" would
- * go on from each of them (Id 3, changed 2026-12-02). Otherwise the first gap in plain German,
- * e.g. "Erst im Schritt „Zustand“ den Zustand wählen".
+ * Whether the step bar may jump to a step of the offer's wizard: every step before it is
+ * complete, i.e. "Weiter" would go on from each of them (Id 38). Otherwise the first gap in
+ * plain German, e.g. "Erst im Schritt „Zustand“ den Zustand wählen".
  */
 export function stepBlockedBy(index: number, offer: StepOffer): string | null {
-  for (const step of STEPS.slice(0, index)) {
+  for (const step of stepsFor(offer.platform).slice(0, index)) {
     const missing = stepMissing(step.key, offer)
     if (missing) return `Erst im Schritt „${step.label}“ ${missing}`
   }

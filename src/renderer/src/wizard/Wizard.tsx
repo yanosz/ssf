@@ -10,11 +10,13 @@ import { textChangedSince, useTextReview } from '../hooks/useTextReview'
 import { ConditionStep } from './ConditionStep'
 import { DetailsStep } from './DetailsStep'
 import { ItemStep } from './ItemStep'
+import { KleinanzeigenSummary } from './KleinanzeigenSummary'
 import { PicturesStep } from './PicturesStep'
 import { PriceStep } from './PriceStep'
 import { ShippingStep } from './ShippingStep'
 import { SummaryStep } from './SummaryStep'
-import { STEPS, stepBlockedBy, stepMissing, type StepKey } from '@shared/steps'
+import { platformLabel } from '@shared/platform'
+import { stepBlockedBy, stepMissing, stepsFor, type StepKey } from '@shared/steps'
 
 /** What "Weiter" starts in the next step (Id 35). */
 const START_LABEL: Record<StepAiTask, string> = {
@@ -82,16 +84,19 @@ export function Wizard({
   onUpdate,
   onClose
 }: Props): React.JSX.Element {
+  // the pages of the place the offer is made for (Id 39): Kleinanzeigen has fewer
+  const steps = stepsFor(offer.platform)
+  const forKleinanzeigen = offer.platform === 'kleinanzeigen'
   const [stepIndex, setStepIndex] = useState(() =>
     Math.max(
       0,
-      STEPS.findIndex((s) => s.key === offer.lastStep)
+      steps.findIndex((s) => s.key === offer.lastStep)
     )
   )
-  const step = STEPS[stepIndex]
+  const step = steps[stepIndex]
   const goTo = (index: number): void => {
     setStepIndex(index)
-    onUpdate((latest) => ({ ...latest, lastStep: STEPS[index].key }))
+    onUpdate((latest) => ({ ...latest, lastStep: steps[index].key }))
   }
   // "Text prüfen lassen" (Id 36) and the steps' AI calls (Id 37) run here, not in the steps, so
   // I can move on meanwhile and a step shows a call that started before I got there
@@ -101,7 +106,7 @@ export function Wizard({
   // one rule for "Weiter" and the step bar (src/shared/steps.ts)
   const canContinue = stepMissing(step.key, offer) === null
   // the next step's AI call, started by "Weiter" unless it already runs (Id 35)
-  const next = STEPS[stepIndex + 1]
+  const next = steps[stepIndex + 1]
   const due = next && canContinue ? dueAiTask(next.key, offer) : null
   const nextTask = due && !ai.running(due) ? due : null
   // one status line for everything that runs in the background (Ids 25, 28); a call is shown by
@@ -116,8 +121,15 @@ export function Wizard({
   ]
 
   // the step's refresh; the Zusammenfassung only while the offer can still be listed
-  const refresh =
+  const stepRefresh =
     step.key === 'summary' && !canBeListed(offer.status) ? undefined : REFRESH[step.key]
+  const refresh =
+    stepRefresh && forKleinanzeigen && step.key === 'summary'
+      ? {
+          ...stepRefresh,
+          title: 'Die KI stellt die Bilder für die Anzeige neu aus deiner Auswahl zusammen.'
+        }
+      : stepRefresh
   const overCap = offer.aiCostUsd >= AI_COST_CAP_USD
   const refreshBlocked =
     !refresh || ai.running(refresh.task) || overCap
@@ -145,7 +157,10 @@ export function Wizard({
   return (
     <div className="wizard">
       <ol className="steps">
-        {STEPS.map((s, i) => {
+        <li className="platform" title="Wofür dieses Angebot angelegt ist">
+          {platformLabel(offer.platform)}
+        </li>
+        {steps.map((s, i) => {
           // any step whose earlier steps are complete, also a later one (Id 3); jumping starts
           // no AI call, the step offers its start button if its result is missing
           const blocked = stepBlockedBy(i, offer)
@@ -191,6 +206,8 @@ export function Wizard({
           />
         ) : step.key === 'shipping' ? (
           <ShippingStep offer={offer} onChange={onChange} />
+        ) : forKleinanzeigen ? (
+          <KleinanzeigenSummary offer={offer} onChange={onChange} ai={ai} />
         ) : (
           <SummaryStep offer={offer} onChange={onChange} ai={ai} />
         )}
@@ -236,7 +253,7 @@ export function Wizard({
         </button>
         <button
           className="primary"
-          disabled={!canContinue || stepIndex === STEPS.length - 1}
+          disabled={!canContinue || stepIndex === steps.length - 1}
           title={nextTask ? 'Geht weiter und startet die KI' : undefined}
           onClick={() => {
             goTo(stepIndex + 1)

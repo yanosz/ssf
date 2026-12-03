@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { applyDraftOutcome } from '@shared/ai/outcomes'
+import type { ViewKey } from '@shared/platform'
 import type { AppConfig, Offer } from '@shared/types'
 import { missingKeys } from '@shared/secrets'
 import { api } from './api'
@@ -13,6 +14,8 @@ function App(): React.JSX.Element {
   const [config, setConfig] = useState<AppConfig | null>(null)
   const [offers, setOffers] = useState<Offer[]>([])
   const [view, setView] = useState<View>({ kind: 'list' })
+  // which place to sell the offer list shows (Id 39); it stays while the app runs
+  const [listView, setListView] = useState<ViewKey>('ebay')
 
   const reloadOffers = useCallback(() => api.listOffers().then(setOffers), [])
   // Scheduled/live offers: ask eBay whether they sold or ended (Id 9), quietly in the background.
@@ -62,6 +65,16 @@ function App(): React.JSX.Element {
     [applyToOffer]
   )
 
+  // The ad number, once I published the form in the Kleinanzeigen window (Id 32): taken into the
+  // offer as it stands, whatever the app shows then; the offer list shows it too (Id 39).
+  useEffect(
+    () =>
+      api.onOfferUpdated((updated) =>
+        applyToOffer(updated.id, (offer) => ({ ...offer, kleinanzeigen: updated.kleinanzeigen }))
+      ),
+    [applyToOffer]
+  )
+
   if (!config) return <main />
 
   const current = view.kind === 'wizard' ? offers.find((o) => o.id === view.offerId) : undefined
@@ -96,8 +109,10 @@ function App(): React.JSX.Element {
       ) : (
         <OfferList
           offers={offers}
-          onNew={() =>
-            api.createOffer().then((offer) => {
+          view={listView}
+          onView={setListView}
+          onNew={(platform) =>
+            api.createOffer(platform).then((offer) => {
               latest.current.set(offer.id, offer)
               setOffers((list) => [offer, ...list])
               setView({ kind: 'wizard', offerId: offer.id })

@@ -18,6 +18,7 @@ import type {
 } from '@shared/ai/outcomes'
 import { findComps } from '@shared/comps'
 import { isProductNumber } from '@shared/ean'
+import { KA_CONDITIONS } from '@shared/kleinanzeigen'
 import { categoryQueries, mergeCategories } from '@shared/ebay/categories'
 import { mapLimit } from '@shared/mapLimit'
 import { offeredTiers } from '@shared/shipping/dhl'
@@ -52,6 +53,10 @@ function checkCostCap(spentUsd: number): void {
 
 /** Name of the offer's condition in its category, e.g. "Gebraucht"; null when unknown. */
 async function conditionName(offer: Offer): Promise<string | null> {
+  // an offer for Kleinanzeigen has their four conditions and no eBay category (Id 39)
+  if (offer.platform === 'kleinanzeigen') {
+    return KA_CONDITIONS.find((c) => c.id === offer.conditionId)?.name ?? null
+  }
   if (!offer.ebayCategory || !offer.conditionId) return null
   const conditions = await conditionsForCategory(offer.ebayCategory.id).catch(() => [])
   return conditions.find((c) => c.id === offer.conditionId)?.name ?? null
@@ -270,7 +275,8 @@ export async function runPriceProposal(id: string): Promise<PriceOutcome> {
     '|',
     compsQuery
   )
-  const cheapest = offeredTiers(offer)[0] ?? null
+  // an ad on Kleinanzeigen is pickup only (Id 32)
+  const cheapest = offer.platform === 'kleinanzeigen' ? null : (offeredTiers(offer)[0] ?? null)
   const model = (await loadAiModels()).price
   const { proposal, usage } = await proposePriceWithAi(
     offer,

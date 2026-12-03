@@ -196,6 +196,15 @@ describe('applyPriceOutcome', () => {
     expect(next.buyNowPriceEur).toBe(30)
     expect(next.aiCostUsd).toBeCloseTo(0.06, 10)
   })
+  it('fills the one price of a Kleinanzeigen offer with the market value (Id 39)', () => {
+    const ad = { ...offer, platform: 'kleinanzeigen' } as Offer
+    const next = applyPriceOutcome(ad, price)
+    expect(next.buyNowPriceEur).toBe(Math.round(proposal.marketValueEur))
+    expect(next.startPriceEur).toBeNull()
+    expect(next.shippingCheapTierId).toBeNull()
+    expect(next.aiCostUsd).toBeCloseTo(0.06, 10)
+    expect(applyPriceOutcome({ ...ad, buyNowPriceEur: 12 }, price).buyNowPriceEur).toBe(12)
+  })
   it('switches off the shipping I have not decided when the AI says it is not worth it', () => {
     const next = applyPriceOutcome(
       { ...offer, shippingInsuredTierId: 'dhl-paket-5' },

@@ -37,6 +37,9 @@ Optional, all in Einstellungen:
 
 ## Selling one thing
 
+Angebote has a view per place to sell: ebay.de, Kleinanzeigen and finn.no (not connected
+yet). "Neues Angebot für …" starts an offer for the place whose view is open.
+
 On the phone page, "Foto aufnehmen" or "Aus Mediathek wählen" sends each picture straight to
 the Mac; with an offer open on Bilder it is selected for that offer at once. Then the wizard:
 
@@ -60,9 +63,12 @@ After every draft, category and specifics, the pictures and a text review run by
 in the background; the footer says what runs. When the next step still needs an AI call,
 "Weiter" names it and starts it. "↻ … neu" in the footer repeats a step's AI calls.
 
-Things that cannot be shipped go to Kleinanzeigen instead: "Bei Kleinanzeigen einstellen …"
-on the Zusammenfassung opens their form in a window, fills it as pickup only and leaves the
-click on "Anzeige aufgeben" to you.
+Things that cannot be shipped go to Kleinanzeigen instead. An offer started with "Neues
+Angebot für Kleinanzeigen" has a shorter wizard: Bilder, Artikel, Zustand (the four
+conditions of Kleinanzeigen), Preis (one price, offered as "VB") and Zusammenfassung. "Bei
+Kleinanzeigen einstellen …" there opens their form in a window, fills it as pickup only and
+leaves the click on "Anzeige aufgeben" to you. An eBay offer has the same button on its
+Zusammenfassung.
 
 ## AI models
 

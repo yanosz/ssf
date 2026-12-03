@@ -43,6 +43,7 @@ export function PriceStep({ offer, config, onConfig, onChange, ai }: Props): Rea
   const error = ai.state.price?.error ?? null
   const propose = ai.price
 
+  const forKleinanzeigen = offer.platform === 'kleinanzeigen'
   const fixed = offer.format === 'fixedPrice'
   // A missing price just keeps "Weiter" off; prices that do not go together are said here.
   const priceError = requiredPrice(offer) !== null ? priceProblems(offer)[0] : undefined
@@ -107,93 +108,113 @@ export function PriceStep({ offer, config, onConfig, onChange, ai }: Props): Rea
         </ul>
       )}
 
-      <h3>Format und Preis</h3>
-      {proposal && (
-        <p className="muted">
-          KI-Vorschlag: {fixed ? 'Sofort-Kaufen' : 'Startpreis'}{' '}
-          {eur(fixed ? proposal.buyNowPriceEur : proposal.startPriceEur)},{' '}
-          {fixed ? 'Preisvorschläge ab' : 'Sofort-Kaufen'}{' '}
-          {eur(fixed ? proposal.startPriceEur : proposal.buyNowPriceEur)}, geschätzter Marktwert{' '}
-          {eur(proposal.marketValueEur)} (alles ohne Versand). {proposal.reasoning}
-        </p>
-      )}
-      <div className="row durations">
-        <span>Verkaufen als:</span>
-        <label className="row">
-          <input
-            type="radio"
-            name="format"
-            checked={!fixed}
-            onChange={() => setFormat('auction')}
-          />
-          Auktion
-        </label>
-        <label className="row">
-          <input
-            type="radio"
-            name="format"
-            checked={fixed}
-            onChange={() => setFormat('fixedPrice')}
-          />
-          Festpreis mit Preisvorschlag
-        </label>
-        {fixed && (
-          <span className="muted">
-            (sofort kaufen oder weniger vorschlagen; du antwortest binnen 24 Stunden)
-          </span>
-        )}
-      </div>
-      {fixed ? (
+      {forKleinanzeigen ? (
+        // an ad on Kleinanzeigen (Id 39): one price, offered as "VB"; no format, no duration
         <>
+          <h3>Preis der Anzeige</h3>
+          {proposal && (
+            <p className="muted">
+              KI-Vorschlag: geschätzter Marktwert {eur(proposal.marketValueEur)}.{' '}
+              {proposal.reasoning}
+            </p>
+          )}
           <label>
-            Sofort-Kaufen-Preis in €
+            Preis in € (Verhandlungsbasis){' '}
+            <span className="muted">(leer = du trägst ihn bei Kleinanzeigen selbst ein)</span>
             <PriceInput value={offer.buyNowPriceEur} onChange={setBuyNow} />
-          </label>
-          <label>
-            Mindestbetrag für Preisvorschläge in €{' '}
-            <span className="muted">
-              (kleinere lehnt eBay von selbst ab; leer = jeder Vorschlag kommt zu dir)
-            </span>
-            <PriceInput value={offer.startPriceEur} onChange={setLeast} />
           </label>
         </>
       ) : (
         <>
-          <label>
-            Startpreis der Auktion in €
-            <PriceInput value={offer.startPriceEur} onChange={setLeast} />
-          </label>
-          <label>
-            Sofort-Kaufen-Preis in €{' '}
-            <span className="muted">(leer = ohne; mindestens 30 % über dem Startpreis)</span>
-            <PriceInput value={offer.buyNowPriceEur} onChange={setBuyNow} />
-          </label>
-        </>
-      )}
-      {priceError && <p className="error">{priceError}</p>}
-      <h3>Laufzeit</h3>
-      {fixed ? (
-        <p className="muted">
-          Ohne Ende: läuft, bis es verkauft ist oder du es beendest (eBay: „Gültig bis auf
-          Widerruf“).
-        </p>
-      ) : (
-        <div className="row durations">
-          {DURATIONS.map((d) => (
-            <label key={d} className="row">
+          <h3>Format und Preis</h3>
+          {proposal && (
+            <p className="muted">
+              KI-Vorschlag: {fixed ? 'Sofort-Kaufen' : 'Startpreis'}{' '}
+              {eur(fixed ? proposal.buyNowPriceEur : proposal.startPriceEur)},{' '}
+              {fixed ? 'Preisvorschläge ab' : 'Sofort-Kaufen'}{' '}
+              {eur(fixed ? proposal.startPriceEur : proposal.buyNowPriceEur)}, geschätzter Marktwert{' '}
+              {eur(proposal.marketValueEur)} (alles ohne Versand). {proposal.reasoning}
+            </p>
+          )}
+          <div className="row durations">
+            <span>Verkaufen als:</span>
+            <label className="row">
               <input
                 type="radio"
-                name="duration"
-                checked={offer.durationDays === d}
-                onChange={() => setDuration(d)}
+                name="format"
+                checked={!fixed}
+                onChange={() => setFormat('auction')}
               />
-              {d} {d === 1 ? 'Tag' : 'Tage'}
+              Auktion
             </label>
-          ))}
-          {offer.durationDays === lastDurationDays && (
-            <span className="muted">(wie beim letzten Angebot)</span>
+            <label className="row">
+              <input
+                type="radio"
+                name="format"
+                checked={fixed}
+                onChange={() => setFormat('fixedPrice')}
+              />
+              Festpreis mit Preisvorschlag
+            </label>
+            {fixed && (
+              <span className="muted">
+                (sofort kaufen oder weniger vorschlagen; du antwortest binnen 24 Stunden)
+              </span>
+            )}
+          </div>
+          {fixed ? (
+            <>
+              <label>
+                Sofort-Kaufen-Preis in €
+                <PriceInput value={offer.buyNowPriceEur} onChange={setBuyNow} />
+              </label>
+              <label>
+                Mindestbetrag für Preisvorschläge in €{' '}
+                <span className="muted">
+                  (kleinere lehnt eBay von selbst ab; leer = jeder Vorschlag kommt zu dir)
+                </span>
+                <PriceInput value={offer.startPriceEur} onChange={setLeast} />
+              </label>
+            </>
+          ) : (
+            <>
+              <label>
+                Startpreis der Auktion in €
+                <PriceInput value={offer.startPriceEur} onChange={setLeast} />
+              </label>
+              <label>
+                Sofort-Kaufen-Preis in €{' '}
+                <span className="muted">(leer = ohne; mindestens 30 % über dem Startpreis)</span>
+                <PriceInput value={offer.buyNowPriceEur} onChange={setBuyNow} />
+              </label>
+            </>
           )}
-        </div>
+          {priceError && <p className="error">{priceError}</p>}
+          <h3>Laufzeit</h3>
+          {fixed ? (
+            <p className="muted">
+              Ohne Ende: läuft, bis es verkauft ist oder du es beendest (eBay: „Gültig bis auf
+              Widerruf“).
+            </p>
+          ) : (
+            <div className="row durations">
+              {DURATIONS.map((d) => (
+                <label key={d} className="row">
+                  <input
+                    type="radio"
+                    name="duration"
+                    checked={offer.durationDays === d}
+                    onChange={() => setDuration(d)}
+                  />
+                  {d} {d === 1 ? 'Tag' : 'Tage'}
+                </label>
+              ))}
+              {offer.durationDays === lastDurationDays && (
+                <span className="muted">(wie beim letzten Angebot)</span>
+              )}
+            </div>
+          )}
+        </>
       )}
 
       <div className="row ai-line">

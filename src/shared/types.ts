@@ -178,9 +178,18 @@ export type SecretsStatus = Record<
 export type OfferStatus =
   'draft' | 'scheduled' | 'live' | 'sold' | 'ended' | 'discarded' | 'deleted'
 
+/**
+ * Where an offer is sold (Id 39), chosen with "Neues Angebot": it decides the wizard's steps and
+ * the view of the offer list it shows in. finn.no is planned (Id 40) and no platform yet.
+ */
+export type Platform = 'ebay' | 'kleinanzeigen'
+
 /** One offer = one wizard run. Grows with each wizard step. */
 export interface Offer {
   id: string
+  /** Offers from before the views are eBay offers. */
+  platform: Platform
+  /** Where the offer stands on eBay; a Kleinanzeigen offer stays "draft" (see `kleinanzeigen`). */
   status: OfferStatus
   createdAt: string
   updatedAt: string
