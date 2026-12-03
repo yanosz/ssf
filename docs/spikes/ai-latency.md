@@ -19,6 +19,9 @@ bars (5 pictures), Workzone jigsaw (5), Joma trisuit (7), SNES bundle (16).
      --config docs/spikes/ai-latency.vitest.config.mts
    ```
 
+   The text review's body comes from `text-review-dump.test.ts` (same config, add the filter
+   `text-review`; `SPIKE_TAG=<tag>` names the body `review-<id8>-<tag>`, to compare prompts).
+
 3. Time one request per variant (`ANTHROPIC_API_KEY` in the environment, e.g. from `.env`):
 
    ```sh

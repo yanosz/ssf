@@ -71,6 +71,16 @@ describe('REVIEW_SYSTEM_PROMPT', () => {
     )
   })
 
+  it('keeps the listing text about the item: it addresses no one, only note and comments say du', () => {
+    expect(REVIEW_SYSTEM_PROMPT).toContain(
+      'Der Satz beschreibt den Artikel und spricht niemanden an'
+    )
+    expect(REVIEW_SYSTEM_PROMPT).toContain('Für die Stichpunkte gilt dasselbe.')
+    expect(REVIEW_SYSTEM_PROMPT).toContain(
+      'Nur in "note" und "comments" sprichst du den Verkäufer an'
+    )
+  })
+
   it('sends what cannot go into the text to the comments', () => {
     expect(REVIEW_SYSTEM_PROMPT).toContain('In "comments"')
     expect(REVIEW_SYSTEM_PROMPT).toContain('dafür müsste ich X wissen')

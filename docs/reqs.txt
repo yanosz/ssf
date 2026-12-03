@@ -716,8 +716,11 @@ Why: drafts were redundant and not catchy; similar bullet points put load on the
   identification, title, eBay's condition value, my condition text, the item specifics (to
   judge repetition), description and bullet points.
 - Criteria (prompt and cleanup in src/shared/ai/review.ts):
-  - Description: one sentence, at most 160 characters, that makes a buyer want the thing; no
-    repetition of title or bullet points; no advertising phrases.
+  - Description: one sentence, at most 160 characters, that makes a buyer want the thing (what
+    it is good for, for whom); no repetition of title or bullet points; no advertising phrases.
+  - Description and bullet points speak about the item, never to the reader: no du or Sie, no
+    imperatives, no instructions ("stellst du neben den Monitor"). Only the AI's note and
+    remarks to me say du.
   - Bullet points: only what matters for the decision; about five is usual, a bundle keeps
     ten or more, a simple item three. Similar points merged, padding dropped, material and
     finish in at most one point. Each readable at a glance, about 80 characters at most,
