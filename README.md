@@ -34,11 +34,13 @@ Optional, all in Einstellungen:
   "Originale auf diesen Mac laden" in Photos > Einstellungen > iCloud), "Anderen Ordner
   wählen…" any other folder. Subfolders are included, new pictures appear while the app runs.
 - **Kleinanzeigen**: "Bei Kleinanzeigen anmelden…".
+- **finn.no**: "Bei finn.no anmelden…" (a code by e-mail and BankID, once, in the app's own
+  window).
 
 ## Selling one thing
 
-Angebote has a view per place to sell: ebay.de, Kleinanzeigen and finn.no (not connected
-yet). "Neues Angebot für …" starts an offer for the place whose view is open.
+Angebote has a view per place to sell: ebay.de, Kleinanzeigen and finn.no. "Neues Angebot
+für …" ("Ny annonse på finn.no") starts an offer for the place whose view is open.
 
 On the phone page, "Foto aufnehmen" or "Aus Mediathek wählen" sends each picture straight to
 the Mac; with an offer open on Bilder it is selected for that offer at once. Then the wizard:
@@ -71,6 +73,15 @@ conditions of Kleinanzeigen), Preis (one price, offered as "VB") and Zusammenfas
 Kleinanzeigen einstellen …" there opens their form in a window, fills it as pickup only and
 leaves the click on "Anzeige aufgeben" to you. An eBay offer has the same button on its
 Zusammenfassung.
+
+Things for Norway go to finn.no. An offer started with "Ny annonse på finn.no" is Norwegian
+throughout, the ad and the app's pages: Bilder, Artikkel, Tilstand (FINN's five conditions),
+Pris (an estimate in kr without comparable ads; "Må hentes" or Fiks ferdig with a package
+size) and Oppsummering. "Legg ut på finn.no …" there opens FINN's form in a window as a
+draft of yours and fills its three pages as you get to them: pictures, text, price and
+Tilstand, the category from FINN's own assistant, the package size, and "Basis" (the free
+ad). You check each page, click "Gå videre", and order the ad yourself on the last one.
+The window names what it could not set (the brand, for one).
 
 ## AI models
 

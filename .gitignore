@@ -11,3 +11,6 @@ log.txt
 .claude/worktrees/
 # written by pnpm install as a placeholder for build-script approval
 pnpm-workspace.yaml
+
+# written by the TypeScript checks
+*.tsbuildinfo

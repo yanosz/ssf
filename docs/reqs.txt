@@ -309,7 +309,9 @@ Name: AI usage
   unit-tested.
 - Six calls: the draft (with pictures, a conversation, Id 19), the category pick, the
   specifics fill, the price proposal, the picture set (with pictures, Id 24) and the text
-  review (Id 36). Model and effort per call: Id 37.
+  review (Id 36). Model and effort per call: Id 37. A finn.no offer (Id 40) has Norwegian
+  prompts of its own for draft, review and price, without eBay category and item specifics,
+  and asks the picture set for Norwegian labels; same tasks, models and effort.
 - Pictures are sent upright as JPEG with the longest side 1024 px.
 - Every call logs task, model, seconds and tokens. No call saves the offer: it returns an
   outcome that the renderer applies (Id 37).
@@ -318,7 +320,8 @@ Name: AI usage
   back, forward, address bar, "Übernehmen". I click through to the right product page;
   "Übernehmen" hands the page's visible text (12000 characters at most) to the AI as a new
   draft round. The main window comes to the front at once, Artikel shows a notice while the AI
-  works and then success or failure; the toolbar shows the same.
+  works and then success or failure; the toolbar shows the same. Opened from a finn.no offer
+  (Id 40) the window is Norwegian ("Bruk siden") and searches google.no.
 - The API's own web search was tried and rejected: unreliable for a tricky item and 7 to 40
   cents per round. I decide which source counts.
 
@@ -370,7 +373,8 @@ Not yet seen in real use, as far as the notes say; strike what has been seen sin
 - Preisvorschlag (Id 34): a real fixed-price listing with the Preisvorschlag button on
   ebay.de, a proposal arriving, "Jetzt online stellen" for one.
 - Kleinanzeigen (Id 32): the whole path on the real site in the running app, a passkey login
-  in its window, and the confirmation page that gives the ad number.
+  in its window, and the confirmation page that gives the ad number; all of it again since
+  its window code moved into src/main/formWindow.ts.
 - Angebote and the platform of an offer (Id 39): seen in a test instance with made-up offers
   only. Not yet: the views with my real offers, and an offer made for Kleinanzeigen from the
   first picture to the published ad (the price proposal without shipping, the form filled
@@ -394,6 +398,15 @@ Not yet seen in real use, as far as the notes say; strike what has been seen sin
   removes the redundancy. Tightening the draft itself is untried.
 - The text review's button (Id 36) in real use: arming it while it runs, leaving Artikel while
   armed, a result dropped after an edit, a failed review.
+- finn.no (Id 40): the Norwegian wizard was seen in a test instance only, the page fillings
+  on the real form over the DevTools protocol only. Not yet in the running app: the login
+  window (code by e-mail, BankID) and the logged-in check, the app making a draft with the
+  Torget card and the offer keeping its FINN-kode (also against a save of mine at the same
+  moment), the status line of Oppsummering once the form is open, the cookie banner inside
+  the form, FINN's assistant failing or timing out, fewer than three pictures, a draft
+  deleted on FINN, Fiks ferdig with name and address remembered. The AI: a barcode and a
+  product page in a finn.no offer; the Norwegian of the four test ads
+  (docs/spikes/finn-ai.md) waits for my judgement.
 
 Id: 18
 Type: non-functional
@@ -554,9 +567,10 @@ Type: non-functional
 Name: Spellchecking
 
 The text fields (title, description, bullet points, condition, feedback) are plain fields with
-the built-in spellchecker of Electron (the system's on macOS), in German. Misspelled words are
-underlined; nothing is changed automatically. LanguageTool support (an own server, findings
-with suggestions in a bubble) was removed on 2026-12-02 [KISS]: not worth its code.
+the built-in spellchecker of Electron (the system's on macOS), in the language of the place:
+German, and Norwegian (lang "nb") in a finn.no offer. Misspelled words are underlined; nothing
+is changed automatically. LanguageTool support (an own server, findings with suggestions in a
+bubble) was removed on 2026-12-02 [KISS]: not worth its code.
 
 Id: 28
 Type: non-functional
@@ -757,7 +771,9 @@ Why: drafts were redundant and not catchy; similar bullet points put load on the
   dialog, it says so. The proposal is not stored in the offer.
 - Text only, no pictures: it may not add facts, so it does not need them. It gets
   identification, title, eBay's condition value, my condition text, the item specifics (to
-  judge repetition), description and bullet points.
+  judge repetition), description and bullet points. For a finn.no offer the prompt is
+  Norwegian and carries FINN's ad rules 9.2, 9.3, 12 and 13 in FINN's words in place of
+  eBay's guidance.
 - Criteria (prompt and cleanup in src/shared/ai/review.ts):
   - Description: one sentence, at most 160 characters, that makes a buyer want the thing (what
     it is good for, for whom); no repetition of title or bullet points; no advertising phrases.
@@ -865,8 +881,10 @@ are different things to do.
 - Which offers a view shows: those made for its place. An eBay offer with an ad on
   Kleinanzeigen (Id 32) shows in both, marked "auch Kleinanzeigen" / "auch eBay", each view
   with the status there (Kleinanzeigen: "Entwurf" or "Eingestellt").
-- finn.no is not connected yet (Id 40): its view says so, in Norwegian, and its button
-  ("Ny annonse på finn.no") is off.
+- The finn.no view is Norwegian (Id 40): Tittel, Bilder, Status ("Utkast", "Utkast på FINN",
+  "Lagt ut"), Endret, "Se" and "Slett"; its button is "Ny annonse på finn.no". "Se" opens the
+  ad on finn.no once the offer has a FINN-kode; deleting says that the draft or ad on FINN
+  stays and is mine to delete there.
 - An offer made for Kleinanzeigen is a pickup ad, so its wizard is shorter: Bilder ->
   Artikel -> Zustand -> Preis -> Zusammenfassung (src/shared/steps.ts).
   - No eBay category, no item specifics, no shipping; the AI call for category and specifics
@@ -885,7 +903,7 @@ are different things to do.
 
 Id: 40
 Type: open
-Name: finn.no as a third place to sell (the form is explored; offer data and shared logic built)
+Name: finn.no as a third place to sell (built; not yet used for a real ad)
 
 For things I sell in Norway. What is known about finn.no without a login, with the wording
 of its rules: docs/spikes/finn-no.md. FINN's form with my login, its pages, fields and how
@@ -911,11 +929,14 @@ Decided:
     from the offer; category and the category's own fields (size, type, …) from FINN's
     assistant "Foreslå et utkast", of whose suggestions the app keeps only those and not
     its title, text and price. The assistant needs three pictures; without it, and for
-    fields it leaves empty (brand), the window names what is mine to fill.
+    fields it leaves empty (brand), the window names what is mine to fill. A draft that has
+    pictures already keeps them and the window says so; one with a category keeps it.
   - "Sending og overlevering": the package size for Fiks ferdig or "Jeg kan ikke sende
     varen", from the offer. Name, phone and address for Fiks ferdig are mine to type, once;
-    FINN remembers them.
+    FINN remembers them. While they are empty the window names them.
   - "Velg produkter": "Basis", the free ad. The button after it orders the ad: mine.
+  - Only pages of the offer's own FINN-kode are filled, each once per opening of the
+    window, so a reload of mine keeps my corrections.
 - The cookie banner is mine to answer; the app types only once it is gone (as in Id 32).
 - One language per place, never mixed: I speak German, English and Norwegian, but switching
   costs me. ebay.de and Kleinanzeigen are German, finn.no is Norwegian (Bokmål), all of it:
@@ -939,8 +960,9 @@ Decided:
   nothing). With Fiks ferdig the offer has one of FINN's package sizes: Liten (5 kg, 35 x
   25 x 12 cm), Liten Pluss (5 kg, 50 x 35 x 20 cm), Medium (10 kg), Stor (20 kg), Ekstra
   stor (35 kg; these three up to 120 x 60 x 60 cm). The AI proposes the package size together
-  with the price, from the pictures: it knows what folds (a hoodie) and what fits none of
-  them; I can choose another. No DHL or Hermes tiers.
+  with the price, from the draft's size and weight as packed and what it knows of the
+  thing: it knows what folds (a hoodie) and what fits none of them; I can choose another.
+  No DHL or Hermes tiers.
 - Price in whole NOK, in a field of its own in the offer. The AI estimates what the thing
   sells for used in Norway and says that it has no comps; the eBay comps in euros are not
   used. The proposal fills the price unless I set one. If that proves too rough: the
@@ -958,28 +980,27 @@ for Kleinanzeigen (Id 39) with these differences:
   brukt; Pent brukt - I god stand, preselected; Godt brukt - Synlig brukt; Må fikses - Noen
   mangler/ødelagte deler) and my Norwegian text.
 - Pris: the estimate, the price in kr (empty is allowed on FINN), and the choice between
-  pickup only and Fiks ferdig with its package size.
+  pickup only and Fiks ferdig with its package size. Fiks ferdig needs a size to go on;
+  while the estimate runs, or when the AI says the thing fits no package, the page says so.
 - Oppsummering: what goes into the form, one status line, "Legg ut på finn.no …", after it
   the FINN-kode and "Se på finn.no".
 - No eBay category, specifics, auction format, duration or ship-by date.
 - Einstellungen gets "Bei finn.no anmelden…"; the session is kept. The login is a code by
   e-mail and BankID, all of it in the app's window.
 
-Order of work:
-1. `platform: 'finn'`, the offer's NOK price, handing over, package size and FINN-kode;
-   src/shared/finn.ts with tests (the ad from an offer, the title limit, condition, package
-   size, the addresses of an ad); steps and views; the messages of shared code in both
-   languages.
-2. AI: the Norwegian draft, review and NOK price prompts, compared on real things before
-   they count (Id 37).
-3. The Norwegian wizard pages and their text table.
-4. src/main/finn.ts: window, login, filling the three pages; what it shares with
-   kleinanzeigen.ts (waiting for the cookie banner, typed text, file input) moves into one
-   helper then, not before.
-5. A real ad from the first picture; what is still untried goes to Id 17.
+Where it lives: src/shared/finn.ts (the ad from an offer, Tilstand values, package sizes,
+FINN's addresses), src/main/finn.ts (login, draft, filling the three pages; what it shares
+with the Kleinanzeigen window is src/main/formWindow.ts), the Norwegian prompts in
+src/shared/ai (finnDraft.ts, finnReview.ts, finnPrice.ts; compared on four real things in
+docs/spikes/finn-ai.md), the texts of shared wizard pages per language in
+src/renderer/src/texts.ts, the messages of the main process per language in
+src/shared/messages.ts.
 
 Open:
+- A real ad from the first picture. What is untried until then: Id 17.
 - What comes after "Gå til betaling" with Basis: the page after publishing and how the app
   learns that the ad is online. Until the first real ad shows it, an offer with a FINN-kode
-  counts as a draft on FINN.
-- Spellchecking Norwegian in the fields (Id 27): the system's checker with lang "nb".
+  counts as a draft on FINN, and the form window logs every address it goes to ("finn: …",
+  without query except adId).
+- Spellchecking Norwegian: the fields of a finn.no offer have lang "nb" (Id 27); whether
+  macOS then checks Norwegian is not seen.
