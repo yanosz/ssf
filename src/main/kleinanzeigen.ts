@@ -1,6 +1,4 @@
-import { BrowserWindow, app, dialog, session, shell } from 'electron'
-import { promises as fs } from 'fs'
-import { join } from 'path'
+import { BrowserWindow, dialog, session } from 'electron'
 import { IPC } from '@shared/api'
 import {
   KA_PICTURES_MAX,
@@ -10,10 +8,19 @@ import {
   publishedAdId,
   type KleinanzeigenAd
 } from '@shared/kleinanzeigen'
-import { ebayPictures } from '@shared/pictureVariant'
-import type { Offer, Picture } from '@shared/types'
+import type { Picture } from '@shared/types'
 import { broadcast } from './broadcast'
-import { renderEbayImage } from './pictures/variants'
+import {
+  appears as appearsOn,
+  bannerAnswered as bannerAnsweredOn,
+  bannerOpen as bannerOpenOn,
+  formWindow,
+  pictureFiles,
+  setFiles,
+  typeText,
+  wait,
+  withProtocol
+} from './formWindow'
 import * as store from './store'
 
 /**
@@ -26,62 +33,24 @@ import * as store from './store'
 
 let open: BrowserWindow | null = null
 
-const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
-
-/** The pictures as they would go to eBay, as files the form's upload field can take. */
-async function pictureFiles(offer: Offer, pictures: Map<string, Picture>): Promise<string[]> {
-  const dir = join(app.getPath('temp'), 'ssf-kleinanzeigen', offer.id)
-  await fs.rm(dir, { recursive: true, force: true })
-  await fs.mkdir(dir, { recursive: true })
-  const files: string[] = []
-  for (const [index, spec] of ebayPictures(offer).slice(0, KA_PICTURES_MAX).entries()) {
-    const file = join(dir, `${String(index + 1).padStart(2, '0')}.jpg`)
-    await fs.writeFile(file, await renderEbayImage(spec, pictures))
-    files.push(file)
-  }
-  return files
-}
-
 /**
  * Kleinanzeigen's cookie banner. It is a modal dialog that shows up about half a second after
  * the page and locks the form: while it is open no field takes text. Answering it is my
  * decision, so the app waits. Declining goes over a settings page and loads the form afresh.
  */
 const BANNER = '#gdpr-banner'
-/** How long the form must be free of the banner before typing starts (seen: 0.6 s after load). */
-const BANNER_SETTLE_MS = 2500
-/** After I answered the banner it does not come back; a short pause is enough. */
-const BANNER_GONE_MS = 500
-
-async function bannerOpen(win: BrowserWindow): Promise<boolean> {
-  return (await win.webContents.executeJavaScript(
-    `(() => { const b = document.querySelector(${JSON.stringify(BANNER)}); if (!b) return false
+const BANNER_OPEN = `(() => { const b = document.querySelector(${JSON.stringify(BANNER)}); if (!b) return false
       const r = b.getBoundingClientRect(); return b.open === true || (r.width > 0 && r.height > 0) })()`
-  )) as boolean
-}
+
+const bannerOpen = (win: BrowserWindow): Promise<boolean> =>
+  bannerOpenOn(win.webContents, BANNER_OPEN)
 
 /**
  * Resolves true once no banner is in the way: none came, or I answered it, however long that
  * takes. False when the form was left meanwhile.
  */
-async function bannerAnswered(win: BrowserWindow, stillHere: () => boolean): Promise<boolean> {
-  let needed = BANNER_SETTLE_MS
-  let freeSince = Date.now()
-  while (stillHere()) {
-    try {
-      if (await bannerOpen(win)) {
-        needed = BANNER_GONE_MS
-        freeSince = Date.now()
-      } else if (Date.now() - freeSince >= needed) {
-        return true
-      }
-    } catch {
-      // the page is changing under us; stillHere decides
-    }
-    await wait(200)
-  }
-  return false
-}
+const bannerAnswered = (win: BrowserWindow, stillHere: () => boolean): Promise<boolean> =>
+  bannerAnsweredOn(win.webContents, BANNER_OPEN, stillHere)
 
 /**
  * Types the ad into the loaded form; returns what could not be set (German, for me), or null
@@ -103,19 +72,14 @@ async function fillForm(
   stillHere: () => boolean
 ): Promise<string[] | null> {
   if (!(await bannerAnswered(win, stillHere))) return null
-  const protocol = win.webContents.debugger
-  protocol.attach('1.3')
-  try {
-    await protocol.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true })
+  return withProtocol(win.webContents, async () => {
     let missing = await typeAd(win, ad, files, stillHere)
     if (missing.length > 0 && stillHere() && (await bannerOpen(win))) {
       if (!(await bannerAnswered(win, stillHere))) return null
       missing = await typeAd(win, ad, files, stillHere)
     }
     return stillHere() ? missing : null
-  } finally {
-    if (protocol.isAttached()) protocol.detach()
-  }
+  })
 }
 
 async function typeAd(
@@ -126,25 +90,11 @@ async function typeAd(
 ): Promise<string[]> {
   const page = win.webContents
   const js = <T>(code: string): Promise<T> => page.executeJavaScript(code) as Promise<T>
-  const appears = async (selector: string, ms: number): Promise<boolean> => {
-    for (const end = Date.now() + ms; Date.now() < end && stillHere(); await wait(250)) {
-      if (await js<boolean>(`!!document.querySelector(${JSON.stringify(selector)})`)) return true
-    }
-    return false
-  }
+  const appears = (selector: string, ms: number): Promise<boolean> =>
+    appearsOn(page, `!!document.querySelector(${JSON.stringify(selector)})`, ms, stillHere)
   // The form is a React page: a value set by script is ignored, typed text is taken.
-  const type = async (selector: string, text: string): Promise<boolean> => {
-    const focused = await js<boolean>(
-      `(() => { const el = document.querySelector(${JSON.stringify(selector)}); if (!el) return false
-        el.scrollIntoView({ block: 'center' }); el.focus(); el.select(); return document.activeElement === el })()`
-    )
-    if (!focused) return false
-    await page.insertText(text)
-    await wait(300)
-    return js<boolean>(
-      `document.querySelector(${JSON.stringify(selector)}).value.replace(/\\r/g, '') === ${JSON.stringify(text)}`
-    )
-  }
+  const type = (selector: string, text: string): Promise<boolean> =>
+    typeText(page, `document.querySelector(${JSON.stringify(selector)})`, text)
   const click = (selector: string): Promise<boolean> =>
     js<boolean>(
       `(() => { const el = document.querySelector(${JSON.stringify(selector)}); if (el) el.click(); return !!el })()`
@@ -174,14 +124,7 @@ async function typeAd(
     if (await js<boolean>(`document.querySelectorAll('input[name^="adImages"]').length > 0`)) {
       return true
     }
-    const { root } = await page.debugger.sendCommand('DOM.getDocument')
-    const { nodeId } = await page.debugger.sendCommand('DOM.querySelector', {
-      nodeId: root.nodeId,
-      selector: 'input[type=file]'
-    })
-    if (!nodeId) return false
-    await page.debugger.sendCommand('DOM.setFileInputFiles', { nodeId, files })
-    return true
+    return setFiles(page, 'input[type=file]', files)
   })
   await step('Titel', () => type('#ad-title', ad.title))
   // leaving the title makes Kleinanzeigen suggest a category
@@ -243,24 +186,11 @@ const PARTITION = 'persist:kleinanzeigen'
 /** A window on Kleinanzeigen in that session; the one before it is closed. */
 function kleinanzeigenWindow(title: string): BrowserWindow {
   open?.destroy()
-  const win = new BrowserWindow({
-    width: 1100,
-    height: 950,
-    title,
-    autoHideMenuBar: true,
-    webPreferences: { partition: PARTITION, sandbox: true }
-  })
+  const win = formWindow(title, PARTITION)
   open = win
   win.on('closed', () => {
     if (open === win) open = null
   })
-  win.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https:\/\//.test(url)) void shell.openExternal(url)
-    return { action: 'deny' }
-  })
-  // A form with text in it asks "leave the page?". Electron shows no such question and just
-  // keeps the window open, and with it the whole app when I quit: closing must always work.
-  win.webContents.on('will-prevent-unload', (event) => event.preventDefault())
   return win
 }
 
@@ -319,7 +249,7 @@ export async function openKleinanzeigen(
   const problems = kleinanzeigenProblems(offer)
   if (problems.length > 0) throw new Error(problems.join(' '))
   const ad = kleinanzeigenAd(offer)
-  const files = await pictureFiles(offer, pictures)
+  const files = await pictureFiles(offer, pictures, 'ssf-kleinanzeigen', KA_PICTURES_MAX)
   if (!(await kleinanzeigenLoggedIn()) && !(await kleinanzeigenLogin())) {
     throw new Error('Nicht bei Kleinanzeigen angemeldet: Das Anmeldefenster wurde geschlossen.')
   }
