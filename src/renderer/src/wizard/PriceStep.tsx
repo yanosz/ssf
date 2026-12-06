@@ -21,7 +21,7 @@ interface Props {
 }
 
 /** A price field; empty = null. */
-function PriceInput(props: {
+export function PriceInput(props: {
   value: number | null
   onChange: (value: number | null) => void
 }): React.JSX.Element {

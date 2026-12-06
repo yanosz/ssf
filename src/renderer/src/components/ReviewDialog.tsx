@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { formatUsd } from '@shared/ai/cost'
-import { aiModelLabel } from '@shared/ai/models'
-import type { ListingText, TextReviewResult } from '@shared/types'
+import type { ListingText, Platform, TextReviewResult } from '@shared/types'
+import { textsFor } from '../texts'
 
 interface Props {
   /** The text as it was sent to the review. */
@@ -15,6 +15,8 @@ interface Props {
    * research round that reaches the cost cap changes the text under the open dialog.
    */
   changedSince: boolean
+  /** The offer's place, for the language (Id 40). */
+  platform: Platform
   onApply: () => void
   onClose: () => void
 }
@@ -28,9 +30,12 @@ export function ReviewDialog({
   result,
   error,
   changedSince,
+  platform,
   onApply,
   onClose
 }: Props): React.JSX.Element {
+  const texts = textsFor(platform)
+  const t = texts.reviewDialog
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     ref.current?.showModal()
@@ -50,32 +55,27 @@ export function ReviewDialog({
       ref={ref}
       tabIndex={-1}
       className="review-dialog"
-      aria-label="Text prüfen"
+      aria-label={t.ariaLabel}
       onCancel={(event) => {
         // Escape: the same as the close button, and React stays in charge of the dialog
         event.preventDefault()
         onClose()
       }}
     >
-      <h3>Textprüfung</h3>
-      {error && <p className="error">Prüfung fehlgeschlagen: {error}</p>}
-      {result && changedSince && (
-        <p className="error">
-          Du hast Beschreibung oder Stichpunkte geändert, während die KI geprüft hat. Links steht
-          der geprüfte Text; „Übernehmen“ ersetzt auch deine Änderungen.
-        </p>
-      )}
+      <h3>{t.heading}</h3>
+      {error && <p className="error">{t.failed(error)}</p>}
+      {result && changedSince && <p className="error">{t.changedSince}</p>}
       {result && (
         <p className="review-note">
           {result.review.note}{' '}
           <span className="muted">
-            ({aiModelLabel(result.model)}, {formatUsd(result.costUsd)})
+            ({texts.modelLabel(result.model)}, {formatUsd(result.costUsd)})
           </span>
         </p>
       )}
       {result && result.review.comments.length > 0 && (
         <div className="review-comments">
-          <strong>Hinweise (nicht im Angebot):</strong>
+          <strong>{t.remarks}</strong>
           <ul>
             {result.review.comments.map((comment, i) => (
               <li key={i}>{comment}</li>
@@ -85,13 +85,13 @@ export function ReviewDialog({
       )}
       <div className="review-columns">
         <div>
-          <h4>Jetzt</h4>
+          <h4>{t.now}</h4>
           <p
             className={
               proposal && proposal.description !== text.description ? 'changed' : undefined
             }
           >
-            {text.description || <span className="muted">(keine Beschreibung)</span>}
+            {text.description || <span className="muted">{t.noDescription}</span>}
           </p>
           <ul>
             {text.bullets.map((bullet, i) => (
@@ -100,10 +100,10 @@ export function ReviewDialog({
               </li>
             ))}
           </ul>
-          <p className="muted">{text.bullets.length} Stichpunkte</p>
+          <p className="muted">{t.bulletCount(text.bullets.length)}</p>
         </div>
         <div>
-          <h4>Vorschlag</h4>
+          <h4>{t.proposal}</h4>
           {proposal ? (
             <>
               <p className={proposal.description !== text.description ? 'changed' : undefined}>
@@ -116,20 +116,18 @@ export function ReviewDialog({
                   </li>
                 ))}
               </ul>
-              <p className="muted">
-                {proposal.bullets.length} Stichpunkte; markiert ist, was sich ändert
-              </p>
+              <p className="muted">{t.proposalCount(proposal.bullets.length)}</p>
             </>
           ) : (
-            <p className="muted">Kein Vorschlag.</p>
+            <p className="muted">{t.noProposal}</p>
           )}
         </div>
       </div>
       <div className="row">
         <span className="spacer" />
-        <button onClick={onClose}>{result ? 'Verwerfen' : 'Schließen'}</button>
+        <button onClick={onClose}>{result ? t.discard : t.close}</button>
         <button className="primary" disabled={!result} onClick={onApply}>
-          Übernehmen
+          {t.apply}
         </button>
       </div>
     </dialog>

@@ -9,6 +9,8 @@ import { useAiCalls } from '../hooks/useAiCalls'
 import { textChangedSince, useTextReview } from '../hooks/useTextReview'
 import { ConditionStep } from './ConditionStep'
 import { DetailsStep } from './DetailsStep'
+import { FinnPriceStep } from './FinnPriceStep'
+import { FinnSummary } from './FinnSummary'
 import { ItemStep } from './ItemStep'
 import { KleinanzeigenSummary } from './KleinanzeigenSummary'
 import { PicturesStep } from './PicturesStep'
@@ -17,51 +19,22 @@ import { ShippingStep } from './ShippingStep'
 import { SummaryStep } from './SummaryStep'
 import { platformLabel } from '@shared/platform'
 import { stepBlockedBy, stepMissing, stepsFor, type StepKey } from '@shared/steps'
+import { textsFor } from '../texts'
 
-/** What "Weiter" starts in the next step (Id 35). */
-const START_LABEL: Record<StepAiTask, string> = {
-  draft: 'Entwurf erstellen lassen',
-  details: 'Kategorie und Merkmale vorschlagen lassen',
-  price: 'Preis vorschlagen lassen',
-  pictures: 'Bilder zusammenstellen lassen'
+/** The AI call the refresh of a step repeats (Id 38); its label and tooltip are in the texts. */
+const REFRESH_TASK: Partial<Record<StepKey, StepAiTask>> = {
+  item: 'draft',
+  details: 'details',
+  price: 'price',
+  summary: 'pictures'
 }
 
-/** How the footer names a call that runs in the background, and the step that shows it. */
-const BACKGROUND: Record<StepAiTask, { label: string; step: StepKey }> = {
-  draft: { label: 'Entwurf', step: 'item' },
-  details: { label: 'Kategorie & Merkmale', step: 'details' },
-  price: { label: 'Preis', step: 'price' },
-  pictures: { label: 'Bilder', step: 'summary' }
-}
-
-/**
- * The refresh of a step (Id 38): repeats all AI calls of that step, the same button in the same
- * place on every step with AI results.
- */
-const REFRESH: Partial<Record<StepKey, { task: StepAiTask; label: string; title: string }>> = {
-  item: {
-    task: 'draft',
-    label: 'Entwurf neu',
-    title:
-      'Die KI schreibt aus denselben Bildern einen neuen Entwurf (Titel, Beschreibung, Stichpunkte, Merkmale, Maße). Danach laufen wie nach jedem Entwurf Textprüfung, Kategorie & Merkmale und, wenn nötig, die Bilder.'
-  },
-  details: {
-    task: 'details',
-    label: 'Kategorie & Merkmale neu',
-    title:
-      'Die KI schlägt die eBay-Kategorie neu vor und füllt ihre Merkmale aus. Eine selbst gewählte Kategorie bleibt, dann füllt sie nur die Merkmale.'
-  },
-  price: {
-    task: 'price',
-    label: 'Preis neu',
-    title:
-      'Sucht die Vergleichsangebote neu und lässt die KI den Preis neu schätzen. Preise, die du eingetragen hast, bleiben.'
-  },
-  summary: {
-    task: 'pictures',
-    label: 'Bilder neu',
-    title: 'Die KI stellt die Bilder für eBay neu aus deiner Auswahl zusammen.'
-  }
+/** The step that shows a call that runs in the background. */
+const SHOWN_IN: Record<StepAiTask, StepKey> = {
+  draft: 'item',
+  details: 'details',
+  price: 'price',
+  pictures: 'summary'
 }
 
 interface Props {
@@ -87,6 +60,9 @@ export function Wizard({
   // the pages of the place the offer is made for (Id 39): Kleinanzeigen has fewer
   const steps = stepsFor(offer.platform)
   const forKleinanzeigen = offer.platform === 'kleinanzeigen'
+  const forFinn = offer.platform === 'finn'
+  // German, Norwegian for finn.no (Id 40)
+  const t = textsFor(offer.platform).wizard
   const [stepIndex, setStepIndex] = useState(() =>
     Math.max(
       0,
@@ -115,27 +91,30 @@ export function Wizard({
   // its own step while I am there, the text review by its button in Artikel (Id 36)
   const reviewElsewhere = step.key !== 'item'
   const background = [
-    ...(reviewElsewhere && textReview.status === 'running' ? ['Textprüfung'] : []),
-    ...(Object.keys(BACKGROUND) as StepAiTask[])
-      .filter((task) => ai.running(task) && BACKGROUND[task].step !== step.key)
+    ...(reviewElsewhere && textReview.status === 'running' ? [t.review] : []),
+    ...(Object.keys(SHOWN_IN) as StepAiTask[])
+      .filter((task) => ai.running(task) && SHOWN_IN[task] !== step.key)
       .map((task) =>
-        task === 'details' && ai.state.details?.fillOnly ? 'Merkmale' : BACKGROUND[task].label
+        task === 'details' && ai.state.details?.fillOnly ? t.backgroundAspects : t.background[task]
       )
   ]
   const reviewDone =
     reviewElsewhere && textReview.status === 'ready'
-      ? 'Textprüfung fertig'
+      ? t.reviewReady
       : reviewElsewhere && textReview.status === 'failed'
-        ? 'Textprüfung fehlgeschlagen'
+        ? t.reviewFailed
         : null
   const status = [
-    ...(background.length > 0 ? [`Im Hintergrund: ${background.join(', ')} …`] : []),
+    ...(background.length > 0 ? [t.inBackground(background.join(', '))] : []),
     ...(reviewDone ? [reviewDone] : [])
   ].join(' · ')
 
   // the step's refresh; the Zusammenfassung only while the offer can still be listed
-  const stepRefresh =
-    step.key === 'summary' && !canBeListed(offer.status) ? undefined : REFRESH[step.key]
+  const refreshTask =
+    step.key === 'summary' && !canBeListed(offer.status) ? undefined : REFRESH_TASK[step.key]
+  const stepRefresh = refreshTask
+    ? { task: refreshTask, ...t.refresh[step.key as keyof typeof t.refresh] }
+    : undefined
   const refresh =
     stepRefresh && forKleinanzeigen && step.key === 'summary'
       ? {
@@ -158,9 +137,7 @@ export function Wizard({
     if (
       refresh.task === 'draft' &&
       textEditedSinceDraft(offer) &&
-      !window.confirm(
-        'Du hast Titel, Beschreibung oder Stichpunkte seit dem letzten Entwurf geändert. Der neue Entwurf ersetzt sie. Trotzdem neu erstellen?'
-      )
+      !window.confirm(t.redraftConfirm)
     ) {
       return
     }
@@ -170,7 +147,7 @@ export function Wizard({
   return (
     <div className="wizard">
       <ol className="steps">
-        <li className="platform" title="Wofür dieses Angebot angelegt ist">
+        <li className="platform" title={t.platformTitle}>
           {platformLabel(offer.platform)}
         </li>
         {steps.map((s, i) => {
@@ -203,6 +180,8 @@ export function Wizard({
           <DetailsStep offer={offer} onChange={onChange} ai={ai} />
         ) : step.key === 'condition' ? (
           <ConditionStep offer={offer} onChange={onChange} />
+        ) : step.key === 'price' && forFinn ? (
+          <FinnPriceStep offer={offer} onConfig={onConfig} onChange={onChange} ai={ai} />
         ) : step.key === 'price' ? (
           <PriceStep
             offer={offer}
@@ -213,6 +192,8 @@ export function Wizard({
           />
         ) : step.key === 'shipping' ? (
           <ShippingStep offer={offer} onChange={onChange} />
+        ) : forFinn ? (
+          <FinnSummary offer={offer} onChange={onChange} ai={ai} />
         ) : forKleinanzeigen ? (
           <KleinanzeigenSummary offer={offer} onChange={onChange} ai={ai} />
         ) : (
@@ -225,21 +206,18 @@ export function Wizard({
           result={review.result}
           error={review.error}
           changedSince={textChangedSince(review.text, offer)}
+          platform={offer.platform}
           onApply={textReview.apply}
           onClose={textReview.discard}
         />
       )}
       <footer className="wizard-footer">
-        <button onClick={onClose}>Schließen</button>
+        <button onClick={onClose}>{t.close}</button>
         {refresh && (
           <button
             className="refresh"
             disabled={refreshBlocked}
-            title={
-              overCap
-                ? `Kostenlimit von ${AI_COST_CAP_USD} USD für diesen Artikel erreicht.`
-                : refresh.title
-            }
+            title={overCap ? t.costCap(AI_COST_CAP_USD) : refresh.title}
             onClick={runRefresh}
           >
             ↻ {refresh.label}
@@ -253,18 +231,18 @@ export function Wizard({
         )}
         <span className="spacer" />
         <button disabled={stepIndex === 0} onClick={() => goTo(stepIndex - 1)}>
-          Zurück
+          {t.back}
         </button>
         <button
           className="primary"
           disabled={!canContinue || stepIndex === steps.length - 1}
-          title={nextTask ? 'Geht weiter und startet die KI' : undefined}
+          title={nextTask ? t.nextStartsAi : undefined}
           onClick={() => {
             goTo(stepIndex + 1)
             if (nextTask) ai.start(nextTask)
           }}
         >
-          {nextTask ? `Weiter: ${START_LABEL[nextTask]}` : 'Weiter'}
+          {nextTask ? t.nextWith(t.start[nextTask]) : t.next}
         </button>
       </footer>
     </div>

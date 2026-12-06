@@ -1,17 +1,21 @@
 import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
-import type { PhoneUploadInfo } from '@shared/types'
+import type { PhoneUploadInfo, Platform } from '@shared/types'
 import { api } from '../api'
+import { textsFor } from '../texts'
 
 interface Props {
   onClose: () => void
+  /** The offer's place, for the language (Id 40). */
+  platform: Platform
 }
 
 /**
  * "Handy verbinden" (Id 29): QR code and URL of the upload page. A small floating panel, so the
  * Bilder page keeps fitting the window (Id 28).
  */
-export function PhonePanel({ onClose }: Props): React.JSX.Element {
+export function PhonePanel({ onClose, platform }: Props): React.JSX.Element {
+  const texts = textsFor(platform)
   const [info, setInfo] = useState<PhoneUploadInfo | null>(null)
   const [qr, setQr] = useState<string | null>(null)
 
@@ -31,18 +35,14 @@ export function PhonePanel({ onClose }: Props): React.JSX.Element {
   }, [])
 
   return (
-    <div className="phone-panel" role="dialog" aria-label="Handy verbinden">
+    <div className="phone-panel" role="dialog" aria-label={texts.pictures.connectPhone}>
       {info?.error && <p className="error">{info.error}</p>}
-      {qr && <img className="phone-qr" src={qr} alt="QR-Code der Upload-Seite" />}
+      {qr && <img className="phone-qr" src={qr} alt={texts.phone.qrAlt} />}
       {info?.url && <code className="phone-url">{info.url}</code>}
-      <p>
-        Einmal mit der iPhone-Kamera scannen und die Seite in Safari über „Teilen“ &gt; „Zum
-        Home-Bildschirm“ ablegen. iPhone und Mac müssen im selben WLAN sein; neue Fotos erscheinen
-        sofort hier und sind gleich für dieses Angebot ausgewählt.
-      </p>
+      <p>{texts.phone.help}</p>
       <div className="row">
         <span className="spacer" />
-        <button onClick={onClose}>Schließen</button>
+        <button onClick={onClose}>{texts.wizard.close}</button>
       </div>
     </div>
   )

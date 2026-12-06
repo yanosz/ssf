@@ -4,10 +4,12 @@ import { api } from '../api'
 
 interface Props {
   spec: EbayPicture
+  /** "Keine Vorschau" in the offer's language. */
+  noPreview: string
 }
 
 /** A picture exactly as it goes to eBay: cut, corrected and turned as the spec says. */
-export function EbayPictureThumbnail({ spec }: Props): React.JSX.Element {
+export function EbayPictureThumbnail({ spec, noPreview }: Props): React.JSX.Element {
   const [src, setSrc] = useState<string | null | undefined>(undefined)
   const key = JSON.stringify(spec)
   useEffect(() => {
@@ -21,6 +23,6 @@ export function EbayPictureThumbnail({ spec }: Props): React.JSX.Element {
   }, [key])
 
   if (src === undefined) return <div className="thumb thumb-loading" />
-  if (src === null) return <div className="thumb thumb-missing">Keine Vorschau</div>
+  if (src === null) return <div className="thumb thumb-missing">{noPreview}</div>
   return <img className="thumb thumb-whole" src={src} alt="" draggable={false} />
 }

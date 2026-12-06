@@ -65,12 +65,17 @@ function App(): React.JSX.Element {
     [applyToOffer]
   )
 
-  // The ad number, once I published the form in the Kleinanzeigen window (Id 32): taken into the
-  // offer as it stands, whatever the app shows then; the offer list shows it too (Id 39).
+  // The ad number, once I published the form in the Kleinanzeigen window (Id 32), and the
+  // FINN-kode, once FINN's form made the draft (Id 40): taken into the offer as it stands,
+  // whatever the app shows then; the offer list shows it too (Id 39).
   useEffect(
     () =>
       api.onOfferUpdated((updated) =>
-        applyToOffer(updated.id, (offer) => ({ ...offer, kleinanzeigen: updated.kleinanzeigen }))
+        applyToOffer(updated.id, (offer) => ({
+          ...offer,
+          kleinanzeigen: updated.kleinanzeigen,
+          finn: updated.finn
+        }))
       ),
     [applyToOffer]
   )

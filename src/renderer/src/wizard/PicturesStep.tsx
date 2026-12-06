@@ -11,6 +11,7 @@ import { api } from '../api'
 import { PhonePanel } from '../components/PhonePanel'
 import { PictureGrid } from '../components/PictureGrid'
 import { usePictures } from '../hooks/usePictures'
+import { textsFor } from '../texts'
 
 interface Props {
   offer: Offer
@@ -22,6 +23,8 @@ export function PicturesStep({ offer, otherOffers, onChange }: Props): React.JSX
   const pictures = usePictures()
   const [limit, setLimit] = useState(PICTURE_PAGE_SIZE)
   const [phoneOpen, setPhoneOpen] = useState(false)
+  // German, Norwegian for finn.no (Id 40)
+  const t = textsFor(offer.platform).pictures
 
   // Pictures from the phone are selected for this offer at once, as if clicked (Id 29). The ref
   // holds the newest offer, so pictures arriving in quick succession all get appended.
@@ -51,30 +54,23 @@ export function PicturesStep({ offer, otherOffers, onChange }: Props): React.JSX
   return (
     <section>
       <div className="row phone-anchor">
-        <h2>Bilder auswählen</h2>
+        <h2>{t.heading}</h2>
         <span className="spacer" />
-        <button onClick={() => setPhoneOpen(!phoneOpen)}>Handy verbinden</button>
-        {phoneOpen && <PhonePanel onClose={() => setPhoneOpen(false)} />}
+        <button onClick={() => setPhoneOpen(!phoneOpen)}>{t.connectPhone}</button>
+        {phoneOpen && <PhonePanel platform={offer.platform} onClose={() => setPhoneOpen(false)} />}
       </div>
-      <p className="muted">
-        Reihenfolge = Klickreihenfolge, das erste Bild wird das Titelbild. {offer.pictureIds.length}{' '}
-        ausgewählt. Wähle ruhig großzügig: Die Bilder für eBay (Titelbild, Zuschnitt, ohne Doppelte)
-        stellt die KI in der Zusammenfassung daraus zusammen.
-      </p>
+      <p className="muted">{t.hint(offer.pictureIds.length)}</p>
       <PictureGrid
         pictures={shown}
         selected={offer.pictureIds}
         usedElsewhere={usedElsewhere}
+        platform={offer.platform}
         onToggle={(id) => onChange({ ...offer, pictureIds: toggleSelection(offer.pictureIds, id) })}
       />
       {shown.length < pictures.length && (
         <p>
-          <button onClick={() => setLimit(limit + PICTURE_PAGE_SIZE)}>
-            Ältere Bilder anzeigen
-          </button>{' '}
-          <span className="muted">
-            {shown.length} von {pictures.length} Bildern
-          </span>
+          <button onClick={() => setLimit(limit + PICTURE_PAGE_SIZE)}>{t.older}</button>{' '}
+          <span className="muted">{t.shownOf(shown.length, pictures.length)}</span>
         </p>
       )}
     </section>

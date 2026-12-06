@@ -1,30 +1,44 @@
 import { useEffect, useState } from 'react'
 import { defaultCondition } from '@shared/ebay/categories'
+import { FINN_CONDITIONS, FINN_DEFAULT_CONDITION } from '@shared/finn'
 import { KA_CONDITIONS, KA_DEFAULT_CONDITION } from '@shared/kleinanzeigen'
 import type { ConditionOption, Offer } from '@shared/types'
 import { api } from '../api'
+import { textsFor } from '../texts'
 
 interface Props {
   offer: Offer
   onChange: (offer: Offer) => void
 }
 
+/** The fixed conditions of a place's own form: Kleinanzeigen (Id 39), finn.no (Id 40). */
+const FORM_CONDITIONS: Partial<
+  Record<Offer['platform'], { options: ConditionOption[]; preselected: string }>
+> = {
+  kleinanzeigen: { options: KA_CONDITIONS, preselected: KA_DEFAULT_CONDITION },
+  finn: { options: FINN_CONDITIONS, preselected: FINN_DEFAULT_CONDITION }
+}
+
 /**
  * Zustand (Id 6): eBay condition from the category's allowed values, plus my free text. An offer
- * made for Kleinanzeigen (Id 39) has the four conditions of their form instead.
+ * made for Kleinanzeigen (Id 39) or finn.no (Id 40) has the conditions of their form instead.
  */
 export function ConditionStep({ offer, onChange }: Props): React.JSX.Element {
+  const form = FORM_CONDITIONS[offer.platform]
   const forKleinanzeigen = offer.platform === 'kleinanzeigen'
+  // German, Norwegian for finn.no (Id 40)
+  const texts = textsFor(offer.platform)
+  const t = texts.condition
   const [loaded, setLoaded] = useState<ConditionOption[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const categoryId = offer.ebayCategory?.id
-  const options = forKleinanzeigen ? KA_CONDITIONS : loaded
+  const options = form ? form.options : loaded
 
   // Load the category's allowed values; preselect "Gebraucht" (or the first) if nothing valid is set.
   useEffect(() => {
-    if (forKleinanzeigen) {
-      if (!KA_CONDITIONS.some((o) => o.id === offer.conditionId)) {
-        onChange({ ...offer, conditionId: KA_DEFAULT_CONDITION })
+    if (form) {
+      if (!form.options.some((o) => o.id === offer.conditionId)) {
+        onChange({ ...offer, conditionId: form.preselected })
       }
       return
     }
@@ -44,12 +58,12 @@ export function ConditionStep({ offer, onChange }: Props): React.JSX.Element {
       active = false
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [categoryId, forKleinanzeigen])
+  }, [categoryId, form])
 
   return (
     <section className="item-step">
-      <h2>Zustand</h2>
-      {!categoryId && !forKleinanzeigen ? (
+      <h2>{t.heading}</h2>
+      {!categoryId && !form ? (
         <p className="error">Erst im Schritt Kategorie & Merkmale eine eBay-Kategorie wählen.</p>
       ) : error ? (
         <p className="error">{error}</p>
@@ -71,16 +85,12 @@ export function ConditionStep({ offer, onChange }: Props): React.JSX.Element {
         </div>
       )}
       <label>
-        Beschreibung des Zustands{' '}
-        <span className="muted">
-          (Mängel, fehlende Teile, Alter, Nutzung; steht so{' '}
-          {forKleinanzeigen ? 'in der Anzeige' : 'im Angebot'})
-        </span>
+        {t.text} <span className="muted">{t.textHint(forKleinanzeigen)}</span>
         <textarea
           spellCheck
-          lang="de"
+          lang={texts.lang}
           rows={4}
-          placeholder="z.B. Zwei Jahre genutzt, kleiner Fleck am linken Ärmel, Reißverschluss einwandfrei"
+          placeholder={t.placeholder}
           value={offer.conditionText}
           onChange={(e) => onChange({ ...offer, conditionText: e.target.value })}
         />

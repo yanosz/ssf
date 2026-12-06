@@ -4,6 +4,7 @@ import { addAiCost } from '@shared/ai/outcomes'
 import { applyReview } from '@shared/ai/review'
 import type { ListingText, Offer, TextReviewResult } from '@shared/types'
 import { api } from '../api'
+import { errorText } from '../format'
 
 interface TextReviewState {
   /** The text as it was sent to the review. */
@@ -83,7 +84,7 @@ export function useTextReview(
         if (!textChangedSince(text, latest.current)) setOpen(true)
       }
     } catch (e) {
-      const message = e instanceof Error ? e.message : String(e)
+      const message = errorText(e)
       if (run.current !== runId) return
       setReview({ text, result: null, error: message })
       if (armedRef.current) {

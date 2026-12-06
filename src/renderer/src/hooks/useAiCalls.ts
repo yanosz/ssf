@@ -10,10 +10,15 @@ import {
 import { canBeListed } from '@shared/listingChecks'
 import type { Offer } from '@shared/types'
 import { api } from '../api'
+import { errorText } from '../format'
+import { textsFor } from '../texts'
 
 interface AiCallState {
   running: boolean
-  /** Why the last run failed, in plain German; for category and specifics also a failed fill. */
+  /**
+   * Why the last run failed, in plain words in the offer's language (Id 40); for category and
+   * specifics also a failed fill.
+   */
   error: string | null
   /** Category and specifics: the run fills the specifics of the category I have. */
   fillOnly?: boolean
@@ -33,8 +38,6 @@ export interface AiCalls {
   /** Starts what "Weiter" starts for a step (Id 35). */
   start: (task: StepAiTask) => void
 }
-
-const message = (e: unknown): string => (e instanceof Error ? e.message : String(e))
 
 /**
  * The AI calls of the wizard's steps and whether they run (Id 37). They live in the wizard, not
@@ -77,12 +80,13 @@ export function useAiCalls(
       done(error ?? null)
       return true
     } catch (e) {
-      done(failed(message(e)))
+      done(failed(errorText(e)))
       return false
     }
   }
 
   const id = offer.id
+  const t = textsFor(offer.platform).ai
   const draft = (feedback: string | null): Promise<boolean> =>
     run('draft', async () => {
       const outcome = await api.draftOffer(id, feedback)
@@ -95,12 +99,10 @@ export function useAiCalls(
         const outcome = await api.proposeDetails(id)
         return {
           change: (o) => applyDetailsOutcome(o, outcome),
-          error: outcome.error
-            ? `Kategorie gewählt, aber die Merkmale hat die KI nicht ausgefüllt: ${outcome.error}`
-            : null
+          error: outcome.error ? t.aspectsNotFilled(outcome.error) : null
         }
       },
-      (reason) => `Kategorie und Merkmale vorschlagen hat nicht geklappt: ${reason}`
+      t.detailsFailed
     )
   const aspects = (): void =>
     void run(
@@ -109,7 +111,7 @@ export function useAiCalls(
         const outcome = await api.fillAspects(id)
         return { change: (o) => applyDetailsOutcome(o, outcome) }
       },
-      (reason) => `Merkmale ausfüllen hat nicht geklappt: ${reason}`,
+      t.aspectsFailed,
       true
     )
   const price = (): void =>
@@ -140,8 +142,8 @@ export function useAiCalls(
     rounds.current = now
     const current = latest.current
     if (!newRound || !canBeListed(current.status) || current.aiCostUsd >= AI_COST_CAP_USD) return
-    // eBay's category and specifics: not for an offer made for Kleinanzeigen (Id 39)
-    if (current.platform !== 'kleinanzeigen') details()
+    // eBay's category and specifics: only for an eBay offer, not Kleinanzeigen or finn.no (Ids 39, 40)
+    if (current.platform === 'ebay') details()
     if (dueAiTask('summary', current) === 'pictures' && !active.current.has('pictures')) {
       pictures()
     }

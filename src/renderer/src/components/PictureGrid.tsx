@@ -1,4 +1,5 @@
-import type { Picture } from '@shared/types'
+import type { Picture, Platform } from '@shared/types'
+import { textsFor } from '../texts'
 import { Thumbnail } from './Thumbnail'
 
 interface Props {
@@ -8,26 +9,25 @@ interface Props {
   /** pictureId -> number of other offers using it. */
   usedElsewhere: Map<string, number>
   onToggle: (pictureId: string) => void
+  /** The offer's place, for the language (Id 40). */
+  platform: Platform
 }
 
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })
+function formatDate(iso: string, locale: string): string {
+  return new Date(iso).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' })
 }
 
 export function PictureGrid({
   pictures,
   selected,
   usedElsewhere,
-  onToggle
+  onToggle,
+  platform
 }: Props): React.JSX.Element {
+  const texts = textsFor(platform)
+  const t = texts.pictures
   if (pictures.length === 0) {
-    return (
-      <p className="muted">
-        Noch keine Bilder. Über „Handy verbinden“ schickst du Fotos direkt vom iPhone; alternativ
-        legst du unter „Einstellungen“ einen Bilderordner fest. Neue Bilder erscheinen hier
-        automatisch.
-      </p>
-    )
+    return <p className="muted">{t.empty}</p>
   }
   return (
     <ul className="picture-grid">
@@ -39,12 +39,12 @@ export function PictureGrid({
             key={picture.id}
             className={`picture-cell${position >= 0 ? ' selected' : ''}${used > 0 ? ' used' : ''}`}
             onClick={() => onToggle(picture.id)}
-            title={`${picture.fileName}\n${formatDate(picture.takenAt)}`}
+            title={`${picture.fileName}\n${formatDate(picture.takenAt, texts.locale)}`}
           >
-            <Thumbnail pictureId={picture.id} alt={picture.fileName} />
+            <Thumbnail pictureId={picture.id} alt={picture.fileName} noPreview={t.noPreview} />
             {position >= 0 && <span className="badge badge-selected">{position + 1}</span>}
-            {used > 0 && <span className="badge badge-used">verwendet</span>}
-            <span className="picture-caption">{formatDate(picture.takenAt)}</span>
+            {used > 0 && <span className="badge badge-used">{t.usedElsewhere}</span>}
+            <span className="picture-caption">{formatDate(picture.takenAt, texts.locale)}</span>
           </li>
         )
       })}

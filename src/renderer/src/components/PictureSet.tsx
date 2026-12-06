@@ -3,6 +3,7 @@ import { canBeListed } from '@shared/listingChecks'
 import { EBAY_MAX_PICTURES, ebayPictures, isCurrentSet } from '@shared/pictureVariant'
 import type { EbaySet, Offer } from '@shared/types'
 import type { AiCalls } from '../hooks/useAiCalls'
+import { textsFor } from '../texts'
 import { EbayPictureThumbnail } from './EbayPictureThumbnail'
 
 interface Props {
@@ -11,7 +12,7 @@ interface Props {
   /** The wizard's AI calls (Id 37): the picture set may already run when I get here. */
   ai: AiCalls
   /** Where the pictures go, for the texts. */
-  place: 'eBay' | 'Kleinanzeigen'
+  place: 'eBay' | 'Kleinanzeigen' | 'finn.no'
 }
 
 /**
@@ -20,6 +21,9 @@ interface Props {
  * by "Weiter" into the step or by the button below the pictures (Id 37).
  */
 export function PictureSet({ offer, onChange, ai, place }: Props): React.JSX.Element {
+  // German, Norwegian for finn.no (Id 40)
+  const t = textsFor(offer.platform).pictureSet
+  const noPreview = textsFor(offer.platform).pictures.noPreview
   const proposing = ai.running('pictures')
   const pictureError = ai.state.pictures?.error ?? null
   // nothing of it is on eBay or planned there: the set can still be changed (Id 9)
@@ -38,17 +42,17 @@ export function PictureSet({ offer, onChange, ai, place }: Props): React.JSX.Ele
       <ul className="summary-pictures">
         {forEbay.map((spec, i) => (
           <li key={JSON.stringify(spec)} className={i === 0 ? 'hero' : ''}>
-            <EbayPictureThumbnail spec={spec} />
+            <EbayPictureThumbnail spec={spec} noPreview={noPreview} />
             {spec.detail !== null && <span className="picture-caption">{spec.detail}</span>}
             {spec.detail === null && spec.beside && spec.beside.length > 0 && (
               <span className="picture-caption">
-                {spec.part} ({spec.beside.length + 1} Fotos)
+                {spec.part} {t.photos(spec.beside.length + 1)}
               </span>
             )}
             {proposed && editable && forEbay.length > 1 && (
               <button
                 className="remove"
-                title="Dieses Bild nicht verwenden"
+                title={t.remove}
                 onClick={() => changeSet(removeFromSet(set, i))}
               >
                 ×
@@ -62,10 +66,10 @@ export function PictureSet({ offer, onChange, ai, place }: Props): React.JSX.Ele
             <li
               key={`out-${JSON.stringify(entry.picture)}`}
               className="left-out"
-              title={`Weggelassen: ${entry.reason}. Anklicken, um es doch zu verwenden.`}
+              title={t.leftOut(entry.reason)}
               onClick={() => changeSet(takeBackIn(set, i))}
             >
-              <EbayPictureThumbnail spec={entry.picture} />
+              <EbayPictureThumbnail spec={entry.picture} noPreview={noPreview} />
               <span className="add">+</span>
             </li>
           ))}
@@ -73,32 +77,19 @@ export function PictureSet({ offer, onChange, ai, place }: Props): React.JSX.Ele
       {editable && !proposing && (
         <p className="muted picture-set-status">
           {proposed
-            ? `Vorschlag der KI: ${forEbay.length} ${forEbay.length === 1 ? 'Bild' : 'Bilder'}, zugeschnitten und aufrecht${
-                set.leftOut.length > 0
-                  ? `; ${set.leftOut.length} fast gleiche${set.leftOut.length === 1 ? 's' : ''} weggelassen (blass, anklicken zum Verwenden)`
-                  : ''
-              }${
-                joined.length > 0
-                  ? `; eBay nimmt höchstens ${EBAY_MAX_PICTURES} Bilder, deshalb ${joined.length === 1 ? 'zeigt 1 Bild' : `zeigen ${joined.length} Bilder`} mehrere Fotos desselben Teils nebeneinander`
-                  : ''
-              }.`
-            : 'Deine Bilder, wie ausgewählt.'}{' '}
+            ? t.proposed(forEbay.length, set.leftOut.length, joined.length, EBAY_MAX_PICTURES)
+            : t.mine}{' '}
           {set !== null && current && (
             <button className="link" onClick={() => changeSet({ ...set, use: !set.use })}>
-              {set.use ? 'Meine Originale verwenden' : 'Vorschlag der KI verwenden'}
+              {set.use ? t.useOriginals : t.useProposal}
             </button>
           )}{' '}
           {offer.pictureIds.length > 0 && !current && (
-            <button onClick={() => void propose()}>Bilder zusammenstellen lassen</button>
+            <button onClick={() => void propose()}>{t.propose}</button>
           )}
         </p>
       )}
-      {pictureError && (
-        <p className="notice error">
-          Der Bildvorschlag hat nicht geklappt ({pictureError}). Ohne ihn gehen deine Bilder
-          unverändert zu {place}.
-        </p>
-      )}
+      {pictureError && <p className="notice error">{t.failed(pictureError, place)}</p>}
     </>
   )
 }
