@@ -4,9 +4,9 @@ import { inView, isPlatform, platformOfView, statusInView, VIEWS } from './platf
 const ad = { adId: '123', publishedAt: '2026-12-01T10:00:00.000Z' }
 
 describe('views of the offer list (Id 39)', () => {
-  it('has one view per place to sell, no new offer for finn.no yet', () => {
+  it('has one view per place to sell, each making offers for its place', () => {
     expect(VIEWS.map((v) => v.label)).toEqual(['ebay.de', 'Kleinanzeigen', 'finn.no'])
-    expect(VIEWS.map((v) => platformOfView(v.key))).toEqual(['ebay', 'kleinanzeigen', null])
+    expect(VIEWS.map((v) => platformOfView(v.key))).toEqual(['ebay', 'kleinanzeigen', 'finn'])
     expect(isPlatform('finn')).toBe(true)
     expect(isPlatform('amazon')).toBe(false)
     expect(isPlatform(undefined)).toBe(false)

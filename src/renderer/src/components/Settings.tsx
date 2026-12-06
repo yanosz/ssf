@@ -43,6 +43,8 @@ export function Settings({ config, onChange }: Props): React.JSX.Element {
   const [status, setStatus] = useState<EbayAuthStatus | null>(null)
   // Kleinanzeigen (Id 32): null while the session is being checked
   const [kleinanzeigen, setKleinanzeigen] = useState<boolean | null>(null)
+  // finn.no (Id 40): null while the session is being checked
+  const [finn, setFinn] = useState<boolean | null>(null)
   const [busy, setBusy] = useState(false)
   // login in the system browser (passkey): waiting for the pasted address of eBay's last page
   const [browserLogin, setBrowserLogin] = useState(false)
@@ -55,6 +57,7 @@ export function Settings({ config, onChange }: Props): React.JSX.Element {
   useEffect(() => {
     api.ebayStatus().then(setStatus)
     api.kleinanzeigenStatus().then(setKleinanzeigen)
+    api.finnStatus().then(setFinn)
     api.secretsStatus().then(setSecrets)
     api.pictureFolderStatus().then(setFolder)
   }, [])
@@ -359,6 +362,39 @@ export function Settings({ config, onChange }: Props): React.JSX.Element {
             }
           >
             Bei Kleinanzeigen anmelden…
+          </button>
+        )}
+      </div>
+      <h3>finn.no</h3>
+      <p>
+        Anmeldung: <strong>{finn === null ? '…' : finn ? 'angemeldet' : 'nicht angemeldet'}</strong>
+        <span className="muted">
+          {' '}
+          Die Anmeldung ist ein Code per E-Mail und BankID, einmal im Anmeldefenster der App; die
+          Sitzung bleibt gespeichert. Danach füllt „Legg ut på finn.no …“ das Formular ohne Umweg
+          aus.
+        </span>
+      </p>
+      <div className="row">
+        {finn ? (
+          <button
+            disabled={busy}
+            onClick={() => run('Abmelden', async () => setFinn(await api.finnLogout()))}
+          >
+            Bei finn.no abmelden
+          </button>
+        ) : (
+          <button
+            disabled={busy || finn === null}
+            onClick={() =>
+              run('Anmelden', async () => {
+                const loggedIn = await api.finnLogin()
+                setFinn(loggedIn)
+                if (!loggedIn) throw new Error('Fenster ohne Anmeldung geschlossen.')
+              })
+            }
+          >
+            Bei finn.no anmelden…
           </button>
         )}
       </div>

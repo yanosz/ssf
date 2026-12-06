@@ -13,11 +13,9 @@ export function isPlatform(value: unknown): value is Platform {
   return value === 'ebay' || value === 'kleinanzeigen' || value === 'finn'
 }
 
-/** The platform "Neues Angebot" creates an offer for in a view; null = not possible there yet. */
-export function platformOfView(view: ViewKey): Platform | null {
-  // finn.no stays off until its wizard speaks Norwegian (Id 40): no German wizard for a finn offer
-  if (view === 'finn') return null
-  return isPlatform(view) ? view : null
+/** The platform "Neues Angebot" creates an offer for in a view: the view's own. */
+export function platformOfView(view: ViewKey): Platform {
+  return view
 }
 
 export function platformLabel(platform: Platform): string {

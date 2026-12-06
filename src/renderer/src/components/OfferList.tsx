@@ -1,9 +1,11 @@
+import { finnAdUrl } from '@shared/finn'
 import { kleinanzeigenAdUrl } from '@shared/kleinanzeigen'
 import { canBeListed } from '@shared/listingChecks'
 import { VIEWS, inView, platformOfView, statusInView, type ViewKey } from '@shared/platform'
 import type { Offer } from '@shared/types'
 import { api } from '../api'
 import { shortDateTime } from '../format'
+import { textsFor } from '../texts'
 
 interface Props {
   offers: Offer[]
@@ -17,6 +19,9 @@ interface Props {
 
 /** The offer's page in the place the view is about, if it has one there. */
 function linkInView(offer: Offer, view: ViewKey): { url: string; title: string } | null {
+  if (view === 'finn') {
+    return offer.finn ? { url: finnAdUrl(offer.finn.finnkode), title: 'Se på finn.no' } : null
+  }
   if (view === 'kleinanzeigen') {
     return offer.kleinanzeigen
       ? { url: kleinanzeigenAdUrl(offer.kleinanzeigen.adId), title: 'Auf Kleinanzeigen ansehen' }
@@ -39,6 +44,9 @@ export function OfferList({
 }: Props): React.JSX.Element {
   const current = VIEWS.find((v) => v.key === view)!
   const platform = platformOfView(view)
+  // the finn.no view is Norwegian, the others German (Id 40)
+  const t = textsFor(platform).list
+  const locale = textsFor(platform).locale
   const shown = offers.filter((offer) => inView(offer, view))
   return (
     <section className="offers">
@@ -59,39 +67,26 @@ export function OfferList({
           ))}
         </div>
         <span className="spacer" />
-        {platform === null ? (
-          // finn.no speaks Norwegian in everything that belongs to it (Id 40)
-          <button className="primary" disabled title="finn.no er ikke koblet til ennå.">
-            Ny annonse på finn.no
-          </button>
-        ) : (
-          <button className="primary" onClick={() => onNew(platform)}>
-            Neues Angebot für {current.label}
-          </button>
-        )}
+        <button className="primary" onClick={() => onNew(platform)}>
+          {t.newOffer(current.label)}
+        </button>
       </div>
-      {platform === null ? (
-        <p className="muted">
-          finn.no er ikke koblet til ennå. Det er foreløpig ikke mulig å lage annonser her.
-        </p>
-      ) : shown.length === 0 ? (
-        <p className="muted">
-          Noch keine Angebote für {current.label}. Leg mit „Neues Angebot für {current.label}“ los.
-        </p>
+      {shown.length === 0 ? (
+        <p className="muted">{t.empty(current.label)}</p>
       ) : (
         <table className="offer-table">
           <thead>
             <tr>
-              <th>Titel</th>
-              <th className="number">Bilder</th>
-              <th>Status</th>
-              <th>Geändert</th>
+              <th>{t.columns.title}</th>
+              <th className="number">{t.columns.pictures}</th>
+              <th>{t.columns.status}</th>
+              <th>{t.columns.changed}</th>
               <th />
             </tr>
           </thead>
           <tbody>
             {shown.map((offer) => {
-              const title = offer.title || 'Ohne Titel'
+              const title = offer.title || t.untitled
               const link = linkInView(offer, view)
               // an eBay offer that also has an ad on Kleinanzeigen shows in both views (Id 32)
               const also =
@@ -112,7 +107,7 @@ export function OfferList({
                     {statusInView(offer, view)}
                     {also && <span className="muted"> · {also}</span>}
                   </td>
-                  <td className="muted">{shortDateTime(offer.updatedAt)}</td>
+                  <td className="muted">{shortDateTime(offer.updatedAt, locale)}</td>
                   <td className="actions">
                     {link && (
                       <button
@@ -120,23 +115,17 @@ export function OfferList({
                         title={link.title}
                         onClick={() => api.openExternal(link.url)}
                       >
-                        Ansehen
+                        {t.view}
                       </button>
                     )}
                     {canBeListed(offer.status) && (
                       <button
                         className="danger"
                         onClick={() =>
-                          window.confirm(
-                            `Angebot „${title}“ löschen?${
-                              offer.kleinanzeigen
-                                ? ' Die Anzeige bei Kleinanzeigen bleibt bestehen; dort löschst du sie selbst.'
-                                : ''
-                            }`
-                          ) && onDelete(offer)
+                          window.confirm(t.deleteConfirm(title, offer)) && onDelete(offer)
                         }
                       >
-                        Löschen
+                        {t.delete}
                       </button>
                     )}
                   </td>
