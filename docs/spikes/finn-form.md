@@ -4,7 +4,8 @@ Step 1 of docs/reqs.txt Id 40. Done on the real site with my login in a bare Ele
 (own profile folder, `partition: 'persist:finn'`, user agent not disguised:
 `… Chrome/152.0.7977.167 Electron/44.9.3 Safari/537.36`), driven over the DevTools protocol.
 Nothing was published. The test object was an empty draft of mine (FINN-kode 482271691), with
-test text and the pictures of a hoodie.
+test text and the pictures of a hoodie; a second, empty draft (482427832) came from trying the
+start page. Both are left in the account as drafts.
 
 ## Login
 
@@ -36,8 +37,10 @@ shadow root**. `document.querySelector` finds the component, the real `input` / 
   `data-href="/recommerce/create/<FINN-kode>"`) and the kinds of ads. "Torget" is a card around
   `<form action="/create-item/start/podium-resource/ad-insertion-frontpage-private-podlet/api/create"
 method="POST" data-recommerce-form><input type="hidden" name="adType" value="recommerce">`,
-  inside the shadow root of `ad-insertion-frontpage-private-podlet-isolated`. Not submitted in
-  the spike: each submit makes a new draft.
+  inside the shadow root of `ad-insertion-frontpage-private-podlet-isolated`. A click on the
+  card (`[data-recommerce-card]` in that shadow root) makes a new, empty draft and lands on
+  `/recommerce/create/<new FINN-kode>` ("Opprett annonse") within a few seconds. Each click
+  makes another draft.
 - A draft is `https://www.finn.no/recommerce/create/<FINN-kode>`. The number exists from the
   first moment, in the address; it is the ad's number later (same range as published ads).
 - **The draft saves itself**: after a reload, pictures, title, text, category, Tilstand and
@@ -138,8 +141,9 @@ ad is ordered, i.e. published. Not clicked.
 
 ## What the app can do with this
 
-- One draft per offer: make it with the Torget form of the start page, keep the FINN-kode from
-  the address, open `/recommerce/create/<FINN-kode>` for every later fill.
+- One draft per offer: make it with a click on the Torget card of the start page, keep the
+  FINN-kode from the address it lands on, open `/recommerce/create/<FINN-kode>` for every
+  later fill.
 - Page 1: pictures, then FINN's assistant for category and category fields only (Overskrift,
   Beskrivelse, Pris unticked), then title, text, price, Tilstand typed by the app. With fewer
   than three pictures there is no assistant: the category is mine to choose.
@@ -151,7 +155,6 @@ ad is ordered, i.e. published. Not clicked.
 
 - "Gå til betaling" with Basis: whether there is one more page, the page after publishing and
   whether its address carries the FINN-kode. To be read off the first real ad.
-- The Torget card on the start page making a new draft (the POST above and where it lands).
 - Fiks ferdig beyond the choice of a size: name, phone and address filled, "Husk meg til neste
   gang" on a second ad.
 - `/recommerce/create/<FINN-kode>` for an ad that is online (the `editMode` in the addresses
