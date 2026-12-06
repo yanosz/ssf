@@ -1,4 +1,4 @@
-import { BrowserWindow, app, shell, type WebContents } from 'electron'
+import { BrowserWindow, app, session, shell, type WebContents } from 'electron'
 import { promises as fs } from 'fs'
 import { join } from 'path'
 import { langOf } from '@shared/lang'
@@ -14,6 +14,25 @@ import { renderEbayImage } from './pictures/variants'
  */
 
 export const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
+
+/**
+ * Whether the session is logged in: the form's address answers on itself, without sending me to
+ * a login. Not from `response.url`: Electron's `session.fetch` leaves it empty, also after
+ * redirects (seen in Electron 44.9.3: a logged-out session got "200, url ''" with FINN's login
+ * page as body). So redirects are not followed: logged out, the fetch rejects with "Redirect was
+ * cancelled". A network failure counts as not logged in, too.
+ */
+export async function servesWithoutRedirect(partition: string, url: string): Promise<boolean> {
+  try {
+    const response = await session.fromPartition(partition).fetch(url, { redirect: 'manual' })
+    return response.ok
+  } catch (error) {
+    if (!String(error).includes('Redirect was cancelled')) {
+      console.error(`login status ${new URL(url).hostname}`, error)
+    }
+    return false
+  }
+}
 
 /** A window on a site's form in the given lasting session. */
 export function formWindow(title: string, partition: string): BrowserWindow {

@@ -16,6 +16,7 @@ import {
   bannerOpen as bannerOpenOn,
   formWindow,
   pictureFiles,
+  servesWithoutRedirect,
   setFiles,
   typeText,
   wait,
@@ -195,14 +196,8 @@ function kleinanzeigenWindow(title: string): BrowserWindow {
 }
 
 /** Whether the stored session is logged in: only then Kleinanzeigen serves the form. */
-export async function kleinanzeigenLoggedIn(): Promise<boolean> {
-  try {
-    const response = await session.fromPartition(PARTITION).fetch(KA_POST_URL)
-    return response.ok && response.url.startsWith(KA_POST_URL)
-  } catch (error) {
-    console.error('kleinanzeigen: status', error)
-    return false
-  }
+export function kleinanzeigenLoggedIn(): Promise<boolean> {
+  return servesWithoutRedirect(PARTITION, KA_POST_URL)
 }
 
 /**

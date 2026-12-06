@@ -5,7 +5,8 @@ Step 1 of docs/reqs.txt Id 40. Done on the real site with my login in a bare Ele
 `… Chrome/152.0.7977.167 Electron/44.9.3 Safari/537.36`), driven over the DevTools protocol.
 Nothing was published. The test object was an empty draft of mine (FINN-kode 482271691), with
 test text and the pictures of a hoodie; a second, empty draft (482427832) came from trying the
-start page. Both are left in the account as drafts.
+start page. Both are left in the account as drafts, and so is a third (482430535) that the
+app's own window made in the end-to-end run below.
 
 ## Login
 
@@ -18,7 +19,12 @@ start page. Both are left in the account as drafts.
 - Without a login, `/create-item/start` answers `302` to
   `/auth/login?redirectUrl=https%3A%2F%2Fwww.finn.no%2Fcreate-item%2Fstart` (curl); with it, a
   `fetch` of the same address from the page ends on itself with `200`. So "the start page answers
-  on its own address" tells the login without opening a window (as for Kleinanzeigen).
+  without a redirect" tells the login without opening a window (as for Kleinanzeigen).
+- Not from the address the answer ends on: in Electron 44.9.3's main process
+  `session.fromPartition('persist:finn').fetch(…)` gives `url: ''` and `redirected: false`, also
+  after a redirect (a fresh, logged-out partition got `200` with the body of "Logg inn - FINN").
+  With `{ redirect: 'manual' }` the logged-in session gets `200` and a logged-out one a rejected
+  promise, "Redirect was cancelled" (`servesWithoutRedirect` in src/main/formWindow.ts).
 - Cookie banner: none came up in the logged-in window (I had answered it during the login). A
   second, fresh and logged-out window on `https://www.finn.no/` showed it: Sourcepoint's
   layer, there 0.7 s after the page, covering the whole window:
@@ -165,7 +171,8 @@ inside a `w-card`, none chosen at first ("Ingenting er valgt", "Totalbeløp 0 kr
 | Premium | 29 kr  | plus more room among recommended ads                            |
 
 So a private Torget ad costs nothing. The button under them is "Gå til betaling"; with it the
-ad is ordered, i.e. published. Not clicked.
+ad is ordered, i.e. published. Not clicked. With "Basis" ticked (Totalbeløp 0 kr) the same
+button reads "Publiser annonsen" (seen in a test window, not clicked).
 
 These `w-radio` have no input in their shadow root (only `part=control`): each sits hidden in a
 `label` with the package's name as `h3`, next to a `w-button` "Mer informasjon om …". A
@@ -184,9 +191,27 @@ These `w-radio` have no input in their shadow root (only `part=control`): each s
   (the package size or "Jeg kan ikke sende varen"; "Basis").
 - The cookie banner: wait until `html` has no `sp-message-open`, as with Kleinanzeigen.
 
+## Seen in the app (end-to-end run, 2026-12-06)
+
+The built app as a test instance on the spike's profile (logged-in `persist:finn`), driven over
+the DevTools protocol; nothing was published:
+
+- The login window lands on the start page and closes itself.
+- "Legg ut på finn.no" clicked the Torget card; FINN made draft 482430535, the offer kept its
+  FINN-kode and the app's view showed it.
+- Page 1 filled: 7 pictures, category and Størrelse from the assistant, title, text with the
+  fixed lines, price, Tilstand.
+- After my own "Gå videre": page 2 got "Liten" resp. "Jeg kan ikke sende varen", page 3
+  "Basis".
+- A second fill from the app opened the same draft, kept pictures and category and replaced the
+  text.
+- The `finn:` lines of every address the window went to are in the log.
+- The logged-in check from the main process answered false for a logged-in session: it read
+  `response.url`, which `session.fetch` leaves empty (see Login); fixed since.
+
 ## Not seen yet
 
-- "Gå til betaling" with Basis: whether there is one more page, the page after publishing and
+- "Publiser annonsen" with Basis: whether there is one more page, the page after publishing and
   whether its address carries the FINN-kode. To be read off the first real ad.
 - Fiks ferdig beyond the choice of a size: name, phone and address filled, "Husk meg til neste
   gang" on a second ad.

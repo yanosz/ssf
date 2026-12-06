@@ -18,6 +18,7 @@ import {
   bannerAnswered,
   formWindow,
   pictureFiles,
+  servesWithoutRedirect,
   setFiles,
   typeText,
   wait,
@@ -53,14 +54,8 @@ function finnWindow(title: string): BrowserWindow {
 }
 
 /** Whether the stored session is logged in: only then FINN serves "Lag ny annonse". */
-export async function finnLoggedIn(): Promise<boolean> {
-  try {
-    const response = await session.fromPartition(PARTITION).fetch(FINN_START_URL)
-    return response.ok && response.url.startsWith(FINN_START_URL)
-  } catch (error) {
-    console.error('finn: status', error)
-    return false
-  }
+export function finnLoggedIn(): Promise<boolean> {
+  return servesWithoutRedirect(PARTITION, FINN_START_URL)
 }
 
 /**
