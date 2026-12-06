@@ -1,8 +1,7 @@
 # finn.no: what can be known without a login (spike 2026-12-03)
 
 Read with curl from the dev box, logged out. Nothing was posted. The ad form itself is behind
-the login and has not been seen yet: that is the next spike (`finn-form.md`, with my account,
-nothing submitted), in the way of `kleinanzeigen-form.md`.
+the login: `finn-form.md`.
 
 ```sh
 UA='Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36'
@@ -70,13 +69,7 @@ Ad rules (`annonseregler-for-finn`):
 - 14: the price must be real; "Hvis du er usikker på hva du kan forvente, lar du prisfeltet
   være tomt" (an empty price is allowed outside real estate and motor).
 
-## Not known yet (needs the login)
+## What needed the login
 
-- The form: its address after the start page, whether it starts with the pictures and proposes
-  title and category from them, fields, ids, limits, how typed text is taken (React?), the
-  Tilstand values, the category attributes, cookie banner.
-- Shipping: "Fiks ferdig" (shipping and payment through FINN) against "må hentes"; what the form
-  asks for (parcel size, carrier).
-- What a private Torget ad costs, if anything.
-- The page after publishing and where it carries the FINN-kode.
-- Whether the login (Vend account, possibly BankID or a passkey) works in an Electron window.
+The form, its pages and fields, Tilstand, Fiks ferdig, what an ad costs and the login in an
+Electron window: `finn-form.md` (spike 2026-12-06).

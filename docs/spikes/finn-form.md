@@ -1,0 +1,176 @@
+# finn.no: filling "Ny annonse" (Torget) from an Electron window (spike 2026-12-06)
+
+Step 1 of docs/reqs.txt Id 40. Done on the real site with my login in a bare Electron window
+(own profile folder, `partition: 'persist:finn'`, user agent not disguised:
+`… Chrome/152.0.7977.167 Electron/44.9.3 Safari/537.36`), driven over the DevTools protocol.
+Nothing was published. The test object was an empty draft of mine (FINN-kode 482271691), with
+test text and the pictures of a hoodie.
+
+## Login
+
+- `https://www.finn.no/create-item/start` redirects a logged-out window to
+  `https://www.finn.no/auth/login`, then `https://login.vend.no/authn/email-login`: a code sent
+  by e-mail, and for this account a full BankID round after it (`auth.bankid.no`,
+  `app.bankid.no`, `login.bankid.no`, back over `login.vend.no/authn/api/auth/no/create-eid/complete`).
+  All of it works in the Electron window. Back on `/create-item/start` is the "logged in" signal.
+- The session survives a reload; whether it survives days is not seen yet.
+- Cookie banner: none came up in the logged-in window (I had answered it during the login). A
+  second, fresh and logged-out window on `https://www.finn.no/` showed it: Sourcepoint's
+  layer, there 0.7 s after the page, covering the whole window:
+  `<html class="sp-message-open">`, `div[id^="sp_message_container_"]` (the modal) around
+  `iframe[id^="sp_message_iframe_"]` (title "Cookieinnstillinger", from `cmpv2.finn.no`), the
+  body does not scroll. Its buttons are inside that iframe, so the page cannot click them
+  anyway. "No banner" = `html` without the class `sp-message-open`. Vend's login pages show none.
+
+## The pages are web components
+
+FINN's pages are built from "podlets" and WARP components (`w-textfield`, `w-textarea`,
+`w-select`, `w-radio`, `w-checkbox`, `w-button`, `w-modal`, `w-card`), each with an **open
+shadow root**. `document.querySelector` finds the component, the real `input` / `select` /
+`textarea` is in its `shadowRoot`. The form itself is React around them (`_R_…` ids from
+`useId`: do not select by id). Find fields by the component's `label` / `aria-label`.
+
+## Where an ad starts
+
+- `/create-item/start` ("Lag ny annonse") lists "Dine siste utkast" (cards with
+  `data-href="/recommerce/create/<FINN-kode>"`) and the kinds of ads. "Torget" is a card around
+  `<form action="/create-item/start/podium-resource/ad-insertion-frontpage-private-podlet/api/create"
+method="POST" data-recommerce-form><input type="hidden" name="adType" value="recommerce">`,
+  inside the shadow root of `ad-insertion-frontpage-private-podlet-isolated`. Not submitted in
+  the spike: each submit makes a new draft.
+- A draft is `https://www.finn.no/recommerce/create/<FINN-kode>`. The number exists from the
+  first moment, in the address; it is the ad's number later (same range as published ads).
+- **The draft saves itself**: after a reload, pictures, title, text, category, Tilstand and
+  price were all there. So an offer can keep its FINN-kode from the first fill and open the same
+  draft again instead of making a second one (FINN's rule 10: one ad per thing).
+
+## Page 1: `/recommerce/create/<FINN-kode>` ("Torget")
+
+| What                                    | Element                                                                                              | How                                                                                                                                                                                                                                                                                                                    |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pictures                                | `form input[type=file]` (light DOM, `multiple`; JPEG, PNG, GIF, WebP, JXL, HEIC, HEIF, AVIF)         | `DOM.setFileInputFiles`; seven pictures of 350 to 570 kB were up within a second or two (`[data-testid=image-grid] li img` with a `images.finncdn.no` address). The first is "Hovedbilde". Each has a `w-button` "Slett bilde n". 24 pictures in one draft were taken (17 of them in one go); the form names no limit. |
+| FINN's own assistant                    | `w-button#oneshot-suggest-draft-button` "Foreslå et utkast" (needs 3 pictures)                       | see below                                                                                                                                                                                                                                                                                                              |
+| Category                                | `w-select[aria-label=Hovedkategori]`, then `Underkategori`, then `Produktkategori` appear one by one | set the inner `select.value`, dispatch `input` and `change` (`bubbles`, `composed`); the next select is there after about a second                                                                                                                                                                                     |
+| Tilstand                                | `w-select` "Tilstand", there once a subcategory is chosen                                            | same; values `1` Helt ny - Uåpnet/med lapp, `2` Som ny - Ikke synlig brukt, `3` Pent brukt - I god stand, `4` Godt brukt - Synlig brukt, `5` Må fikses - Noen mangler/ødelagte deler                                                                                                                                   |
+| Category fields                         | further `w-select` (seen: Type; Størrelse, Sport, Passform) and `w-combobox` (Merke)                 | differ per category                                                                                                                                                                                                                                                                                                    |
+| Title (max 80: "Maks 80 tegn" above it) | `w-textfield[name=title]` ("Annonseoverskrift"), inner `input`                                       | focus the inner input, `select()`, typed text (`Input.insertText` = `webContents.insertText`), blur; the component's `value` follows                                                                                                                                                                                   |
+| Description                             | `w-textarea` ("Beskrivelse"), inner `textarea`                                                       | same; plain text, line breaks and "•" are kept; 30 000 characters were taken without a complaint, no limit found                                                                                                                                                                                                       |
+| Selge / Gi bort                         | `w-radio[name=trade_type]`, values `SELL` (preselected), `GIVEAWAY`                                  | left alone                                                                                                                                                                                                                                                                                                             |
+| Price                                   | `w-textfield` "Pris" (`type=number`, suffix "kr")                                                    | typed text                                                                                                                                                                                                                                                                                                             |
+| Postnummer                              | `w-textfield` "Postnummer"                                                                           | prefilled from the account, the place is shown under it                                                                                                                                                                                                                                                                |
+| Preview                                 | `w-button` "Se forhåndsvisning"                                                                      | not tried                                                                                                                                                                                                                                                                                                              |
+| Next page                               | `w-button[type=submit]` "Gå videre"                                                                  | goes to page 2; it does not publish                                                                                                                                                                                                                                                                                    |
+
+Validation shows as a line above the buttons ("Du må rette opp Kategori og ett annet felt før du
+kan fortsette.") and as `help-text` / `invalid` on the component.
+
+Main categories (`value=name`): 76 Antikviteter og kunst, 77 Dyr og utstyr, 93 Elektronikk og
+hvitevarer, 68 Foreldre og barn, 86 Fritid, hobby og underholdning, 67 Hage, oppussing og hus,
+71 Klær, kosmetikk og tilbehør, 78 Møbler og interiør, 91 Næringsvirksomhet, 69 Sport og
+friluftsliv, 90 Utstyr til bil, båt og MC. The lower levels load when the level above is chosen.
+
+### FINN's assistant: the only place the form proposes a category
+
+There is no category suggestion from the title (as Kleinanzeigen has). "Foreslå et utkast" opens
+`w-modal.oneshot-modal` ("Oppretter utkastet ditt", "Sjekker bildene…", "Finner riktig
+produkt…") and after 7 to 10 s lists its suggestions, each with a ticked `w-checkbox` whose
+`aria-label` is "<what>: <value>", and a button "Legg til i annonsen". For the hoodie pictures:
+
+```
+Overskrift: Castore Oracle Red Bull Racing treningstrøye XL marineblå
+Beskrivelse: Castore Oracle Red Bull Racing treningstrøye i XL, marineblå. 75 % nylon og 25 % elastan, langermet med kort glidelås i halsen.
+Pris: 450 kr
+Kategori: Sport og friluftsliv > Sportsklær og sko > Unisex
+Størrelse: XL
+Sport: Fitness
+```
+
+Unticking a suggestion (click the `input` in the checkbox's shadow root) and "Legg til i
+annonsen" applies only what is still ticked: with Overskrift, Beskrivelse and Pris unticked the
+three category selects, Størrelse and Sport were set and my title, text, price and Tilstand
+stayed. Merke and Passform stayed empty. The button is gone after one use ("Brukt på annonsen
+din") and back after a reload of the page.
+
+So the app can type its own title, text and price and take category and category fields from
+FINN, and FINN's price for the thing can be read off the suggestion list.
+
+## Page 2: `/recommerce/delivery/<FINN-kode>?editMode=false` ("Sending og overlevering")
+
+`form#tjt-delivery-form`. "Fiks ferdig frakt og betaling": "Du betaler ingenting", the buyer pays
+the shipping, the money is held until the buyer has the thing.
+
+- "Velg pakkestørrelse": six `w-radio[name=package-size]`, each named by the `h3` its
+  `aria-labelledby` points to; click the `input` in its shadow root. The hidden `packageSize`
+  follows (seen: `SMALL_PLUS`).
+
+  | Choice                   | Up to | Size (cm)      |
+  | ------------------------ | ----- | -------------- |
+  | Liten                    | 5 kg  | 35 x 25 x 12   |
+  | Liten Pluss              | 5 kg  | 50 x 35 x 20   |
+  | Medium                   | 10 kg | 120 x 60 x 60  |
+  | Stor                     | 20 kg | 120 x 60 x 60  |
+  | Ekstra stor              | 35 kg | 120 x 60 x 60  |
+  | Jeg kan ikke sende varen | -     | no Fiks ferdig |
+
+- With a size chosen, more appears: "Hvordan vil du selge varen din?" (`w-radio[name=selling-options]`:
+  "Direkte kjøp og motta bud", recommended and preselected: the buyer can buy at once at my
+  price plus shipping, or bid; "Kun motta bud"), "Hvem sender varen?" (Fullt navn,
+  Telefonnummer), "Hvor skal varen sendes fra?" (Gatenavn, Husnummer as `w-combobox`), a
+  checkbox "Husk meg til neste gang", and the line that going on accepts the terms of Fiks
+  ferdig. Name, phone and address were empty on first use: mine to fill, once.
+- With "Jeg kan ikke sende varen" none of that shows.
+- "Gå videre" (`w-button[type=submit][form=tjt-delivery-form]`) and "Gå tilbake". "Gå videre"
+  with "Jeg kan ikke sende varen" (my own click) went to page 3 and published nothing.
+
+## Page 3: `/recommerce/choose-products?adId=<FINN-kode>&funnel=recommerce` ("Velg produkter")
+
+"Nesten ferdig! Velg den pakken som passer best for deg.": three `w-radio`, each in a `label`
+inside a `w-card`, none chosen at first ("Ingenting er valgt", "Totalbeløp 0 kr"):
+
+| Package | Price  | What                                                            |
+| ------- | ------ | --------------------------------------------------------------- |
+| Basis   | Gratis | "Vanlig annonse", 365 days, notice to people who watch for such |
+| Pluss   | 19 kr  | plus top of the result list for 7 days                          |
+| Premium | 29 kr  | plus more room among recommended ads                            |
+
+So a private Torget ad costs nothing. The button under them is "Gå til betaling"; with it the
+ad is ordered, i.e. published. Not clicked.
+
+## What the app can do with this
+
+- One draft per offer: make it with the Torget form of the start page, keep the FINN-kode from
+  the address, open `/recommerce/create/<FINN-kode>` for every later fill.
+- Page 1: pictures, then FINN's assistant for category and category fields only (Overskrift,
+  Beskrivelse, Pris unticked), then title, text, price, Tilstand typed by the app. With fewer
+  than three pictures there is no assistant: the category is mine to choose.
+- Pages 2 and 3 come when I click "Gå videre" myself; the app can set its part as each loads
+  (the package size or "Jeg kan ikke sende varen"; "Basis").
+- The cookie banner: wait until `html` has no `sp-message-open`, as with Kleinanzeigen.
+
+## Not seen yet
+
+- "Gå til betaling" with Basis: whether there is one more page, the page after publishing and
+  whether its address carries the FINN-kode. To be read off the first real ad.
+- The Torget card on the start page making a new draft (the POST above and where it lands).
+- Fiks ferdig beyond the choice of a size: name, phone and address filled, "Husk meg til neste
+  gang" on a second ad.
+- `/recommerce/create/<FINN-kode>` for an ad that is online (the `editMode` in the addresses
+  suggests the same pages edit it).
+- "Se forhåndsvisning", a session after days, the banner coming up inside the form.
+
+## How it was driven
+
+A bare Electron main script opening the window with `--remote-debugging-port`, and a Node
+script speaking the DevTools protocol over its WebSocket: `Runtime.evaluate` for reading and
+clicking, `Input.insertText` for typed text, `DOM.setFileInputFiles` for the pictures,
+`Emulation.setFocusEmulationEnabled` so the page acts as focused. In the app the same are
+`webContents.executeJavaScript`, `webContents.insertText` and `webContents.debugger`
+(src/main/kleinanzeigen.ts). Reaching into a component:
+
+```js
+const field = (label) =>
+  [...document.querySelectorAll('form w-textfield, form w-textarea, form w-select')].find(
+    (el) => (el.getAttribute('label') ?? el.getAttribute('aria-label')) === label
+  )
+field('Tilstand').shadowRoot.querySelector('select') // the real control
+```
