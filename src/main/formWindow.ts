@@ -1,6 +1,7 @@
 import { BrowserWindow, app, shell, type WebContents } from 'electron'
 import { promises as fs } from 'fs'
 import { join } from 'path'
+import { langOf } from '@shared/lang'
 import { ebayPictures } from '@shared/pictureVariant'
 import type { Offer, Picture } from '@shared/types'
 import { renderEbayImage } from './pictures/variants'
@@ -35,7 +36,8 @@ export function formWindow(title: string, partition: string): BrowserWindow {
 
 /**
  * The pictures as they would go to eBay (the set of Id 24), as files a form's upload field can
- * take, in a temp folder of their own per offer.
+ * take, in a temp folder of their own per offer. A missing picture is reported in the offer's
+ * language (Id 40).
  */
 export async function pictureFiles(
   offer: Offer,
@@ -49,7 +51,7 @@ export async function pictureFiles(
   const files: string[] = []
   for (const [index, spec] of ebayPictures(offer).slice(0, max).entries()) {
     const file = join(dir, `${String(index + 1).padStart(2, '0')}.jpg`)
-    await fs.writeFile(file, await renderEbayImage(spec, pictures))
+    await fs.writeFile(file, await renderEbayImage(spec, pictures, langOf(offer.platform)))
     files.push(file)
   }
   return files
