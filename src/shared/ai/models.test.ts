@@ -100,4 +100,9 @@ describe('aiModelLabel', () => {
     ])
     expect(aiModelLabel('claude-old')).toBe('claude-old')
   })
+  it('names fast mode in Norwegian for finn.no (Id 40)', () => {
+    expect(aiModelLabel('claude-opus-5-5-fast', 'nb')).toBe('Opus rask')
+    expect(aiModelLabel('claude-opus-5-5', 'nb')).toBe('Opus')
+    expect(aiModelLabel('claude-old', 'nb')).toBe('claude-old')
+  })
 })

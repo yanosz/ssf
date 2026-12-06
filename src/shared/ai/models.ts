@@ -1,3 +1,5 @@
+import type { Lang } from '../lang'
+
 /**
  * The models the app can use and which one does what (docs/reqs.txt Ids 33, 37). Which model
  * does a task is set in ai-models.json in the repo root, not in the wizard.
@@ -7,23 +9,23 @@
 export const AI_MODELS = [
   {
     id: 'claude-opus-5-5',
-    label: 'Opus',
+    label: { de: 'Opus', nb: 'Opus' },
     price: { input: 4, output: 20, cacheWrite: 5, cacheRead: 0.2 }
   },
   {
     // the same model in fast mode: up to 2.5 times the output speed at twice the price (Id 37)
     id: 'claude-opus-5-5-fast',
-    label: 'Opus schnell',
+    label: { de: 'Opus schnell', nb: 'Opus rask' },
     price: { input: 8, output: 40, cacheWrite: 10, cacheRead: 0.4 }
   },
   {
     id: 'claude-sonnet-5-5',
-    label: 'Sonnet',
+    label: { de: 'Sonnet', nb: 'Sonnet' },
     price: { input: 2, output: 10, cacheWrite: 2.5, cacheRead: 0.1 }
   },
   {
     id: 'claude-haiku-5-5',
-    label: 'Haiku',
+    label: { de: 'Haiku', nb: 'Haiku' },
     price: { input: 0.1, output: 0.5, cacheWrite: 0.125, cacheRead: 0.01 }
   }
 ] as const
@@ -83,7 +85,10 @@ export function resolveAiModels(stored: unknown): AiModels {
   }
 }
 
-/** Short name for the UI, e.g. "Haiku"; an id the app no longer knows is shown as it is. */
-export function aiModelLabel(id: string): string {
-  return AI_MODELS.find((model) => model.id === id)?.label ?? id
+/**
+ * Short name for the UI in the language of the place (Id 40), e.g. "Opus schnell" or "Opus
+ * rask"; an id the app no longer knows is shown as it is.
+ */
+export function aiModelLabel(id: string, lang: Lang = 'de'): string {
+  return AI_MODELS.find((model) => model.id === id)?.label[lang] ?? id
 }

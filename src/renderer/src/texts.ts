@@ -274,8 +274,7 @@ const nb: Texts = {
     nextStartsAi: 'Går videre og starter KI-en'
   },
   aiCost: (spent, cap) => `KI-kostnader ${spent} av maks. ${cap}`,
-  // the labels in src/shared/ai/models.ts are German; fast mode is "rask"
-  modelLabel: (id) => aiModelLabel(id).replace(/ schnell$/, ' rask'),
+  modelLabel: (id) => aiModelLabel(id, 'nb'),
   pictures: {
     heading: 'Velg bilder',
     connectPhone: 'Koble til mobilen',
