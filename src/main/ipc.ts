@@ -3,6 +3,7 @@ import { IPC } from '@shared/api'
 import type {
   AppConfig,
   DurationDays,
+  FinnHandover,
   ListingFormat,
   ListingText,
   Offer,
@@ -25,6 +26,7 @@ import {
 import { authStatus, finishBrowserLogin, login, loginInBrowser, logout } from './ebay/auth'
 import { createScheduledListing, discardListing, publishNow, refreshStatuses } from './ebay/listing'
 import { aspectsForCategory, conditionsForCategory, suggestCategories } from './ebay/taxonomy'
+import { finnLoggedIn, finnLogin, finnLogout, openFinn } from './finn'
 import {
   kleinanzeigenLoggedIn,
   kleinanzeigenLogin,
@@ -125,7 +127,13 @@ export async function registerIpc(): Promise<void> {
     // the local day, not the UTC one, which is still yesterday shortly after midnight.
     const last = config.lastShipByDate
     const shipBy = last && !shipByPassed(last, new Date()) ? last : null
-    return store.createOffer(platform, config.lastDurationDays, shipBy, config.lastFormat)
+    return store.createOffer(
+      platform,
+      config.lastDurationDays,
+      shipBy,
+      config.lastFormat,
+      config.lastFinnHandover
+    )
   })
   ipcMain.handle(IPC.saveOffer, (_event, offer: Offer): Promise<Offer> => store.saveOffer(offer))
   ipcMain.handle(IPC.deleteOffer, (_event, id: string): Promise<void> => store.deleteOffer(id))
@@ -197,6 +205,13 @@ export async function registerIpc(): Promise<void> {
     await kleinanzeigenLogout()
     return kleinanzeigenLoggedIn()
   })
+  ipcMain.handle(IPC.openFinn, (_event, id: string) => openFinn(id, currentPictures()))
+  ipcMain.handle(IPC.finnStatus, () => finnLoggedIn())
+  ipcMain.handle(IPC.finnLogin, () => finnLogin())
+  ipcMain.handle(IPC.finnLogout, async () => {
+    await finnLogout()
+    return finnLoggedIn()
+  })
   ipcMain.handle(IPC.openExternal, (_event, url: string) => {
     if (/^https?:\/\//.test(url)) return shell.openExternal(url)
     return Promise.resolve()
@@ -217,6 +232,9 @@ export async function registerIpc(): Promise<void> {
   )
   ipcMain.handle(IPC.rememberFormat, (_event, format: ListingFormat) =>
     updateConfig({ lastFormat: format === 'fixedPrice' ? 'fixedPrice' : 'auction' })
+  )
+  ipcMain.handle(IPC.rememberFinnHandover, (_event, handover: FinnHandover) =>
+    updateConfig({ lastFinnHandover: handover === 'fiksFerdig' ? 'fiksFerdig' : 'pickup' })
   )
 }
 

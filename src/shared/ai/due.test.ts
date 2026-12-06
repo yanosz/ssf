@@ -36,6 +36,17 @@ describe('dueAiTask', () => {
     expect(dueAiTask('price', { ...fresh, priceProposal: {} as Offer['priceProposal'] })).toBeNull()
   })
 
+  it('wants the NOK estimate of a finn.no offer while there is none (Id 40)', () => {
+    const finn = { ...fresh, platform: 'finn', priceProposalNok: null } as Offer
+    expect(dueAiTask('price', finn)).toBe('price')
+    // the euro proposal does not count for finn.no
+    expect(dueAiTask('price', { ...finn, priceProposal: {} as Offer['priceProposal'] })).toBe(
+      'price'
+    )
+    const estimated = { ...finn, priceProposalNok: {} as Offer['priceProposalNok'] }
+    expect(dueAiTask('price', estimated)).toBeNull()
+  })
+
   it('wants a picture set for the current selection of an offer not yet on eBay', () => {
     expect(dueAiTask('summary', fresh)).toBe('pictures')
     const set = { basedOn: ['a', 'b'] } as EbaySet

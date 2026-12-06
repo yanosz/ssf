@@ -4,10 +4,11 @@ import { inView, isPlatform, platformOfView, statusInView, VIEWS } from './platf
 const ad = { adId: '123', publishedAt: '2026-12-01T10:00:00.000Z' }
 
 describe('views of the offer list (Id 39)', () => {
-  it('has one view per place to sell, finn.no without a platform yet', () => {
+  it('has one view per place to sell, no new offer for finn.no yet', () => {
     expect(VIEWS.map((v) => v.label)).toEqual(['ebay.de', 'Kleinanzeigen', 'finn.no'])
     expect(VIEWS.map((v) => platformOfView(v.key))).toEqual(['ebay', 'kleinanzeigen', null])
-    expect(isPlatform('finn')).toBe(false)
+    expect(isPlatform('finn')).toBe(true)
+    expect(isPlatform('amazon')).toBe(false)
     expect(isPlatform(undefined)).toBe(false)
   })
 
@@ -31,5 +32,26 @@ describe('views of the offer list (Id 39)', () => {
     expect(statusInView(both, 'kleinanzeigen')).toBe('Eingestellt')
     expect(statusInView({ status: 'draft', kleinanzeigen: null }, 'kleinanzeigen')).toBe('Entwurf')
     expect(statusInView({ status: 'deleted' }, 'ebay')).toBe('Bei eBay gelöscht')
+  })
+
+  it('shows a finn.no offer in its own view only (Id 40)', () => {
+    expect(inView({ platform: 'finn' }, 'finn')).toBe(true)
+    expect(inView({ platform: 'finn' }, 'ebay')).toBe(false)
+    expect(inView({ platform: 'finn' }, 'kleinanzeigen')).toBe(false)
+  })
+
+  it('names the state on FINN in Norwegian', () => {
+    const kode = { finnkode: '482271691', openedAt: '2026-12-06T10:00:00.000Z' }
+    expect(statusInView({ status: 'draft' }, 'finn')).toBe('Utkast')
+    expect(statusInView({ status: 'draft', finn: null }, 'finn')).toBe('Utkast')
+    expect(statusInView({ status: 'draft', finn: { ...kode, publishedAt: null } }, 'finn')).toBe(
+      'Utkast på FINN'
+    )
+    expect(
+      statusInView(
+        { status: 'draft', finn: { ...kode, publishedAt: '2026-12-06T11:00:00.000Z' } },
+        'finn'
+      )
+    ).toBe('Lagt ut')
   })
 })

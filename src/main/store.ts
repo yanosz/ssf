@@ -2,7 +2,8 @@ import { app } from 'electron'
 import { randomUUID } from 'crypto'
 import { promises as fs } from 'fs'
 import { join } from 'path'
-import type { Offer, Platform } from '@shared/types'
+import { FINN_DEFAULT_CONDITION } from '@shared/finn'
+import type { FinnHandover, Offer, Platform } from '@shared/types'
 import { writeFileAtomic } from './atomicWrite'
 
 /** Offers live as one JSON file each in <userData>/offers. */
@@ -51,6 +52,11 @@ function emptyOffer(): Offer {
     shippingInsuredTierId: null,
     shippingHermesTierId: null,
     ebay: { itemId: null, url: null, scheduledFor: null, liveSince: null, pictureUrls: [] },
+    priceNok: null,
+    priceProposalNok: null,
+    finnHandover: 'pickup',
+    finnPackageSize: null,
+    finn: null,
     aiCostUsd: 0,
     conditionText: ''
   }
@@ -90,13 +96,23 @@ export async function getOffer(id: string): Promise<Offer> {
   return readOffer(offerFile(id))
 }
 
+/**
+ * A new offer for a place to sell, with what I chose last. A finn.no offer starts with FINN's
+ * "Pent brukt" and my last way of handing over (Id 40).
+ */
 export async function createOffer(
   platform: Platform,
   durationDays: Offer['durationDays'] = 7,
   shipByDate: string | null = null,
-  format: Offer['format'] = 'auction'
+  format: Offer['format'] = 'auction',
+  finnHandover: FinnHandover = 'pickup'
 ): Promise<Offer> {
-  return saveOffer({ ...emptyOffer(), platform, durationDays, shipByDate, format })
+  const offer: Offer = { ...emptyOffer(), platform, durationDays, shipByDate, format }
+  if (platform === 'finn') {
+    offer.conditionId = FINN_DEFAULT_CONDITION
+    offer.finnHandover = finnHandover
+  }
+  return saveOffer(offer)
 }
 
 export async function saveOffer(offer: Offer): Promise<Offer> {

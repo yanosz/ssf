@@ -885,7 +885,7 @@ are different things to do.
 
 Id: 40
 Type: open
-Name: finn.no as a third place to sell (the form is explored, nothing built but its view)
+Name: finn.no as a third place to sell (the form is explored; offer data and shared logic built)
 
 For things I sell in Norway. What is known about finn.no without a login, with the wording
 of its rules: docs/spikes/finn-no.md. FINN's form with my login, its pages, fields and how
@@ -937,8 +937,9 @@ Decided:
   FINN's own shipping and payment ("Fiks ferdig": the buyer pays the shipping, I pay
   nothing). With Fiks ferdig the offer has one of FINN's package sizes: Liten (5 kg, 35 x
   25 x 12 cm), Liten Pluss (5 kg, 50 x 35 x 20 cm), Medium (10 kg), Stor (20 kg), Ekstra
-  stor (35 kg; these three up to 120 x 60 x 60 cm). The app proposes the smallest that fits
-  the estimated size and weight; I can choose another. No DHL or Hermes tiers.
+  stor (35 kg; these three up to 120 x 60 x 60 cm). The AI proposes the package size together
+  with the price, from the pictures: it knows what folds (a hoodie) and what fits none of
+  them; I can choose another. No DHL or Hermes tiers.
 - Price in whole NOK, in a field of its own in the offer. The AI estimates what the thing
   sells for used in Norway and says that it has no comps; the eBay comps in euros are not
   used. The proposal fills the price unless I set one. If that proves too rough: the
@@ -966,8 +967,8 @@ for Kleinanzeigen (Id 39) with these differences:
 Order of work:
 1. `platform: 'finn'`, the offer's NOK price, handing over, package size and FINN-kode;
    src/shared/finn.ts with tests (the ad from an offer, the title limit, condition, package
-   size from size and weight, the addresses of an ad); steps and views; the messages of
-   shared code in both languages.
+   size, the addresses of an ad); steps and views; the messages of shared code in both
+   languages.
 2. AI: the Norwegian draft, review and NOK price prompts, compared on real things before
    they count (Id 37).
 3. The Norwegian wizard pages and their text table.

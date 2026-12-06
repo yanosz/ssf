@@ -1,3 +1,4 @@
+import type { Lang } from './lang'
 import type { Offer } from './types'
 
 /** Exact wording decided on 2026-11-29 (Id 11); returns stay excluded by the return policy. */
@@ -18,26 +19,33 @@ function paragraphs(text: string): string {
     .join('\n')
 }
 
-const CONDITION_BULLET = /^zustand\s*:/i
+/** The word that heads the condition bullet point, per language, and how to recognise it. */
+const CONDITION_LABEL: Record<Lang, string> = { de: 'Zustand', nb: 'Tilstand' }
+const CONDITION_BULLET: Record<Lang, RegExp> = { de: /^zustand\s*:/i, nb: /^tilstand\s*:/i }
 
 /**
  * The condition is said once (Id 6). The draft often has a bullet point "Zustand: …" of its
  * own; with my condition text the listing said it twice. Now my text, verbatim, takes the place
  * of that bullet point and there is no extra paragraph. Without such a bullet point my text
- * stays a paragraph of its own, and without my text the bullet points are left alone.
+ * stays a paragraph of its own, and without my text the bullet points are left alone. A
+ * Norwegian ad (finn.no, Id 40) says "Tilstand: …" instead.
  */
-export function placeCondition(offer: Pick<Offer, 'bullets' | 'conditionText'>): {
+export function placeCondition(
+  offer: Pick<Offer, 'bullets' | 'conditionText'>,
+  lang: Lang = 'de'
+): {
   bullets: string[]
   paragraph: string | null
 } {
+  const isConditionBullet = (b: string): boolean => CONDITION_BULLET[lang].test(b)
   const bullets = offer.bullets.map((b) => b.trim()).filter(Boolean)
   const mine = offer.conditionText.trim()
   if (!mine) return { bullets, paragraph: null }
-  const line = `Zustand: ${mine}`
-  const at = bullets.findIndex((b) => CONDITION_BULLET.test(b))
+  const line = `${CONDITION_LABEL[lang]}: ${mine}`
+  const at = bullets.findIndex(isConditionBullet)
   if (at < 0) return { bullets, paragraph: line }
   return {
-    bullets: bullets.flatMap((b, i) => (i === at ? [line] : CONDITION_BULLET.test(b) ? [] : [b])),
+    bullets: bullets.flatMap((b, i) => (i === at ? [line] : isConditionBullet(b) ? [] : [b])),
     paragraph: null
   }
 }

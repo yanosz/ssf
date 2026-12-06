@@ -4,6 +4,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   pictureFolder: null,
   lastDurationDays: 7,
   lastFormat: 'auction',
+  lastFinnHandover: 'pickup',
   lastShipByDate: null,
   seller: { postalCode: '', city: '' },
   windowBounds: null,

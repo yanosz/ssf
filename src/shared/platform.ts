@@ -1,9 +1,6 @@
 import type { Offer, Platform } from './types'
 
-/**
- * The views of the offer list (Id 39): one per place to sell. finn.no is shown as planned
- * (Id 40): it has a view, but no offer can be made for it yet.
- */
+/** The views of the offer list (Id 39): one per place to sell. */
 export const VIEWS = [
   { key: 'ebay', label: 'ebay.de' },
   { key: 'kleinanzeigen', label: 'Kleinanzeigen' },
@@ -13,11 +10,13 @@ export const VIEWS = [
 export type ViewKey = (typeof VIEWS)[number]['key']
 
 export function isPlatform(value: unknown): value is Platform {
-  return value === 'ebay' || value === 'kleinanzeigen'
+  return value === 'ebay' || value === 'kleinanzeigen' || value === 'finn'
 }
 
 /** The platform "Neues Angebot" creates an offer for in a view; null = not possible there yet. */
 export function platformOfView(view: ViewKey): Platform | null {
+  // finn.no stays off until its wizard speaks Norwegian (Id 40): no German wizard for a finn offer
+  if (view === 'finn') return null
   return isPlatform(view) ? view : null
 }
 
@@ -44,11 +43,21 @@ const EBAY_STATUS: Record<Offer['status'], string> = {
   deleted: 'Bei eBay gelöscht'
 }
 
-/** Where an offer stands in the place its view is about, in plain German. */
+/** Where an offer stands on FINN (Id 40), in Norwegian like the whole finn.no view. */
+function finnStatus(finn: Offer['finn']): string {
+  if (!finn) return 'Utkast'
+  return finn.publishedAt ? 'Lagt ut' : 'Utkast på FINN'
+}
+
+/**
+ * Where an offer stands in the place its view is about: in plain German, in Norwegian in the
+ * finn.no view.
+ */
 export function statusInView(
-  offer: Pick<Offer, 'status' | 'kleinanzeigen'>,
+  offer: Pick<Offer, 'status' | 'kleinanzeigen' | 'finn'>,
   view: ViewKey
 ): string {
   if (view === 'kleinanzeigen') return offer.kleinanzeigen ? 'Eingestellt' : 'Entwurf'
+  if (view === 'finn') return finnStatus(offer.finn)
   return EBAY_STATUS[offer.status]
 }

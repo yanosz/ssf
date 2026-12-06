@@ -30,6 +30,8 @@ export function dueAiTask(step: string, offer: Offer): StepAiTask | null {
     case 'details':
       return offer.ebayCategory === null || detailsOutdated(offer) ? 'details' : null
     case 'price':
+      // a finn.no offer has an estimate of its own, in NOK (Id 40)
+      if (offer.platform === 'finn') return offer.priceProposalNok === null ? 'price' : null
       return offer.priceProposal === null ? 'price' : null
     case 'summary':
       return canBeListed(offer.status) &&

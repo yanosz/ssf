@@ -179,17 +179,39 @@ export type OfferStatus =
   'draft' | 'scheduled' | 'live' | 'sold' | 'ended' | 'discarded' | 'deleted'
 
 /**
- * Where an offer is sold (Id 39), chosen with "Neues Angebot": it decides the wizard's steps and
- * the view of the offer list it shows in. finn.no is planned (Id 40) and no platform yet.
+ * Where an offer is sold (Id 39), chosen with "Neues Angebot": it decides the wizard's steps,
+ * the language of its wizard (src/shared/lang.ts) and the view of the offer list it shows in.
  */
-export type Platform = 'ebay' | 'kleinanzeigen'
+export type Platform = 'ebay' | 'kleinanzeigen' | 'finn'
+
+/** How a finn.no offer is handed over (Id 40): pickup only, or pickup and FINN's "Fiks ferdig". */
+export type FinnHandover = 'pickup' | 'fiksFerdig'
+
+/** FINN's package sizes for Fiks ferdig (Id 40, src/shared/finn.ts). */
+export type FinnPackageSize = 'liten' | 'litenPluss' | 'medium' | 'stor' | 'ekstraStor'
+
+/**
+ * The AI's estimate for finn.no (Id 40): what the thing sells for used in Norway, without comps,
+ * and which of FINN's package sizes it fits packed. The AI judges the package (a hoodie folds).
+ */
+export interface NokPriceProposal {
+  /** Whole NOK. */
+  marketValueNok: number
+  /** null = it fits none of them: pickup only. */
+  packageSize: FinnPackageSize | null
+  reasoning: string
+  createdAt: string
+}
 
 /** One offer = one wizard run. Grows with each wizard step. */
 export interface Offer {
   id: string
   /** Offers from before the views are eBay offers. */
   platform: Platform
-  /** Where the offer stands on eBay; a Kleinanzeigen offer stays "draft" (see `kleinanzeigen`). */
+  /**
+   * Where the offer stands on eBay; a Kleinanzeigen or finn.no offer stays "draft" (see
+   * `kleinanzeigen`, `finn`).
+   */
   status: OfferStatus
   createdAt: string
   updatedAt: string
@@ -225,7 +247,10 @@ export interface Offer {
    * round makes them outdated. Absent until then, and in offers from before this mark.
    */
   detailsForRound?: number
-  /** eBay condition id (e.g. "3000"); the allowed values depend on the category (Id 6). */
+  /**
+   * eBay condition id (e.g. "3000"); the allowed values depend on the category (Id 6). A finn.no
+   * offer holds the value of FINN's own "Tilstand" select instead ("1" to "5", Id 40).
+   */
   conditionId: string | null
   /** Price & shipping (Ids 7, 8). */
   comps: Comp[]
@@ -259,6 +284,20 @@ export interface Offer {
   ebay: EbayListing
   /** The ad on Kleinanzeigen (Id 32), once I published the form the app filled. */
   kleinanzeigen?: { adId: string; publishedAt: string } | null
+  /** finn.no (Id 40): the price in whole NOK; null = I type it into FINN's form (allowed there). */
+  priceNok: number | null
+  /** The AI's estimate for finn.no (Id 40); null until the Pris step asked for it. */
+  priceProposalNok: NokPriceProposal | null
+  /** finn.no: pickup only or Fiks ferdig (Id 40); a new offer gets the last one I chose. */
+  finnHandover: FinnHandover
+  /** finn.no with Fiks ferdig: null = the size the AI proposed, a value = my choice (Id 40). */
+  finnPackageSize: FinnPackageSize | null
+  /**
+   * The ad on FINN (Id 40). It exists as a draft there from the first "Legg ut på finn.no …" and
+   * keeps its FINN-kode; every later fill opens the same ad. `publishedAt` stays null until the
+   * app can tell that the ad is online (open in Id 40).
+   */
+  finn?: { finnkode: string; openedAt: string; publishedAt: string | null } | null
   /** Accumulated AI spend for this offer in USD, capped by AI_COST_CAP_USD (Id 23). */
   aiCostUsd: number
   conditionText: string
@@ -280,6 +319,8 @@ export interface AppConfig {
   lastDurationDays: DurationDays
   /** Format of the last offer, preselected for the next one (Id 34). */
   lastFormat: ListingFormat
+  /** Handing over of the last finn.no offer, preselected for the next one (Id 40). */
+  lastFinnHandover: FinnHandover
   /** Ship-by date of the last offer (ISO date), preselected while it is still in the future (Id 26). */
   lastShipByDate: string | null
   /** My location for the listing (Item.Location / PostalCode). */

@@ -66,6 +66,27 @@ describe('placeCondition', () => {
       })
     ).toEqual({ bullets: ['Zustand: Neu', 'Marke: Joma'], paragraph: null })
   })
+  it('says "Tilstand" in a Norwegian ad (finn.no, Id 40) and leaves a German bullet alone', () => {
+    expect(
+      placeCondition(
+        {
+          bullets: ['Merke: Castore', 'tilstand : brukt', 'Tilstand: pent'],
+          conditionText: 'Lite brukt'
+        },
+        'nb'
+      )
+    ).toEqual({ bullets: ['Merke: Castore', 'Tilstand: Lite brukt'], paragraph: null })
+    expect(
+      placeCondition(
+        { bullets: ['Merke: Castore', 'Zustand: gut'], conditionText: 'Lite brukt' },
+        'nb'
+      )
+    ).toEqual({ bullets: ['Merke: Castore', 'Zustand: gut'], paragraph: 'Tilstand: Lite brukt' })
+    expect(placeCondition({ bullets: ['Tilstand: pent'], conditionText: 'Gut' }, 'de')).toEqual({
+      bullets: ['Tilstand: pent'],
+      paragraph: 'Zustand: Gut'
+    })
+  })
 })
 
 describe('composeDescription with a Zustand bullet', () => {

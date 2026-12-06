@@ -8,6 +8,7 @@ import type {
   ListingFormat,
   EbayAuthStatus,
   EbayCategory,
+  FinnHandover,
   ListingText,
   Offer,
   Picture,
@@ -79,6 +80,8 @@ export interface Api {
   rememberDuration(days: DurationDays): Promise<AppConfig>
   /** Remembers auction or fixed price with Preisvorschlag for the next offer (Id 34). */
   rememberFormat(format: ListingFormat): Promise<AppConfig>
+  /** Remembers pickup only or Fiks ferdig for the next finn.no offer (Id 40). */
+  rememberFinnHandover(handover: FinnHandover): Promise<AppConfig>
   /** Remembers the ship-by date for the next offer. */
   rememberShipByDate(iso: string): Promise<AppConfig>
   /** eBay account (Id 10): login window, logout, status, my location. */
@@ -105,6 +108,15 @@ export interface Api {
   kleinanzeigenStatus(): Promise<boolean>
   kleinanzeigenLogin(): Promise<boolean>
   kleinanzeigenLogout(): Promise<boolean>
+  /**
+   * finn.no (Id 40): opens FINN's form in a window and fills it, the offer's own draft there if
+   * it has a FINN-kode, else a new one whose FINN-kode the offer keeps; I publish it myself.
+   */
+  openFinn(offerId: string): Promise<void>
+  /** finn.no session: logged in or not, the login window, forgetting the session. */
+  finnStatus(): Promise<boolean>
+  finnLogin(): Promise<boolean>
+  finnLogout(): Promise<boolean>
   openExternal(url: string): Promise<void>
   /** API keys for the packaged app (Id 15): status per key and saving new values. */
   secretsStatus(): Promise<SecretsStatus>
@@ -161,6 +173,7 @@ export const IPC = {
   proposePrice: 'offers:propose-price',
   rememberDuration: 'config:remember-duration',
   rememberFormat: 'config:remember-format',
+  rememberFinnHandover: 'config:remember-finn-handover',
   rememberShipByDate: 'config:remember-ship-by-date',
   ebayStatus: 'ebay:status',
   ebayLogin: 'ebay:login',
@@ -175,6 +188,10 @@ export const IPC = {
   kleinanzeigenStatus: 'kleinanzeigen:status',
   kleinanzeigenLogin: 'kleinanzeigen:login',
   kleinanzeigenLogout: 'kleinanzeigen:logout',
+  openFinn: 'offers:open-finn',
+  finnStatus: 'finn:status',
+  finnLogin: 'finn:login',
+  finnLogout: 'finn:logout',
   openExternal: 'shell:open-external',
   secretsStatus: 'secrets:status',
   saveSecrets: 'secrets:save',

@@ -100,3 +100,60 @@ describe('the wizard of a Kleinanzeigen offer (Id 39)', () => {
     )
   })
 })
+
+describe('the wizard of a finn.no offer (Id 40)', () => {
+  const ad = {
+    ...complete,
+    platform: 'finn',
+    ebayCategory: null,
+    conditionId: '3',
+    startPriceEur: null,
+    finnHandover: 'pickup',
+    finnPackageSize: null,
+    priceProposalNok: null
+  } as const
+  it('takes the short way with Norwegian names', () => {
+    expect(stepsFor('finn').map((s) => [s.key, s.label])).toEqual([
+      ['pictures', 'Bilder'],
+      ['item', 'Artikkel'],
+      ['condition', 'Tilstand'],
+      ['price', 'Pris'],
+      ['summary', 'Oppsummering']
+    ])
+  })
+  it('needs no price to reach the Oppsummering', () => {
+    expect(stepsFor('finn').map((_, i) => stepBlockedBy(i, ad))).toEqual([
+      null,
+      null,
+      null,
+      null,
+      null
+    ])
+  })
+  it('says what is missing in Norwegian', () => {
+    expect(stepMissing('pictures', { ...ad, pictureIds: [] })).toBe('velg bilder')
+    expect(stepMissing('item', { ...ad, title: ' ' })).toBe('skriv inn en tittel')
+    expect(stepMissing('condition', { ...ad, conditionId: null })).toBe('velg tilstanden')
+    expect(stepBlockedBy(3, { ...ad, conditionId: null })).toBe(
+      'Først i trinnet «Tilstand»: velg tilstanden'
+    )
+    expect(stepBlockedBy(1, { ...ad, pictureIds: [] })).toBe(
+      'Først i trinnet «Bilder»: velg bilder'
+    )
+  })
+  it('needs a package size for Fiks ferdig, mine or the proposed one', () => {
+    const fiks = { ...ad, finnHandover: 'fiksFerdig' } as const
+    expect(stepMissing('price', fiks)).toBe('velg pakkestørrelse for Fiks ferdig')
+    expect(stepBlockedBy(4, fiks)).toBe(
+      'Først i trinnet «Pris»: velg pakkestørrelse for Fiks ferdig'
+    )
+    expect(stepMissing('price', { ...fiks, finnPackageSize: 'medium' })).toBeNull()
+    const proposal = {
+      marketValueNok: 300,
+      packageSize: 'liten',
+      reasoning: '',
+      createdAt: '2026-12-06T10:00:00.000Z'
+    } as const
+    expect(stepMissing('price', { ...fiks, priceProposalNok: proposal })).toBeNull()
+  })
+})
