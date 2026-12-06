@@ -3,7 +3,9 @@ import { join } from 'path'
 import { is } from '@electron-toolkit/utils'
 import { IPC, type ResearchState } from '@shared/api'
 import { PAGE_TEXT_MAX_CHARS, type PageContext } from '@shared/ai/draft'
+import { langOf, type Lang } from '@shared/lang'
 import { broadcast } from './broadcast'
+import { getOffer } from './store'
 
 /**
  * The research window: a toolbar (own renderer page research.html) above a web view with a
@@ -18,6 +20,8 @@ let offerId: string | undefined
 let busy = false
 let error: string | null = null
 let message: string | null = null
+/** The language of the offer it was opened for: the toolbar and the search follow it (Id 40). */
+let lang: Lang = 'de'
 
 function alive(): boolean {
   return Boolean(win && !win.isDestroyed() && view)
@@ -48,14 +52,38 @@ function layout(): void {
 }
 
 function searchUrl(query: string): string {
-  return `https://www.google.de/search?hl=de&q=${encodeURIComponent(query)}`
+  const google =
+    lang === 'nb' ? 'https://www.google.no/search?hl=no' : 'https://www.google.de/search?hl=de'
+  return `${google}&q=${encodeURIComponent(query)}`
 }
 
+/** The toolbar page, in the offer's language (src/renderer/src/research.ts reads `lang`). */
+function loadToolbar(): void {
+  if (!win) return
+  win.setTitle(lang === 'nb' ? 'Slå opp på nettet' : 'Recherche')
+  if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
+    win.loadURL(`${process.env['ELECTRON_RENDERER_URL']}/research.html?lang=${lang}`)
+  } else {
+    win.loadFile(join(__dirname, '../renderer/research.html'), { query: { lang } })
+  }
+}
+
+/** Opens the window for an offer, German or Norwegian like the offer's wizard (Id 40). */
 export function openResearch(id: string, query: string): void {
+  void getOffer(id)
+    .then((offer) => langOf(offer.platform))
+    .catch((): Lang => 'de')
+    .then((offerLang) => show(id, query, offerLang))
+}
+
+function show(id: string, query: string, offerLang: Lang): void {
   offerId = id
   error = null
   message = null
+  const langChanged = offerLang !== lang
+  lang = offerLang
   if (alive() && view) {
+    if (langChanged) loadToolbar()
     view.webContents.loadURL(searchUrl(query))
     win?.focus()
     return
@@ -63,7 +91,6 @@ export function openResearch(id: string, query: string): void {
   win = new BrowserWindow({
     width: 1100,
     height: 850,
-    title: 'Recherche',
     autoHideMenuBar: true,
     webPreferences: { preload: join(__dirname, '../preload/index.js'), sandbox: false }
   })
@@ -89,11 +116,7 @@ export function openResearch(id: string, query: string): void {
     busy = false
     broadcastState()
   })
-  if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
-    win.loadURL(`${process.env['ELECTRON_RENDERER_URL']}/research.html`)
-  } else {
-    win.loadFile(join(__dirname, '../renderer/research.html'))
-  }
+  loadToolbar()
   win.webContents.on('did-finish-load', broadcastState)
   wc.loadURL(searchUrl(query)).catch(() => undefined)
 }
