@@ -15,6 +15,10 @@ start page. Both are left in the account as drafts.
   `app.bankid.no`, `login.bankid.no`, back over `login.vend.no/authn/api/auth/no/create-eid/complete`).
   All of it works in the Electron window. Back on `/create-item/start` is the "logged in" signal.
 - The session survives a reload; whether it survives days is not seen yet.
+- Without a login, `/create-item/start` answers `302` to
+  `/auth/login?redirectUrl=https%3A%2F%2Fwww.finn.no%2Fcreate-item%2Fstart` (curl); with it, a
+  `fetch` of the same address from the page ends on itself with `200`. So "the start page answers
+  on its own address" tells the login without opening a window (as for Kleinanzeigen).
 - Cookie banner: none came up in the logged-in window (I had answered it during the login). A
   second, fresh and logged-out window on `https://www.finn.no/` showed it: Sourcepoint's
   layer, there 0.7 s after the page, covering the whole window:
@@ -97,6 +101,25 @@ din") and back after a reload of the page.
 So the app can type its own title, text and price and take category and category fields from
 FINN, and FINN's price for the thing can be read off the suggestion list.
 
+Seen again on 2026-12-06 while building src/main/finn.ts (draft 482427832, the same seven hoodie
+pictures, the category cleared each time by setting `Hovedkategori` to `0` and reloading, which
+brings the button back):
+
+- The suggestions came after 4.5 to 5.5 s, and not the same each time: once "Sport og
+  friluftsliv / Sportsklær og sko / Unisex" with Størrelse and Sport, once a category under "Klær,
+  kosmetikk og tilbehør" with Farge, Størrelse (a `w-combobox` there) and Materiale. Merke and
+  Passform stayed empty both times.
+- After "Legg til i annonsen" the category selects are set at once, but the modal's inner
+  `dialog` stays open about 0.3 s after `w-modal.show` turned false, with focus in the modal
+  header. Until it is closed no field of the form takes the focus, and text typed then is lost.
+  Wait for `!m.show && !m.shadowRoot.querySelector('dialog').open`.
+- The modal's close button is `w-button[part=close]` ("Lukk") in the shadow root of its
+  `w-modal-header`; the element also has a `close()` method.
+- A loaded draft has its pictures, category and fields in the page at once (server-rendered,
+  already at `readyState` "interactive").
+- Typed title, text and price and a Tilstand set in its select were all there after a reload.
+- "Gå videre" went on with Merke and Passform empty: they are not required.
+
 ## Page 2: `/recommerce/delivery/<FINN-kode>?editMode=false` ("Sending og overlevering")
 
 `form#tjt-delivery-form`. "Fiks ferdig frakt og betaling": "Du betaler ingenting", the buyer pays
@@ -122,6 +145,11 @@ the shipping, the money is held until the buyer has the thing.
   checkbox "Husk meg til neste gang", and the line that going on accepts the terms of Fiks
   ferdig. Name, phone and address were empty on first use: mine to fill, once.
 - With "Jeg kan ikke sende varen" none of that shows.
+- The name and address fields are `w-textfield` / `w-combobox` in `#tjt-delivery-form` with the
+  labels "Fullt navn", "Telefonnummer", "Gatenavn", "Husnummer"; they are there about at once
+  after a size is clicked.
+- Pages 1, 2 and 3 follow each other as full page loads (Electron's `did-navigate`), not
+  in-page navigations.
 - "Gå videre" (`w-button[type=submit][form=tjt-delivery-form]`) and "Gå tilbake". "Gå videre"
   with "Jeg kan ikke sende varen" (my own click) went to page 3 and published nothing.
 
@@ -138,6 +166,11 @@ inside a `w-card`, none chosen at first ("Ingenting er valgt", "Totalbeløp 0 kr
 
 So a private Torget ad costs nothing. The button under them is "Gå til betaling"; with it the
 ad is ordered, i.e. published. Not clicked.
+
+These `w-radio` have no input in their shadow root (only `part=control`): each sits hidden in a
+`label` with the package's name as `h3`, next to a `w-button` "Mer informasjon om …". A
+`.click()` on the `w-radio` of the label whose `h3` is "Basis" ticks it; "Totalbeløp" stays
+"0 kr" (tried on both test drafts).
 
 ## What the app can do with this
 
@@ -168,7 +201,10 @@ script speaking the DevTools protocol over its WebSocket: `Runtime.evaluate` for
 clicking, `Input.insertText` for typed text, `DOM.setFileInputFiles` for the pictures,
 `Emulation.setFocusEmulationEnabled` so the page acts as focused. In the app the same are
 `webContents.executeJavaScript`, `webContents.insertText` and `webContents.debugger`
-(src/main/kleinanzeigen.ts). Reaching into a component:
+(src/main/kleinanzeigen.ts). The page fillings of src/main/finn.ts were tried the same way: the
+module loaded through Vite's `ssrLoadModule` with a stand-in for `electron` whose `WebContents`
+sends `executeJavaScript`, `insertText` and `debugger.sendCommand` over the protocol to this
+window. Reaching into a component:
 
 ```js
 const field = (label) =>

@@ -57,8 +57,8 @@ export function finnPackageSize(
 }
 
 /*
- * The fixed lines of a finn.no ad, the counterparts of the German ones (Ids 11, 32). Jan still
- * has to approve the wording (open in Id 40).
+ * The fixed lines of a finn.no ad, the counterparts of the German ones (Ids 11, 32). Wording
+ * approved by Jan on 2026-12-06.
  */
 export const FINN_SCOPE_LINE = 'Det som vises på bildene, følger med.'
 export const FINN_PRIVATE_SALE_LINE = 'Privat salg. Selges som den er.'
