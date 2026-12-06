@@ -1,4 +1,6 @@
 import { z } from 'zod'
+import { FINN_HANDOVER_LINE, FINN_PRIVATE_SALE_LINE, FINN_SCOPE_LINE } from '../finn'
+import type { Lang } from '../lang'
 import { PRIVATE_SALE_LINE, SCOPE_LINE } from '../listingText'
 import type { ListingText, Offer, TextReview } from '../types'
 import { DESCRIPTION_MAX } from './draft'
@@ -139,20 +141,34 @@ Prüfe Beschreibung und Stichpunkte und schlag die bessere Fassung vor.`
 }
 
 const BULLET_MARK = /^\s*(?:[-–•*·]|\d+[.)])\s+/
-/** The app adds these lines itself (Id 11); a bullet that repeats one would say it twice. */
-const FIXED_LINES = [SCOPE_LINE, PRIVATE_SALE_LINE].map((line) =>
-  line.toLowerCase().replace(/\.$/, '')
-)
+const fixedLine = (line: string): string => line.toLowerCase().replace(/\.$/, '')
+/**
+ * The app adds these lines itself (Ids 11, 40); a bullet that repeats one would say it twice. A
+ * finn.no ad has its own, in Norwegian; its private-sale line has two sentences, either of which
+ * may come back as a bullet of its own.
+ */
+const FIXED_LINES: Record<Lang, string[]> = {
+  de: [SCOPE_LINE, PRIVATE_SALE_LINE].map(fixedLine),
+  nb: [
+    FINN_SCOPE_LINE,
+    ...Object.values(FINN_HANDOVER_LINE),
+    FINN_PRIVATE_SALE_LINE,
+    ...FINN_PRIVATE_SALE_LINE.split(/(?<=\.)\s+/)
+  ].map(fixedLine)
+}
 
 const unmark = (line: string): string => line.replace(BULLET_MARK, '').trim()
 
-/** Cleans up the parsed answer: no bullet marks, no empty points, no lines the app adds itself. */
-export function normalizeReview(review: TextReview): TextReview {
+/**
+ * Cleans up the parsed answer: no bullet marks, no empty points, no lines the app adds itself in
+ * the language of the offer's place.
+ */
+export function normalizeReview(review: TextReview, lang: Lang = 'de'): TextReview {
   return {
     description: review.description.trim(),
     bullets: review.bullets
       .map(unmark)
-      .filter((b) => b && !FIXED_LINES.includes(b.toLowerCase().replace(/\.$/, ''))),
+      .filter((b) => b && !FIXED_LINES[lang].includes(fixedLine(b))),
     note: review.note.trim(),
     comments: review.comments.map(unmark).filter(Boolean)
   }

@@ -252,11 +252,35 @@ export const REDRAFT_PROMPT =
 /** What the seller asked for in a draft round: a correction, a product page, or just anew. */
 export type DraftInput = { feedback: string } | { page: PageContext } | null
 
+/**
+ * The turns of a draft conversation in the language of the offer's place (Id 40): the German
+ * ones for ebay.de and Kleinanzeigen, finn.no has its own (src/shared/ai/finnDraft.ts).
+ */
+export interface DraftTurns {
+  user(pictureCount: number, barcode: BarcodeCheck | null): string
+  feedback(feedback: string): string
+  page(page: PageContext): string
+  /** How a round made from a product page is replayed; the page text is not stored. */
+  pageTaken(url: string): string
+  redraft: string
+  /** A stored round's draft as the assistant turn that produced it. */
+  replay(draft: ItemDraft): string
+}
+
+export const GERMAN_DRAFT_TURNS: DraftTurns = {
+  user: draftUserPrompt,
+  feedback: feedbackPrompt,
+  page: pagePrompt,
+  pageTaken: (url) => `Produktseite übernommen: ${url}`,
+  redraft: REDRAFT_PROMPT,
+  replay: (draft) => JSON.stringify(draft)
+}
+
 /** The user turn that asked for a stored round, as it is replayed. */
-function askedFor(round: DraftRound): string | null {
-  if (round.feedback) return feedbackPrompt(round.feedback)
+function askedFor(round: DraftRound, turns: DraftTurns): string | null {
+  if (round.feedback) return turns.feedback(round.feedback)
   // the page text is not stored; the round's draft carries what was taken from it
-  if (round.pageUrl) return `Produktseite übernommen: ${round.pageUrl}`
+  if (round.pageUrl) return turns.pageTaken(round.pageUrl)
   return null
 }
 
@@ -277,30 +301,31 @@ export function draftMessages(
   imagesBase64: string[],
   previousRounds: DraftRound[],
   input: DraftInput,
-  barcode: BarcodeCheck | null
+  barcode: BarcodeCheck | null,
+  turns: DraftTurns = GERMAN_DRAFT_TURNS
 ): Anthropic.MessageParam[] {
   const messages: Anthropic.MessageParam[] = [
     {
       role: 'user',
       content: [
         ...imageBlocks(imagesBase64),
-        { type: 'text', text: draftUserPrompt(imagesBase64.length, barcode) }
+        { type: 'text', text: turns.user(imagesBase64.length, barcode) }
       ]
     }
   ]
   previousRounds.forEach((round, i) => {
     // every round after the first was asked for; a round without correction or page asked anew
-    const asked = askedFor(round) ?? (i > 0 ? REDRAFT_PROMPT : null)
+    const asked = askedFor(round, turns) ?? (i > 0 ? turns.redraft : null)
     if (asked) messages.push({ role: 'user', content: asked })
-    messages.push({ role: 'assistant', content: JSON.stringify(round.draft) })
+    messages.push({ role: 'assistant', content: turns.replay(round.draft) })
   })
   const now =
     input && 'feedback' in input
-      ? feedbackPrompt(input.feedback)
+      ? turns.feedback(input.feedback)
       : input && 'page' in input
-        ? pagePrompt(input.page)
+        ? turns.page(input.page)
         : previousRounds.length > 0
-          ? REDRAFT_PROMPT
+          ? turns.redraft
           : null
   if (now) messages.push({ role: 'user', content: now })
   return messages

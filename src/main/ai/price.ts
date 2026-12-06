@@ -1,8 +1,14 @@
 import { z } from 'zod'
 import type { TokenUsage } from '@shared/ai/cost'
+import {
+  FINN_PRICE_SYSTEM_PROMPT,
+  NokPriceSchema,
+  finnPriceUserPrompt,
+  nokProposal
+} from '@shared/ai/finnPrice'
 import type { AiModelId } from '@shared/ai/models'
 import { compLine } from '@shared/comps'
-import type { Comp, Offer, PriceProposal } from '@shared/types'
+import type { Comp, NokPriceProposal, Offer, PriceProposal } from '@shared/types'
 import { askAi } from './client'
 
 const ProposalSchema = z.object({
@@ -80,4 +86,27 @@ ${compList}`
     },
     usage
   }
+}
+
+/**
+ * The estimate for finn.no (Id 40): what the thing sells for used in Norway in whole NOK, with
+ * FINN's package size it fits; no comps. Same model, effort and limit as the euro proposal.
+ */
+export async function proposeNokPriceWithAi(
+  offer: Offer,
+  conditionName: string | null,
+  model: AiModelId
+): Promise<{ proposal: NokPriceProposal; usage: TokenUsage }> {
+  const { output, usage } = await askAi({
+    what: 'price',
+    model,
+    effort: 'low',
+    // a tight limit can end the answer before it starts
+    maxTokens: 4000,
+    system: FINN_PRICE_SYSTEM_PROMPT,
+    messages: [{ role: 'user', content: finnPriceUserPrompt(offer, conditionName) }],
+    schema: NokPriceSchema,
+    lang: 'nb'
+  })
+  return { proposal: nokProposal(output, new Date().toISOString()), usage }
 }

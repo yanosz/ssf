@@ -18,7 +18,10 @@ import type {
 } from '@shared/ai/outcomes'
 import { findComps } from '@shared/comps'
 import { isProductNumber } from '@shared/ean'
+import { FINN_CONDITIONS } from '@shared/finn'
 import { KA_CONDITIONS } from '@shared/kleinanzeigen'
+import { langOf, type Lang } from '@shared/lang'
+import { MESSAGES } from '@shared/messages'
 import { categoryQueries, mergeCategories } from '@shared/ebay/categories'
 import { mapLimit } from '@shared/mapLimit'
 import { offeredTiers } from '@shared/shipping/dhl'
@@ -34,7 +37,7 @@ import { chooseCategory } from './category'
 import { requestDraft } from './draft'
 import { loadAiModels } from './models'
 import { requestPictureSet } from './pictures'
-import { proposePriceWithAi } from './price'
+import { proposeNokPriceWithAi, proposePriceWithAi } from './price'
 import { requestTextReview } from './review'
 
 /*
@@ -42,12 +45,13 @@ import { requestTextReview } from './review'
  * outcome to the offer as it stands then (Id 37).
  */
 
-/** Throws once the AI cost of an offer reached the per-offer cap (Id 23). */
-function checkCostCap(spentUsd: number): void {
+/**
+ * Throws once the AI cost of an offer reached the per-offer cap (Id 23), in the language of the
+ * offer's place (Id 40).
+ */
+function checkCostCap(spentUsd: number, lang: Lang): void {
   if (spentUsd >= AI_COST_CAP_USD) {
-    throw new Error(
-      `Kostenlimit erreicht: ${formatUsd(spentUsd)} von ${formatUsd(AI_COST_CAP_USD)} für diesen Artikel.`
-    )
+    throw new Error(MESSAGES[lang].costCap(formatUsd(spentUsd), formatUsd(AI_COST_CAP_USD)))
   }
 }
 
@@ -56,6 +60,10 @@ async function conditionName(offer: Offer): Promise<string | null> {
   // an offer for Kleinanzeigen has their four conditions and no eBay category (Id 39)
   if (offer.platform === 'kleinanzeigen') {
     return KA_CONDITIONS.find((c) => c.id === offer.conditionId)?.name ?? null
+  }
+  // an offer for finn.no has the five of FINN's form, e.g. "Pent brukt - I god stand" (Id 40)
+  if (offer.platform === 'finn') {
+    return FINN_CONDITIONS.find((c) => c.id === offer.conditionId)?.name ?? null
   }
   if (!offer.ebayCategory || !offer.conditionId) return null
   const conditions = await conditionsForCategory(offer.ebayCategory.id).catch(() => [])
@@ -67,13 +75,14 @@ async function conditionName(offer: Offer): Promise<string | null> {
  * checks throw at once, before anything is started next to it.
  */
 function picturesForAi(offer: Offer): Promise<string[]> {
-  checkCostCap(offer.aiCostUsd)
+  const lang = langOf(offer.platform)
+  checkCostCap(offer.aiCostUsd, lang)
   const pictures = currentPictures()
   const selected = offer.pictureIds.map((pid) => pictures.get(pid))
   if (selected.length === 0 || selected.some((p) => !p)) {
-    throw new Error('Bilder fehlen oder sind nicht mehr im Ordner.')
+    throw new Error(MESSAGES[lang].picturesMissing)
   }
-  return Promise.all(selected.map((p) => downscaleForAi(p!)))
+  return Promise.all(selected.map((p) => downscaleForAi(p!, lang)))
 }
 
 /** The AI composes the set of pictures for eBay from the offer's selection (Id 24). */
@@ -81,7 +90,12 @@ export async function runPictureProposal(id: string): Promise<PicturesOutcome> {
   const offer = await store.getOffer(id)
   const images = await picturesForAi(offer)
   const model = (await loadAiModels()).pictures
-  const { proposal, usage } = await requestPictureSet(images, offer.title, model)
+  const { proposal, usage } = await requestPictureSet(
+    images,
+    offer.title,
+    model,
+    langOf(offer.platform)
+  )
   return { pictureIds: offer.pictureIds, proposal, costUsd: costUsd(usage, model) }
 }
 
@@ -149,7 +163,14 @@ export async function runDraftRound(
   const downscaled = picturesForAi(offer)
   const [images, barcodeCheck] = await Promise.all([downscaled, barcodeCheckFor(offer)])
   const model = (await loadAiModels()).draft
-  const { draft, usage } = await requestDraft(images, offer.drafts, input, barcodeCheck, model)
+  const { draft, usage } = await requestDraft(
+    images,
+    offer.drafts,
+    input,
+    barcodeCheck,
+    model,
+    langOf(offer.platform)
+  )
   const round = {
     createdAt: new Date().toISOString(),
     feedback: input && 'feedback' in input ? input.feedback : null,
@@ -166,7 +187,7 @@ export async function runDraftRound(
  */
 export async function runDetailsProposal(id: string): Promise<DetailsOutcome> {
   const offer = await store.getOffer(id)
-  checkCostCap(offer.aiCostUsd)
+  checkCostCap(offer.aiCostUsd, langOf(offer.platform))
   let category = offer.ebayCategory
   let cost = 0
   if (!category || !offer.ebayCategoryPickedByMe) {
@@ -225,7 +246,7 @@ async function fillEbayAspects(
   if (!category) return null
   const aspects = await aspectsForCategory(category.id)
   if (!hasAskedAspects(aspects)) return { categoryId: category.id, aspects, filled: [], costUsd: 0 }
-  checkCostCap(spentUsd)
+  checkCostCap(spentUsd, langOf(offer.platform))
   const model = (await loadAiModels()).details
   const { filled, usage } = await fillAspectsWithAi(offer, aspects, model)
   return { categoryId: category.id, aspects, filled, costUsd: costUsd(usage, model) }
@@ -254,10 +275,22 @@ async function proposeCategory(
   }
 }
 
-/** Price step (Id 7): comps from the Browse API, then the AI's start price proposal. */
+/**
+ * Price step (Id 7): comps from the Browse API, then the AI's start price proposal. An offer for
+ * finn.no (Id 40) gets the AI's estimate in NOK with a package size, without comps.
+ */
 export async function runPriceProposal(id: string): Promise<PriceOutcome> {
   const offer = await store.getOffer(id)
-  checkCostCap(offer.aiCostUsd)
+  checkCostCap(offer.aiCostUsd, langOf(offer.platform))
+  if (offer.platform === 'finn') {
+    const model = (await loadAiModels()).price
+    const { proposal, usage } = await proposeNokPriceWithAi(
+      offer,
+      await conditionName(offer),
+      model
+    )
+    return { proposalNok: proposal, costUsd: costUsd(usage, model) }
+  }
   // the comps and the name of my condition at the same time (Id 37)
   const startedAt = Date.now()
   const [found, condition] = await Promise.all([
@@ -294,7 +327,8 @@ export async function runPriceProposal(id: string): Promise<PriceOutcome> {
  */
 export async function runTextReview(id: string, text: ListingText): Promise<TextReviewResult> {
   const offer = await store.getOffer(id)
-  checkCostCap(offer.aiCostUsd)
+  const lang = langOf(offer.platform)
+  checkCostCap(offer.aiCostUsd, lang)
   const model = (await loadAiModels()).review
   const { review, usage } = await requestTextReview(
     text,
@@ -304,7 +338,8 @@ export async function runTextReview(id: string, text: ListingText): Promise<Text
       conditionText: offer.conditionText,
       aspects: offer.aspects
     },
-    model
+    model,
+    lang
   )
   // the renderer adds the cost; the text changes when I confirm the proposal
   return { review, model, costUsd: costUsd(usage, model) }

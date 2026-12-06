@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { NO_TIER } from '../shipping/dhl'
-import type { CategoryAspect, Offer, PriceProposal } from '../types'
+import type { CategoryAspect, NokPriceProposal, Offer, PriceProposal } from '../types'
 import type { DraftRound, ItemDraft } from './draft'
 import {
   addAiCost,
@@ -239,5 +239,41 @@ describe('outcomes of calls that ran side by side', () => {
     expect(all.ebayCategory).toEqual(saws)
     expect(all.ebaySet).toEqual(one.ebaySet)
     expect(all.aiCostUsd).toBeCloseTo(0.14, 10)
+  })
+})
+
+describe('a finn.no offer (Id 40)', () => {
+  const finn = { ...offer, platform: 'finn', priceNok: null, priceProposalNok: null } as Offer
+  const proposalNok: NokPriceProposal = {
+    marketValueNok: 450,
+    packageSize: 'liten',
+    reasoning: 'Ingen sammenlignbare annonser.',
+    createdAt: '2026-12-06T10:00:00.000Z'
+  }
+  const nok: PriceOutcome = { proposalNok, costUsd: 0.01 }
+  it('takes the estimate in NOK and fills the price only when I have not set one', () => {
+    const next = applyPriceOutcome(finn, nok)
+    expect(next.priceProposalNok).toEqual(proposalNok)
+    expect(next.priceNok).toBe(450)
+    expect(next.priceProposal).toBeNull()
+    expect(next.buyNowPriceEur).toBeNull()
+    expect(next.comps).toEqual([])
+    expect(next.aiCostUsd).toBeCloseTo(0.06, 10)
+    expect(applyPriceOutcome({ ...finn, priceNok: 300 }, nok).priceNok).toBe(300)
+  })
+  it('leaves the price empty when the estimate is no amount', () => {
+    const none = { proposalNok: { ...proposalNok, marketValueNok: 0 }, costUsd: 0 }
+    expect(applyPriceOutcome(finn, none).priceNok).toBeNull()
+  })
+  it('says why a picture was left out in Norwegian', () => {
+    const [first, second] = pictures.proposal.pictures
+    const twice: PicturesOutcome = {
+      ...pictures,
+      proposal: { ...pictures.proposal, pictures: [first, { ...second, duplicateOf: 1 }] }
+    }
+    const reason = (o: Offer): string | undefined =>
+      applyPicturesOutcome(o, twice).ebaySet?.leftOut[0]?.reason
+    expect(reason(finn)).toBe('Viser nesten det samme som bilde 1')
+    expect(reason(offer)).toBe('Zeigt fast dasselbe wie Bild 1')
   })
 })

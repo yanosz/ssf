@@ -3,6 +3,8 @@ import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod'
 import type { z } from 'zod'
 import type { TokenUsage } from '@shared/ai/cost'
 import { apiModelParams, type AiModelId } from '@shared/ai/models'
+import type { Lang } from '@shared/lang'
+import { MESSAGES } from '@shared/messages'
 
 interface AiRequest<S extends z.ZodType> {
   /** Name of the call in the log, e.g. "draft". */
@@ -17,6 +19,8 @@ interface AiRequest<S extends z.ZodType> {
   schema: S
   /** An answer that does not fit the schema comes back as null instead of failing. */
   optional?: boolean
+  /** The language of the offer's place, for the errors (Id 40); German by default. */
+  lang?: Lang
 }
 
 interface AiAnswer<T> {
@@ -36,9 +40,8 @@ export function askAi<S extends z.ZodType>(request: AiRequest<S>): Promise<AiAns
 export async function askAi<S extends z.ZodType>(
   request: AiRequest<S>
 ): Promise<AiAnswer<z.infer<S> | null>> {
-  if (!process.env.ANTHROPIC_API_KEY) {
-    throw new Error('Anthropic API-Schlüssel fehlt (Einstellungen > Schlüssel).')
-  }
+  const say = MESSAGES[request.lang ?? 'de']
+  if (!process.env.ANTHROPIC_API_KEY) throw new Error(say.apiKeyMissing)
   const startedAt = Date.now()
   const response = await new Anthropic().messages.parse({
     // model and speed of the app's model id (Id 37)
@@ -48,11 +51,9 @@ export async function askAi<S extends z.ZodType>(
     messages: request.messages,
     output_config: { effort: request.effort, format: zodOutputFormat(request.schema) }
   })
-  if (response.stop_reason === 'refusal') {
-    throw new Error('Die KI hat die Anfrage abgelehnt.')
-  }
+  if (response.stop_reason === 'refusal') throw new Error(say.refused)
   if (!response.parsed_output && !request.optional) {
-    throw new Error(`Keine verwertbare Antwort (stop_reason ${response.stop_reason}).`)
+    throw new Error(say.noUsableAnswer(String(response.stop_reason)))
   }
   const { usage } = response
   const seconds = ((Date.now() - startedAt) / 1000).toFixed(1)

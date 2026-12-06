@@ -1,4 +1,6 @@
 import { z } from 'zod'
+import type { Lang } from '../lang'
+import { MESSAGES } from '../messages'
 import { isUsableCrop, joinParts, overlap, type CropBox, type EbayPicture } from '../pictureVariant'
 import type { EbaySet, Rotation } from '../types'
 
@@ -71,8 +73,6 @@ export const PictureSetSchema = z.object({
 
 export type PictureProposal = z.infer<typeof PictureSetSchema>
 
-/** Shown on the title picture the AI composed. */
-const HERO_LABEL = 'Titelbild'
 /** Close-ups per offer; more would crowd out the real pictures. */
 const MAX_DETAILS = 2
 /** Above this overlap a cut-out shows practically what its source picture shows anyway. */
@@ -98,9 +98,12 @@ hero: Das Titelbild ist das wichtigste Bild. Es soll den Artikel groß und ohne 
 
 details: höchstens zwei Ausschnitte, die die App aus einem Foto herausvergrößert und als eigenes Bild anhängt. Nur für etwas, das ein Käufer wirklich sehen will und das im Gesamtbild zu klein ist: Typenschild, technische Daten, Etikett, ein Mangel. Nicht für Nebensächliches wie Strichcodes, Logos, Entsorgungshinweise oder Kleingedrucktes. Nur wenn das Detail im Foto scharf ist und kein anderes Bild es schon groß zeigt, und nie aus einem Bild, das du als Doppeltes markierst. Im Zweifel leer lassen.`
 
-export function picturesUserPrompt(pictureCount: number, title: string): string {
+export function picturesUserPrompt(pictureCount: number, title: string, lang: Lang = 'de'): string {
   const what = title.trim() ? ` Der Artikel: ${title.trim()}.` : ''
-  return `Hier sind ${pictureCount} Fotos für ein Angebot (Bild 0 bis ${pictureCount - 1}).${what} Stelle den Bildersatz für eBay zusammen.`
+  const intro = `Hier sind ${pictureCount} Fotos für ein Angebot (Bild 0 bis ${pictureCount - 1}).${what}`
+  if (lang === 'de') return `${intro} Stelle den Bildersatz für eBay zusammen.`
+  // finn.no (Id 40): the same rules for the set, but what Jan reads of it is Norwegian
+  return `${intro} Die Bilder sind für eine Anzeige auf finn.no in Norwegen. Stelle den Bildersatz dafür zusammen. Schreib "part" und "label" auf Norwegisch (Bokmål), z. B. "Typeskilt", "Riper på lokket", "Lader".`
 }
 
 /**
@@ -157,8 +160,14 @@ export function withoutDuplicates(pictures: PictureProposal['pictures']): number
  * then the close-ups. A cut-out that shows practically what its source picture already shows is
  * dropped, so the pictures differ. Duplicates go to `leftOut` with the reason. If that is more
  * than eBay takes, pictures of the same part of a bundle are joined into one image (joinParts).
+ * Labels and reasons are in the offer's language (Id 40).
  */
-export function buildEbaySet(pictureIds: readonly string[], proposal: PictureProposal): EbaySet {
+export function buildEbaySet(
+  pictureIds: readonly string[],
+  proposal: PictureProposal,
+  lang: Lang = 'de'
+): EbaySet {
+  const say = MESSAGES[lang]
   const whole = new Map<number, EbayPicture>()
   for (const p of proposal.pictures) {
     whole.set(p.index, {
@@ -178,7 +187,7 @@ export function buildEbaySet(pictureIds: readonly string[], proposal: PicturePro
     if (overlap(crop, source.crop ?? WHOLE) > SAME_VIEW) return null
     return { ...source, crop, detail: label }
   }
-  const hero = proposal.hero ? cutOut(proposal.hero.index, proposal.hero.crop, HERO_LABEL) : null
+  const hero = proposal.hero ? cutOut(proposal.hero.index, proposal.hero.crop, say.heroLabel) : null
   const details = proposal.details
     .map((d) => cutOut(d.index, d.crop, d.label))
     .filter((d): d is EbayPicture => d !== null)
@@ -195,10 +204,7 @@ export function buildEbaySet(pictureIds: readonly string[], proposal: PicturePro
       )
       return {
         picture: whole.get(p.index)!,
-        reason:
-          better >= 0
-            ? `Zeigt fast dasselbe wie Bild ${better + 1}`
-            : 'Zeigt fast dasselbe wie ein anderes Bild'
+        reason: better >= 0 ? say.sameAsPicture(better + 1) : say.sameAsAnother
       }
     })
   return { basedOn: [...pictureIds].sort(), pictures, leftOut, use: true }

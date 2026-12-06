@@ -1,10 +1,12 @@
 import { wholeEuros } from '../kleinanzeigen'
+import { langOf } from '../lang'
 import { NO_TIER, offeredTiers } from '../shipping/dhl'
 import type {
   BarcodeCheck,
   CategoryAspect,
   Comp,
   EbayCategory,
+  NokPriceProposal,
   Offer,
   PriceProposal
 } from '../types'
@@ -38,12 +40,21 @@ export interface DetailsOutcome {
   costUsd: number
 }
 
-export interface PriceOutcome {
+/** The price of an offer for ebay.de or Kleinanzeigen: comps in euros and the proposal. */
+export interface EuroPriceOutcome {
   comps: Comp[]
   compsQuery: string
   proposal: PriceProposal
   costUsd: number
 }
+
+/** The price of an offer for finn.no (Id 40): the AI's estimate in NOK, without comps. */
+export interface NokPriceOutcome {
+  proposalNok: NokPriceProposal
+  costUsd: number
+}
+
+export type PriceOutcome = EuroPriceOutcome | NokPriceOutcome
 
 export interface PicturesOutcome {
   /** The selection the proposal's indices refer to. */
@@ -91,6 +102,18 @@ export function applyDetailsOutcome(offer: Offer, outcome: DetailsOutcome): Offe
  * what I have not decided yet.
  */
 export function applyPriceOutcome(offer: Offer, outcome: PriceOutcome): Offer {
+  // an offer for finn.no (Id 40): the estimate fills the price in NOK unless I set one
+  if ('proposalNok' in outcome) {
+    const { marketValueNok } = outcome.proposalNok
+    return addAiCost(
+      {
+        ...offer,
+        priceProposalNok: outcome.proposalNok,
+        priceNok: offer.priceNok ?? (marketValueNok >= 1 ? marketValueNok : null)
+      },
+      outcome.costUsd
+    )
+  }
   const { proposal } = outcome
   // an offer for Kleinanzeigen (Id 39) has one price, the ad's: what the thing is worth
   if (offer.platform === 'kleinanzeigen') {
@@ -125,7 +148,10 @@ export function applyPriceOutcome(offer: Offer, outcome: PriceOutcome): Offer {
 /** The set of pictures for eBay (Id 24), for the selection it was proposed for. */
 export function applyPicturesOutcome(offer: Offer, outcome: PicturesOutcome): Offer {
   return addAiCost(
-    { ...offer, ebaySet: buildEbaySet(outcome.pictureIds, outcome.proposal) },
+    {
+      ...offer,
+      ebaySet: buildEbaySet(outcome.pictureIds, outcome.proposal, langOf(offer.platform))
+    },
     outcome.costUsd
   )
 }

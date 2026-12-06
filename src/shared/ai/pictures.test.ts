@@ -3,6 +3,7 @@ import {
   PictureSetSchema,
   buildEbaySet,
   normalizeProposal,
+  picturesUserPrompt,
   removeFromSet,
   takeBackIn,
   withoutDuplicates,
@@ -180,5 +181,22 @@ describe('editing the set', () => {
     expect(next.leftOut).toEqual([])
     expect(next.pictures[next.pictures.length - 1].pictureId).toBe('b')
     expect(takeBackIn(set, 5)).toBe(set)
+  })
+})
+
+describe('a finn.no offer (Id 40)', () => {
+  it('asks for the labels in Norwegian and does not speak of eBay', () => {
+    const prompt = picturesUserPrompt(3, 'Joma triatlondrakt str. L', 'nb')
+    expect(prompt).toContain('Der Artikel: Joma triatlondrakt str. L.')
+    expect(prompt).toContain('Norwegisch (Bokmål)')
+    expect(prompt).not.toContain('eBay')
+    expect(picturesUserPrompt(3, 'Stichsäge')).toBe(
+      'Hier sind 3 Fotos für ein Angebot (Bild 0 bis 2). Der Artikel: Stichsäge. Stelle den Bildersatz für eBay zusammen.'
+    )
+  })
+  it('names the composed title picture and the reasons in Norwegian', () => {
+    const set = buildEbaySet(['a', 'b', 'c'], normalizeProposal(raw, 3), 'nb')
+    expect(set.pictures[0].detail).toBe('Forsidebilde')
+    expect(set.leftOut[0].reason).toBe('Viser nesten det samme som bilde 3')
   })
 })

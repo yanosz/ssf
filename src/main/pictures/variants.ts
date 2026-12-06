@@ -2,6 +2,8 @@ import { app, nativeImage } from 'electron'
 import { createHash } from 'crypto'
 import { promises as fs } from 'fs'
 import { join } from 'path'
+import type { Lang } from '@shared/lang'
+import { MESSAGES } from '@shared/messages'
 import { orientationForRotation } from '@shared/pictureOrientation'
 import { collageLayout, paste } from '@shared/pictureCollage'
 import { applyTone, toneTables } from '@shared/pictureTone'
@@ -24,9 +26,9 @@ function variantsDir(): string {
  * picture, box, correction, turn and file version. Not optimised: the original, only scaled
  * down.
  */
-async function renderEbayPicture(picture: Picture, spec: EbayPicture): Promise<Buffer> {
+async function renderEbayPicture(picture: Picture, spec: EbayPicture, lang: Lang): Promise<Buffer> {
   if (!spec.optimized) {
-    return fitInto(await loadUpright(picture, VARIANT_MAX_SIDE), VARIANT_MAX_SIDE).toJPEG(
+    return fitInto(await loadUpright(picture, VARIANT_MAX_SIDE, lang), VARIANT_MAX_SIDE).toJPEG(
       JPEG_QUALITY
     )
   }
@@ -44,7 +46,7 @@ async function renderEbayPicture(picture: Picture, spec: EbayPicture): Promise<B
   } catch {
     // not cached yet
   }
-  const image = await loadUpright(picture)
+  const image = await loadUpright(picture, undefined, lang)
   const { width, height } = image.getSize()
   // the box refers to the picture as the AI saw it: cut first, turn afterwards
   const cut = fitInto(image.crop(variantRect(width, height, spec.crop)), VARIANT_MAX_SIDE)
@@ -61,17 +63,19 @@ async function renderEbayPicture(picture: Picture, spec: EbayPicture): Promise<B
 /**
  * One image as it goes to eBay: the picture of the spec, or, when the spec has pictures
  * `beside` it, all of them joined into one image on white (Id 24), each rendered as on its own
- * first so crop, turn, tone and the cache apply to every one of them.
+ * first so crop, turn, tone and the cache apply to every one of them. Errors speak the language
+ * of the offer (Id 40).
  */
 export async function renderEbayImage(
   spec: EbayPicture,
-  pictures: Map<string, Picture>
+  pictures: Map<string, Picture>,
+  lang: Lang = 'de'
 ): Promise<Buffer> {
   const rendered: Buffer[] = []
   for (const member of [spec, ...(spec.beside ?? [])]) {
     const picture = pictures.get(member.pictureId)
-    if (!picture) throw new Error('Ein Bild ist nicht mehr im Ordner.')
-    rendered.push(await renderEbayPicture(picture, member))
+    if (!picture) throw new Error(MESSAGES[lang].pictureGone)
+    rendered.push(await renderEbayPicture(picture, member, lang))
   }
   if (rendered.length === 1) return rendered[0]
   const images = rendered.map((jpeg) => nativeImage.createFromBuffer(jpeg))
