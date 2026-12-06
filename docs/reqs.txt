@@ -374,7 +374,8 @@ Not yet seen in real use, as far as the notes say; strike what has been seen sin
   ebay.de, a proposal arriving, "Jetzt online stellen" for one.
 - Kleinanzeigen (Id 32): the whole path on the real site in the running app, a passkey login
   in its window, and the confirmation page that gives the ad number; all of it again since
-  its window code moved into src/main/formWindow.ts.
+  its window code moved into src/main/formWindow.ts, and Einstellungen saying "angemeldet"
+  for a session that is logged in.
 - Angebote and the platform of an offer (Id 39): seen in a test instance with made-up offers
   only. Not yet: the views with my real offers, and an offer made for Kleinanzeigen from the
   first picture to the published ad (the price proposal without shipping, the form filled
@@ -398,15 +399,15 @@ Not yet seen in real use, as far as the notes say; strike what has been seen sin
   removes the redundancy. Tightening the draft itself is untried.
 - The text review's button (Id 36) in real use: arming it while it runs, leaving Artikel while
   armed, a result dropped after an edit, a failed review.
-- finn.no (Id 40): the Norwegian wizard was seen in a test instance only, the page fillings
-  on the real form over the DevTools protocol only. Not yet in the running app: the login
-  window (code by e-mail, BankID) and the logged-in check, the app making a draft with the
-  Torget card and the offer keeping its FINN-kode (also against a save of mine at the same
-  moment), the status line of Oppsummering once the form is open, the cookie banner inside
-  the form, FINN's assistant failing or timing out, fewer than three pictures, a draft
-  deleted on FINN, Fiks ferdig with name and address remembered. The AI: a barcode and a
-  product page in a finn.no offer; the Norwegian of the four test ads
-  (docs/spikes/finn-ai.md) waits for my judgement.
+- finn.no (Id 40): seen in a test instance on a logged-in session, with test text on
+  drafts of mine: the wizard, the app making the draft and keeping its FINN-kode, the three
+  pages filled, a second fill. Not yet: a real ad from the first picture in my own app,
+  the login there (code by e-mail, BankID), ordering the ad and what the app shows after,
+  the cookie banner inside the form, FINN's assistant failing or timing out, fewer than
+  three pictures, a draft deleted on FINN, Fiks ferdig with name and address remembered,
+  a save of mine at the moment the FINN-kode arrives. The AI: a barcode and a product page
+  in a finn.no offer; the Norwegian of the four test ads (docs/spikes/finn-ai.md) waits
+  for my judgement.
 
 Id: 18
 Type: non-functional
@@ -934,7 +935,8 @@ Decided:
   - "Sending og overlevering": the package size for Fiks ferdig or "Jeg kan ikke sende
     varen", from the offer. Name, phone and address for Fiks ferdig are mine to type, once;
     FINN remembers them. While they are empty the window names them.
-  - "Velg produkter": "Basis", the free ad. The button after it orders the ad: mine.
+  - "Velg produkter": "Basis", the free ad. The button after it ("Publiser annonsen" at
+    0 kr) orders the ad: mine.
   - Only pages of the offer's own FINN-kode are filled, each once per opening of the
     window, so a reload of mine keeps my corrections.
 - The cookie banner is mine to answer; the app types only once it is gone (as in Id 32).
@@ -975,7 +977,10 @@ Screenflow: Bilder -> Artikkel -> Tilstand -> Pris -> Oppsummering, the short wa
 for Kleinanzeigen (Id 39) with these differences:
 - Artikkel: Norwegian draft, corrections (Id 19) and text review (Id 36) in Norwegian. FINN's
   rules go into the prompt: no capitals beyond normal grammar in the title, no search words
-  for other things, no e-mail address, no mention of other marketplaces.
+  for other things, no e-mail address, no mention of other marketplaces. Title and sentence
+  say nothing of the overall condition: Tilstand is FINN's own field, chosen after the
+  draft; the draft's last bullet "Tilstand: …" carries it until my condition text replaces
+  it.
 - Tilstand: the five values of FINN's form (Helt ny - Uåpnet/med lapp; Som ny - Ikke synlig
   brukt; Pent brukt - I god stand, preselected; Godt brukt - Synlig brukt; Må fikses - Noen
   mangler/ødelagte deler) and my Norwegian text.
@@ -998,8 +1003,8 @@ src/shared/messages.ts.
 
 Open:
 - A real ad from the first picture. What is untried until then: Id 17.
-- What comes after "Gå til betaling" with Basis: the page after publishing and how the app
-  learns that the ad is online. Until the first real ad shows it, an offer with a FINN-kode
+- What comes after "Publiser annonsen": the page after publishing and how the app learns
+  that the ad is online. Until the first real ad shows it, an offer with a FINN-kode
   counts as a draft on FINN, and the form window logs every address it goes to ("finn: …",
   without query except adId).
 - Spellchecking Norwegian: the fields of a finn.no offer have lang "nb" (Id 27); whether
