@@ -6,10 +6,14 @@ import type { ListingText, TextReviewResult } from '@shared/types'
 interface Props {
   /** The text as it was sent to the review. */
   text: ListingText
-  /** The dialog opens once the answer is there: a result or an error. */
+  /** Shown when I ask for it once the answer is there: a result or an error. */
   result: TextReviewResult | null
   error: string | null
-  /** I edited description or bullets while the review ran; "Übernehmen" replaces that. */
+  /**
+   * The text changed after the review started; "Übernehmen" replaces that. Rare: such a
+   * result is dropped before the dialog opens, and a new draft round starts a new review, but a
+   * research round that reaches the cost cap changes the text under the open dialog.
+   */
   changedSince: boolean
   onApply: () => void
   onClose: () => void
@@ -30,8 +34,9 @@ export function ReviewDialog({
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     ref.current?.showModal()
-    // It opens while I may be typing elsewhere: focus the dialog, not its first button, so a
-    // space or Enter meant for a field does not discard the proposal.
+    // After a click on the running button it opens when the answer comes, while I may be
+    // typing: focus the dialog, not its first button, so a space or Enter meant for a field does
+    // not discard the proposal.
     ref.current?.focus()
   }, [])
 

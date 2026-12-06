@@ -921,6 +921,11 @@ button.danger {
 
 /* the review running in the background, shown in the wizard footer in every step */
 /* what runs in the background (Id 37): one line, cut off rather than wrapped (Id 28) */
+.review-ready {
+  color: var(--color-ok);
+  font-weight: bold;
+}
+
 .background-status {
   white-space: nowrap;
   overflow: hidden;

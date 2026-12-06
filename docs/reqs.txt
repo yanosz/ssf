@@ -392,6 +392,8 @@ Not yet seen in real use, as far as the notes say; strike what has been seen sin
 - The price proposal's prompt speaks of an auction also for a fixed price (Id 34).
 - The draft prompt asks for every detail in the bullet points; the text review (Id 36) then
   removes the redundancy. Tightening the draft itself is untried.
+- The text review's button (Id 36) in real use: arming it while it runs, leaving Artikel while
+  armed, a result dropped after an edit, a failed review.
 
 Id: 18
 Type: non-functional
@@ -731,13 +733,28 @@ Why: drafts were redundant and not catchy; similar bullet points put load on the
   in Artikel reviews the fields as they stand, my edits included. Nothing blocks: I keep
   working, also in other steps. A review still running for older text is dropped (its cost
   counts). Opening an offer starts nothing.
-- When the answer is there, a dialog opens by itself in whatever step I am: the current text
-  and the proposal side by side, changed lines marked, the count of bullet points on each
-  side, the AI's note on what it changed, model and cost, and remarks that do not belong in
-  the text ("Hinweise (nicht im Angebot)": missing facts a buyer would ask about, doubts,
-  questions to me). Nothing changes before "Übernehmen"; "Verwerfen" or Escape leaves
-  everything as it was. If I changed the text meanwhile, the dialog says so. The proposal is
-  not stored in the offer.
+- The dialog never opens by itself; the button in Artikel shows where the review stands:
+  - "Text prüfen lassen" when there is none: a click reviews the text as it stands (disabled
+    while a draft runs or without description and bullet points).
+  - Spinner and "Text wird geprüft …" while it runs. A click there arms it: "Öffnet, sobald
+    fertig …", and the dialog opens when the answer comes, but only if I am still in Artikel
+    and did not edit description or bullet points meanwhile. Leaving Artikel disarms it; the
+    button then shows the result when I come back.
+  - "✓ Textprüfung ansehen" when the answer is there: a click opens the dialog.
+  - If I edited description or bullet points since the review started, while it ran or after,
+    its result is dropped once it is there: the button says "Text prüfen lassen" again and
+    reviews the current text. A running review is not stopped by my edits.
+  - "⚠ Textprüfung fehlgeschlagen" with the error in its tooltip: a click shows the error in
+    the dialog.
+  - Closing the dialog in any way ends the review: the button says "Text prüfen lassen".
+  - In the other steps the footer says "Textprüfung" while it runs, "Textprüfung fertig" or
+    "Textprüfung fehlgeschlagen" once the answer is there (Id 37).
+- The dialog: the text that was reviewed and the proposal side by side, changed lines marked,
+  the count of bullet points on each side, the AI's note on what it changed, model and cost,
+  and remarks that do not belong in the text ("Hinweise (nicht im Angebot)": missing facts a
+  buyer would ask about, doubts, questions to me). Nothing changes before "Übernehmen";
+  "Verwerfen" or Escape leaves everything as it was. If the text changed under the open
+  dialog, it says so. The proposal is not stored in the offer.
 - Text only, no pictures: it may not add facts, so it does not need them. It gets
   identification, title, eBay's condition value, my condition text, the item specifics (to
   judge repetition), description and bullet points.
@@ -792,8 +809,9 @@ prompt. Measurements per model and task: docs/spikes/ai-latency.md.
   its call runs shows its busy notice and starts nothing; its buttons repeat the call
   through the same state; a failed background call shows its error in its step.
 - One status line in the footer: "Im Hintergrund: Textprüfung, Kategorie & Merkmale, Bilder
-  …", cut off rather than wrapped; a step's call is left out while its own step shows it
-  (the text review is always listed).
+  …", cut off rather than wrapped; a step's call is left out while its own step shows it.
+  The text review is shown by its button in Artikel (Id 36); in the other steps the line
+  also says "Textprüfung fertig" or "Textprüfung fehlgeschlagen" once its answer is there.
 - Nothing overwrites anything: the main process does not save the offer after an AI call.
   Every call returns an outcome (what the AI and eBay produced plus the cost); the renderer
   applies it with a pure function (src/shared/ai/outcomes.ts) to the offer as it stands when

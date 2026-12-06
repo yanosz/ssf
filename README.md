@@ -60,8 +60,10 @@ the Mac; with an offer open on Bilder it is selected for that offer at once. The
    stellen".
 
 After every draft, category and specifics, the pictures and a text review run by themselves
-in the background; the footer says what runs. When the next step still needs an AI call,
-"Weiter" names it and starts it. "↻ … neu" in the footer repeats a step's AI calls.
+in the background; the footer says what runs. The text review shows in its button in
+Artikel: "Textprüfung ansehen" opens its proposal once it is ready; a click while it runs
+opens it as soon as it is done. When the next step still needs an AI call, "Weiter" names it
+and starts it. "↻ … neu" in the footer repeats a step's AI calls.
 
 Things that cannot be shipped go to Kleinanzeigen instead. An offer started with "Neues
 Angebot für Kleinanzeigen" has a shorter wizard: Bilder, Artikel, Zustand (the four

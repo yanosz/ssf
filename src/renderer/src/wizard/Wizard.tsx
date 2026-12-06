@@ -94,15 +94,17 @@ export function Wizard({
     )
   )
   const step = steps[stepIndex]
-  const goTo = (index: number): void => {
-    setStepIndex(index)
-    onUpdate((latest) => ({ ...latest, lastStep: steps[index].key }))
-  }
   // "Text prüfen lassen" (Id 36) and the steps' AI calls (Id 37) run here, not in the steps, so
   // I can move on meanwhile and a step shows a call that started before I got there
   const textReview = useTextReview(offer, onUpdate)
   const ai = useAiCalls(offer, onUpdate)
   const review = textReview.review
+  const goTo = (index: number): void => {
+    setStepIndex(index)
+    // "open when ready" holds only while I stay in Artikel (Id 36)
+    if (steps[index].key !== 'item') textReview.disarm()
+    onUpdate((latest) => ({ ...latest, lastStep: steps[index].key }))
+  }
   // one rule for "Weiter" and the step bar (src/shared/steps.ts)
   const canContinue = stepMissing(step.key, offer) === null
   // the next step's AI call, started by "Weiter" unless it already runs (Id 35)
@@ -110,15 +112,26 @@ export function Wizard({
   const due = next && canContinue ? dueAiTask(next.key, offer) : null
   const nextTask = due && !ai.running(due) ? due : null
   // one status line for everything that runs in the background (Ids 25, 28); a call is shown by
-  // its own step while I am there
+  // its own step while I am there, the text review by its button in Artikel (Id 36)
+  const reviewElsewhere = step.key !== 'item'
   const background = [
-    ...(textReview.running ? ['Textprüfung'] : []),
+    ...(reviewElsewhere && textReview.status === 'running' ? ['Textprüfung'] : []),
     ...(Object.keys(BACKGROUND) as StepAiTask[])
       .filter((task) => ai.running(task) && BACKGROUND[task].step !== step.key)
       .map((task) =>
         task === 'details' && ai.state.details?.fillOnly ? 'Merkmale' : BACKGROUND[task].label
       )
   ]
+  const reviewDone =
+    reviewElsewhere && textReview.status === 'ready'
+      ? 'Textprüfung fertig'
+      : reviewElsewhere && textReview.status === 'failed'
+        ? 'Textprüfung fehlgeschlagen'
+        : null
+  const status = [
+    ...(background.length > 0 ? [`Im Hintergrund: ${background.join(', ')} …`] : []),
+    ...(reviewDone ? [reviewDone] : [])
+  ].join(' · ')
 
   // the step's refresh; the Zusammenfassung only while the offer can still be listed
   const stepRefresh =
@@ -185,13 +198,7 @@ export function Wizard({
         {step.key === 'pictures' ? (
           <PicturesStep offer={offer} otherOffers={otherOffers} onChange={onChange} />
         ) : step.key === 'item' ? (
-          <ItemStep
-            offer={offer}
-            onChange={onChange}
-            ai={ai}
-            reviewRunning={textReview.running}
-            onReview={() => void textReview.start()}
-          />
+          <ItemStep offer={offer} onChange={onChange} ai={ai} review={textReview} />
         ) : step.key === 'details' ? (
           <DetailsStep offer={offer} onChange={onChange} ai={ai} />
         ) : step.key === 'condition' ? (
@@ -212,7 +219,7 @@ export function Wizard({
           <SummaryStep offer={offer} onChange={onChange} ai={ai} />
         )}
       </div>
-      {review && (review.result || review.error) && (
+      {textReview.open && review && (review.result || review.error) && (
         <ReviewDialog
           text={review.text}
           result={review.result}
@@ -238,13 +245,10 @@ export function Wizard({
             ↻ {refresh.label}
           </button>
         )}
-        {background.length > 0 && (
-          <span
-            className="muted background-status"
-            title={`Im Hintergrund: ${background.join(', ')}`}
-          >
-            <span className="spinner" aria-hidden="true" />
-            Im Hintergrund: {background.join(', ')} …
+        {status && (
+          <span className="muted background-status" title={status}>
+            {background.length > 0 && <span className="spinner" aria-hidden="true" />}
+            {status}
           </span>
         )}
         <span className="spacer" />

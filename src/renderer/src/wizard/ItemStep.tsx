@@ -6,6 +6,7 @@ import { aiModelLabel } from '@shared/ai/models'
 import type { Offer } from '@shared/types'
 import { api } from '../api'
 import type { AiCalls } from '../hooks/useAiCalls'
+import type { TextReview, TextReviewStatus } from '../hooks/useTextReview'
 
 interface Props {
   offer: Offer
@@ -13,19 +14,22 @@ interface Props {
   /** The wizard's AI calls (Id 37): the draft runs there, so it survives leaving the step. */
   ai: AiCalls
   /** "Text prüfen lassen" (Id 36), run by the wizard in the background. */
-  reviewRunning: boolean
-  onReview: () => void
+  review: TextReview
+}
+
+/** The review button's tooltip per state (Id 36). */
+const REVIEW_TITLE: Record<TextReviewStatus, string> = {
+  idle: 'Die KI prüft den Text nach jedem Entwurf von selbst im Hintergrund; ist sie fertig, steht es hier. Ein Klick prüft den Text, wie er gerade dasteht, z.B. nach eigenen Änderungen.',
+  running:
+    'Die KI prüft den Text im Hintergrund; ist sie fertig, steht es hier. Ein Klick öffnet die Prüfung, sobald sie fertig ist, solange du im Schritt Artikel bleibst.',
+  ready:
+    'Die Textprüfung ist fertig. Ein Klick zeigt den Vorschlag, und du entscheidest, ob du ihn übernimmst.',
+  failed: 'Textprüfung fehlgeschlagen: {error}\nEin Klick zeigt den Fehler.'
 }
 
 const CONFIDENCE_LABEL = { low: 'unsicher', medium: 'ziemlich sicher', high: 'sicher' } as const
 
-export function ItemStep({
-  offer,
-  onChange,
-  ai,
-  reviewRunning,
-  onReview
-}: Props): React.JSX.Element {
+export function ItemStep({ offer, onChange, ai, review }: Props): React.JSX.Element {
   const [feedback, setFeedback] = useState('')
   const [research, setResearch] = useState<ResearchState | null>(null)
   const lastRound = offer.drafts[offer.drafts.length - 1]
@@ -157,14 +161,29 @@ export function ItemStep({
         </button>
         <button
           disabled={
-            busy ||
-            reviewRunning ||
-            (!offer.description.trim() && !offer.bullets.some((b) => b.trim()))
+            review.status === 'idle' &&
+            (busy || (!offer.description.trim() && !offer.bullets.some((b) => b.trim())))
           }
-          title="Läuft nach jedem Entwurf von selbst. Erneut prüfen, z.B. nach eigenen Änderungen: die KI prüft im Hintergrund, der Vorschlag erscheint, sobald er da ist, und du entscheidest, ob du ihn übernimmst."
-          onClick={onReview}
+          title={REVIEW_TITLE[review.status].replace('{error}', review.review?.error ?? '')}
+          onClick={review.click}
         >
-          {reviewRunning ? 'Text wird geprüft …' : 'Text prüfen lassen'}
+          {review.status === 'running' ? (
+            <>
+              <span className="spinner" aria-hidden="true" />
+              {review.armed ? 'Öffnet, sobald fertig …' : 'Text wird geprüft …'}
+            </>
+          ) : review.status === 'ready' ? (
+            <>
+              <span className="review-ready" aria-hidden="true">
+                ✓
+              </span>{' '}
+              Textprüfung ansehen
+            </>
+          ) : review.status === 'failed' ? (
+            '⚠ Textprüfung fehlgeschlagen'
+          ) : (
+            'Text prüfen lassen'
+          )}
         </button>
       </div>
       {offer.drafts.length === 0 && !busy && (
