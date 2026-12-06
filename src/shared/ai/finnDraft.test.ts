@@ -66,6 +66,10 @@ describe('the prompt', () => {
     expect(FINN_DRAFT_SYSTEM_PROMPT).toContain('andre markedsplasser')
     expect(FINN_DRAFT_SYSTEM_PROMPT).toContain(`Høyst ${FINN_TITLE_MAX} tegn`)
     expect(FINN_DRAFT_SYSTEM_PROMPT).not.toContain('Suchtreffer')
+    // the Tilstand is a field of its own on FINN, chosen after the draft
+    expect(FINN_DRAFT_SYSTEM_PROMPT).toContain(
+      'Derfor sier verken overskriften eller beskrivelsen noe om hvordan varen er samlet sett'
+    )
     expect(DRAFT_SYSTEM_PROMPT).not.toBe(FINN_DRAFT_SYSTEM_PROMPT)
   })
 })

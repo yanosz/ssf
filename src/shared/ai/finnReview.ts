@@ -70,6 +70,7 @@ Punktene:
 Dette gjelder alltid:
 - Ikke finn på noe. Ikke legg til noe faktum, heller ikke fra det du vet om produktet. Du velger ut, slår sammen og omformulerer, ingenting annet.
 - Stryk aldri det en kjøper må vite: mangler, bruksspor, deler som mangler, størrelse, hva som følger med (med antall), kompatibilitet, viktige mål. Er du i tvil, blir punktet stående. Mangler tones ikke ned: ord som "tydelig", "kraftig" eller "defekt" blir stående.
+- Tilstanden er et eget felt på FINN som vises sammen med annonsen. Beskrivelsen sier derfor ikke hvordan varen er samlet sett (ikke "ubrukt", "lite brukt", "som ny" eller "pent brukt"). Står noe slikt i overskriften, sier du det i "comments".
 - Om tilstanden: Det selgerens tilstandstekst allerede sier, står ikke en gang til, verken i beskrivelsen eller i et annet punkt. Et punkt som begynner med "Tilstand:", lar du stå uendret på sin plass: Appen setter inn selgerens tilstandstekst der. Uten tilstandstekst beholdes alle opplysninger om tilstanden.
 - Linjene om hva som følger med, overlevering og privat salg legger appen til selv; utelat dem.
 - Skriv naturlig og korrekt bokmål, slik nordmenn skriver på FINN.

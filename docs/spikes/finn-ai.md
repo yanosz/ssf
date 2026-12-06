@@ -74,6 +74,25 @@ Norwegian answers are not longer.
    got Liten in both runs, jigsaw (a box) stayed Liten Pluss, the SNES bundle Medium.
 4. Examples in the prompts that matched a test thing ("str. XL", "med 2 kontrollere og 8 spill",
    "Kontrollere") were replaced by neutral ones, so the runs do not just echo the prompt.
+5. On FINN the Tilstand is a field of its own shown with the ad, chosen in the step after the
+   draft; the first hoodie title said "lite brukt" while I chose "Som ny" (the review caught it).
+   The draft prompt now says title and sentence state no overall condition ("ubrukt", "lite
+   brukt", "som ny", "pent brukt"), and "ubrukt" is no longer an example of a title fact; defects
+   stay in their bullets and the condition in the "Tilstand:" bullet. The review prompt says the
+   sentence states none either and a title that does goes into "comments". Re-run (draft rounds
+   and review) for the hoodie and the triathlon suit, the two whose titles had "lite brukt":
+   - Hoodie: "Castore Oracle Red Bull Racing hettegenser str. XL" (both rounds); draft sentence
+     "Hettegenser fra Castore med Oracle Red Bull Racing-logo i str. XL, laget i strekkbart
+     nylon/elastan med glidelåslommer."; review sentence "Strekkbar hettegenser i teamets
+     offisielle design, for Formel 1-fans som vil vise hvem de heier på."; my correction "Lite
+     brukt, ingen feil eller mangler" went into "Tilstand: lite brukt, ingen feil eller mangler".
+   - Triathlon suit: "Joma friidrettsdrakt blå str. L", then "Joma Elite XI triatlondrakt royalblå
+     str. L"; draft sentence "Royalblå Joma Elite XI triatlondrakt i str. L, uten ermer, med kort
+     glidelås foran og ventilerende perforert rygg."; review sentence "Ermeløs heldrakt med korte
+     bein, laget for å svømme, sykle og løpe i samme drakt."; "Tilstand: lite brukt, jeg har ikke
+     sett noen feil".
+     Both reviews still flag "lite brukt" in the Tilstand bullet against the Tilstand chosen on
+     FINN: right, since that bullet is what my condition text replaces.
 
 ## Results
 
@@ -91,13 +110,13 @@ says that it had no comparable ads.
 
 Same thing, same facts: all four were identified as in German, round for round (the trisuit
 first as a "friidrettsdrakt", as the German first round said "Leichtathletik-Einteiler"; with the
-model given it is the Elite XI). Differences: the hoodie's German draft names two zip pockets and
-the article number WP07414; the Norwegian one leaves both out and asks whether there are zip
-pockets (not clearly visible). The jigsaw's Norwegian draft adds "230 V" to the cable, which I did
-not find on the box's back. Titles are natural, 56 to 70 characters, no keyword strings, no
+model given it is the Elite XI). Differences: the hoodie's German draft names the article number
+WP07414, the Norwegian one does not; the zip pockets were missing in one Norwegian run and there in
+the next. The jigsaw's Norwegian draft adds "230 V" to the cable, which I did
+not find on the box's back. Titles are natural, 43 to 70 characters, no keyword strings, no
 capitals beyond names and abbreviations. No e-mail, link or marketplace anywhere. The reviews kept every
 defect, kept the "Tilstand:" bullet as it was, dropped what my condition text says, and their
-comments caught real points (Tilstand on FINN against "lite brukt" in the title, a jigsaw marked
+comments caught real points (Tilstand on FINN against "lite brukt" in the text, a jigsaw marked
 "Helt ny" with a torn box, an untested SNES marked "Må fikses").
 
 Weaknesses seen: occasional Norwegian slips of the model ("tål tørketrommel" in a first round,
@@ -113,51 +132,51 @@ puts in.
 
 Entered: Tilstand "Som ny - Ikke synlig brukt", condition text "", corrections: "Lite brukt, ingen feil eller mangler.".
 
-Title (67 characters): **Oracle Red Bull Racing hettegenser fra Castore, str. XL, lite brukt**
+Title (50 characters): **Castore Oracle Red Bull Racing hettegenser str. XL**
 
-Identification: Hettegenser fra Castore for Oracle Red Bull Racing (Formel 1), marineblå, str. XL, 75 % nylon og 25 % elastan.
+Identification: Hettegenser fra Castore med Oracle Red Bull Racing-logo (Formel 1), mørk marineblå, str. XL, 75 % nylon og 25 % elastan.
 
-Draft sentence: Lite brukt marineblå hettegenser fra Castore for Oracle Red Bull Racing i str. XL, i elastisk nylon/elastan uten feil eller mangler.
+Draft sentence: Hettegenser fra Castore med Oracle Red Bull Racing-logo i str. XL, laget i strekkbart nylon/elastan med glidelåslommer.
 
 Draft bullets:
 
 - Merke: Castore
-- Lag: Oracle Red Bull Racing (Formel 1)
-- Type: hettegenser / hoodie
+- Offisiell Oracle Red Bull Racing-genser (Formel 1, F1)
 - Størrelse: XL (UK/EUR/USA XL, Asia 2XL)
-- Farge: marineblå/navy
+- Farge: mørk marineblå/navy
 - Materiale: 75 % nylon, 25 % elastan
-- Glatt, elastisk teknisk stoff
-- Ton-i-ton logo for Oracle Red Bull Racing på brystet med røde detaljer
-- Castore-logo på brystet
-- Red Bull Racing-logo på ermet
 - Hette med snøring
-- Vaskes på 30 °C
+- Ton-i-ton Oracle Red Bull Racing-logo på brystet med røde detaljer
+- Castore-logo på brystet
+- Logo på ermet
+- Glidelåslommer i sidene
+- Vask på 30 °C
+- Ingen feil eller mangler
 - Tilstand: lite brukt, ingen feil eller mangler
 
-Questions: Har genseren lommer med glidelås foran?
+Questions: none
 
-Review, sentence: Hettegenser i teknisk stoff for Formel 1-fans som holder med Red Bull Racing, både på tribunen og i hverdagen.
+Review, sentence: Strekkbar hettegenser i teamets offisielle design, for Formel 1-fans som vil vise hvem de heier på.
 
 Review, bullets:
 
 - Størrelse: XL (UK/EUR/USA XL, Asia 2XL)
-- Farge: marineblå
-- 75 % nylon, 25 % elastan – glatt og elastisk teknisk stoff
-- Ton-i-ton lagslogo med røde detaljer og Castore-logo på brystet
-- Red Bull Racing-logo på ermet
+- Farge: mørk marineblå
+- Offisiell teamgenser: ton-i-ton teamlogo med røde detaljer på brystet
+- Castore-logo på brystet, logo på ermet
+- Hette med snøring, glidelåslommer i sidene
+- 75 % nylon, 25 % elastan
 - Tilstand: lite brukt, ingen feil eller mangler
 
-Review, note: Jeg har tatt merke, lag og type ut av punktene fordi de står i overskriften, og slått sammen materiale og stoff til ett punkt og logoene på brystet til ett. Jeg har strøket hette med snøring og vaskeanvisning som fyll, og beskrivelsen gjentar ikke lenger overskriften og tilstanden.
+Review, note: Beskrivelsen gjentok overskriften og listet egenskaper, så den sier nå hvem genseren passer for. Jeg har strøket merket fordi det står i overskriften, og fjernet vaskeanvisningen og det doble punktet om feil og mangler. Logopunktene og hette med lommer er slått sammen.
 
 Review, comments:
 
-- Overskriften sier «lite brukt», mens tilstanden på FINN er «Som ny – Ikke synlig brukt». Bør du velge det ene eller det andre?
-- Du har ikke skrevet noen tilstandstekst ennå. Når du gjør det, erstatter den Tilstand-punktet, så få med at genseren er uten feil eller mangler.
-- Kjøpere spør ofte om mål, særlig brystvidde og ermelengde, fordi størrelsene varierer mellom merker. De kan med fordel stå i punktene.
-- Ta gjerne med et nærbilde av logoene og et bilde av lappen med størrelse og materiale.
+- Tilstandspunktet sier «lite brukt», mens tilstanden på FINN er «Som ny - Ikke synlig brukt». Velg det som stemmer, så de ikke motsier hverandre.
+- Kjøpere vil ofte spørre om brystvidde og lengde, fordi XL varierer mellom merker. Mål gjerne opp og legg det til.
+- Et nærbilde av logoene og et bilde av lappen med størrelse og materiale gjør annonsen tryggere for kjøpere.
 
-Price: **450 kr**, package size **liten** (second run: 500 kr, liten). German market value 40 EUR, about 460 NOK.
+Price (made from the earlier draft of the same thing, before rule 5 below): **450 kr**, package size **liten** (second run: 500 kr, liten). German market value 40 EUR, about 460 NOK.
 
 Reasoning: Jeg har ingen sammenlignbare annonser, så anslaget bygger på at slike Castore/Red Bull Racing-hettegensere koster rundt 1000–1400 kr nye, og at lagklær fra tidligere sesonger selges for en god del mindre brukt. 450 kr er et salgbart nivå for et plagg i som ny-tilstand. En brettet hettegenser på under 0,5 kg får lett plass i Liten (35 x 25 x 12 cm).
 
@@ -165,32 +184,32 @@ Reasoning: Jeg har ingen sammenlignbare annonser, så anslaget bygger på at sli
 
 Entered: Tilstand "Pent brukt - I god stand", condition text "Lite brukt", corrections: "Det er en Joma Elite XI triatlondrakt, art.nr. 103484.700, royalblå." / "Lite brukt. Jeg ser ingen feil, men vil ikke love det uttrykkelig.".
 
-Title (56 characters): **Joma Elite XI triatlondrakt str. L, royalblå, lite brukt**
+Title (43 characters): **Joma Elite XI triatlondrakt royalblå str. L**
 
-Identification: Joma Elite XI triatlondrakt i ett stykke, royalblå, art.nr. 103484.700, størrelse L.
+Identification: Joma Elite XI triatlondrakt (heldrakt uten ermer), royalblå, str. L, art.nr. 103484.700.
 
-Review, sentence: Ermeløs drakt i ett stykke som kan brukes gjennom hele triatlonløpet, fra svømming via sykkel til løping.
+Review, sentence: Ermeløs heldrakt med korte bein, laget for å svømme, sykle og løpe i samme drakt.
 
 Review, bullets:
 
 - Art.nr. 103484.700
-- Størrelse L (EU/UK/USA), tilsvarer G (MEX/BRA)
+- Heldrakt uten ermer, med korte bein
+- Str. L (CEE L, UK L, USA L, MEX G, BRA G)
 - Royalblå med hvite Joma-logoer
-- Ermeløs, korte bein, kort glidelås foran ved halsen
-- Ca. 80 % polyester, 20 % elastan, perforert ventilasjonsfelt på ryggen
-- Tilstand: lite brukt, ingen feil sett av selger
+- Kort glidelås foran ved halsen, perforert rygg for ventilasjon
+- Ca. 80 % polyester, 20 % spandex/elastan, tettsittende stretch
+- Tilstand: lite brukt, jeg har ikke sett noen feil
 
-Review, note: Jeg har strøket merke, modell og type fordi de står i overskriften, og slått sammen snitt, glidelås, materiale og ventilasjon til to punkter. Produksjonsland er fjernet som fyll, og beskrivelsen gjentar ikke lenger overskriften og tilstanden, men sier hva drakten egner seg til.
+Review, note: Strøket merke og modell fordi de står i overskriften. Slått sammen materialpunktene og glidelås og ventilasjon, og strøket «Laget i Kina». Beskrivelsen sier nå hva drakten brukes til, i stedet for å gjenta overskriften og egenskapene.
 
 Review, comments:
 
-- Står det på drakten om den er en herre- eller damemodell? Det spør kjøpere ofte om.
-- Mål som brystvidde, livvidde eller innerbeinslengde ville gjort det lettere for kjøpere å vurdere passformen.
-- Har drakten innebygd sykkelpute (chamois)? Det er viktig for mange triatleter.
-- Overskriften og tilstandsteksten sier «lite brukt», mens tilstanden på FINN er satt til «Pent brukt». Du kan vurdere å samkjøre dette.
-- Et bilde av vaskelappen med størrelse og materiale kan bygge tillit.
+- Tilstanden på FINN er «Pent brukt», mens teksten sier «lite brukt». Velg det som stemmer best, så kjøperen ikke blir usikker.
+- Kjøpere vil sannsynligvis spørre om drakten har innebygd pute for sykling, og hvor tykk den er.
+- Mål som brystvidde og lengde, eller din egen høyde og vekt, gjør det lettere å vurdere passformen.
+- Bilder av ryggen og vaskelappen kan svare på spørsmål før de blir stilt.
 
-Price: **250 kr**, package size **liten** (second run: 250 kr, liten). German market value 20 EUR, about 230 NOK.
+Price (made from the earlier draft of the same thing, before rule 5 below): **250 kr**, package size **liten** (second run: 250 kr, liten). German market value 20 EUR, about 230 NOK.
 
 Reasoning: Joma Elite XI er en rimelig triatlondrakt med nypris rundt 600–800 kr, og brukte tridrakter i et smalt marked selges typisk for en brøkdel av nyprisen, så 250 kr gir god sjanse for raskt salg. Jeg har ingen sammenlignbare annonser, så anslaget bygger bare på kjennskap til varen, nyprisen og bruktmarkedet i Norge. Drakten er lett og myk og kan brettes, så den får god plass i en Liten pakke.
 

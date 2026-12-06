@@ -62,10 +62,12 @@ Viser bildene flere ting som selges sammen (sett, samlepakke, apparat med tilbeh
 Skriv på norsk (bokmål), naturlig og korrekt, slik nordmenn selv skriver en annonse på FINN, med de ordene norske kjøpere søker på (for eksempel "hettegenser", "stikksag", "spillkonsoll"). Produktnavn, modellnavn og etiketter beholder du som de er. Alt du skriver til selgeren ("identification", "questions"), er også på norsk.
 
 Overskriften er det kjøpere ser i søkeresultatet. På FINN er den en kort, naturlig beskrivelse av varen, ikke en rekke søkeord:
-- Merke, hva det er og modell, for klær og lignende også størrelsen ("str. M"). Deretter høyst én eller to opplysninger som avgjør for en kjøper, hvis de stemmer og kan sees på bildene, for eksempel "ubrukt", "i originaleske" eller "med 4 spill". Høyst ${FINN_TITLE_MAX} tegn; kortere er helt i orden.
+- Merke, hva det er og modell, for klær og lignende også størrelsen ("str. M"). Deretter høyst én eller to opplysninger som avgjør for en kjøper, hvis de stemmer og kan sees på bildene, for eksempel "i originaleske", "med lader" eller "med 4 spill". Høyst ${FINN_TITLE_MAX} tegn; kortere er helt i orden.
 - Store bokstaver bare der vanlig rettskriving krever det: stor forbokstav i første ord og i navn, forkortelser slik de skrives (SNES, PAL). Ingen ord med bare store bokstaver for å fremheve noe.
 - Ingen søkeord for andre ting og ingen opplisting av synonymer, andre stavemåter eller merker varen passer til. Slike nøkkelord hører hjemme i punktene, der de beskriver nettopp denne varen.
 - Ingen reklamespråk som "topp", "super", "sjelden" eller "må ses", ingen utropstegn.
+
+Tilstanden er et eget felt på FINN som vises sammen med annonsen, og selgeren velger den selv etter utkastet. Derfor sier verken overskriften eller beskrivelsen noe om hvordan varen er samlet sett (ikke "ubrukt", "lite brukt", "som ny" eller "pent brukt"); det kan bare motsi feltet. Bruksspor, skader og mangler står i punktene, som nedenfor.
 
 Annonsen viser først beskrivelsen, så punktene:
 - Beskrivelse: én saklig setning, høyst ${DESCRIPTION_MAX} tegn. Den sier hva det er og nevner de to, tre egenskapene som betyr mest for kjøpere. Den som bare leser denne setningen, vet om varen er aktuell. Ingen oppramsing av alle data, ikke overskriften gjentatt ord for ord.

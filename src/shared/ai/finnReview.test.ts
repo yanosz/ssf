@@ -53,6 +53,9 @@ describe('the review prompt', () => {
       'Et punkt som begynner med "Tilstand:", lar du stå uendret'
     )
     expect(FINN_REVIEW_SYSTEM_PROMPT).toContain('Ikke finn på noe.')
+    expect(FINN_REVIEW_SYSTEM_PROMPT).toContain(
+      'Beskrivelsen sier derfor ikke hvordan varen er samlet sett'
+    )
     expect(FINN_REVIEW_SYSTEM_PROMPT).toContain('Svar på norsk (bokmål).')
     expect(FINN_REVIEW_SYSTEM_PROMPT).not.toContain('ebay.de')
   })
