@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
 import type { PhoneUploadInfo, Platform } from '@shared/types'
+import { langOf } from '@shared/lang'
 import { api } from '../api'
 import { textsFor } from '../texts'
 
@@ -21,7 +22,7 @@ export function PhonePanel({ onClose, platform }: Props): React.JSX.Element {
 
   useEffect(() => {
     let active = true
-    api.phoneUploadInfo().then(async (loaded) => {
+    api.phoneUploadInfo(langOf(platform)).then(async (loaded) => {
       if (!active) return
       setInfo(loaded)
       if (loaded.url) {
@@ -32,7 +33,7 @@ export function PhonePanel({ onClose, platform }: Props): React.JSX.Element {
     return () => {
       active = false
     }
-  }, [])
+  }, [platform])
 
   return (
     <div className="phone-panel" role="dialog" aria-label={texts.pictures.connectPhone}>

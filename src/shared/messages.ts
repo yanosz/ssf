@@ -22,6 +22,12 @@ export interface Messages {
   /** Why a picture was left out of the set; `n` counts from 1 as the page shows the set. */
   sameAsPicture(n: number): string
   sameAsAnother: string
+  /** The phone upload (Id 29): its port is taken, it did not start, the Mac has no network. */
+  phonePortBusy(port: number): string
+  phoneNotStarted(code: string | undefined): string
+  phoneOffline: string
+  /** The research window (Id 13) is gone when its page is to be handed to the AI. */
+  researchClosed: string
 }
 
 export const MESSAGES: Record<Lang, Messages> = {
@@ -37,7 +43,16 @@ export const MESSAGES: Record<Lang, Messages> = {
       `HEIC kann auf dieser Plattform nicht konvertiert werden: ${fileName}`,
     heroLabel: 'Titelbild',
     sameAsPicture: (n) => `Zeigt fast dasselbe wie Bild ${n}`,
-    sameAsAnother: 'Zeigt fast dasselbe wie ein anderes Bild'
+    sameAsAnother: 'Zeigt fast dasselbe wie ein anderes Bild',
+    phonePortBusy: (port) =>
+      `Der Empfang für das Handy (Port ${port}) ist schon belegt, vermutlich läuft ` +
+      'SSF ein zweites Mal. Das andere SSF beenden und dieses neu starten.',
+    phoneNotStarted: (code) =>
+      `Der Empfang für das Handy ist nicht gestartet${code ? ` (${code})` : ''}. SSF neu starten.`,
+    phoneOffline:
+      'Dieser Mac ist gerade mit keinem Netzwerk verbunden. Mit dem WLAN verbinden, dann ' +
+      '„Handy verbinden“ nochmal öffnen.',
+    researchClosed: 'Das Recherche-Fenster ist nicht offen.'
   },
   nb: {
     costCap: (spent, cap) => `Kostnadsgrensen er nådd: ${spent} av ${cap} for denne varen.`,
@@ -50,6 +65,15 @@ export const MESSAGES: Record<Lang, Messages> = {
     heicUnsupported: (fileName) => `HEIC kan ikke konverteres på denne plattformen: ${fileName}`,
     heroLabel: 'Forsidebilde',
     sameAsPicture: (n) => `Viser nesten det samme som bilde ${n}`,
-    sameAsAnother: 'Viser nesten det samme som et annet bilde'
+    sameAsAnother: 'Viser nesten det samme som et annet bilde',
+    phonePortBusy: (port) =>
+      `Mottaket for mobilen (port ${port}) er allerede i bruk, sannsynligvis kjører ` +
+      'SSF to ganger. Avslutt den andre SSF og start denne på nytt.',
+    phoneNotStarted: (code) =>
+      `Mottaket for mobilen har ikke startet${code ? ` (${code})` : ''}. Start SSF på nytt.`,
+    phoneOffline:
+      'Denne Mac-en er ikke koblet til noe nettverk akkurat nå. Koble til wifi, og åpne ' +
+      '«Koble til mobilen» igjen.',
+    researchClosed: 'Søkevinduet er ikke åpent.'
   }
 }

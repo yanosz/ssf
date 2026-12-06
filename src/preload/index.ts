@@ -70,7 +70,7 @@ const api: Api = {
   secretsStatus: () => ipcRenderer.invoke(IPC.secretsStatus),
   saveSecrets: (values) => ipcRenderer.invoke(IPC.saveSecrets, values),
   refreshListingStatuses: () => ipcRenderer.invoke(IPC.refreshListingStatuses),
-  phoneUploadInfo: () => ipcRenderer.invoke(IPC.phoneUploadInfo),
+  phoneUploadInfo: (lang) => ipcRenderer.invoke(IPC.phoneUploadInfo, lang),
   onPhonePictures: (listener) => on(IPC.phonePictures, listener)
 }
 

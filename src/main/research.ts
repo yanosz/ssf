@@ -4,6 +4,7 @@ import { is } from '@electron-toolkit/utils'
 import { IPC, type ResearchState } from '@shared/api'
 import { PAGE_TEXT_MAX_CHARS, type PageContext } from '@shared/ai/draft'
 import { langOf, type Lang } from '@shared/lang'
+import { MESSAGES } from '@shared/messages'
 import { broadcast } from './broadcast'
 import { getOffer } from './store'
 
@@ -163,7 +164,7 @@ export function focusMainWindow(): void {
 /** Visible text of the page in the research window, for the AI. */
 export async function currentPageContext(): Promise<PageContext> {
   const state = researchState()
-  if (!state || !view) throw new Error('Das Recherche-Fenster ist nicht offen.')
+  if (!state || !view) throw new Error(MESSAGES[lang].researchClosed)
   const text = (await view.webContents.executeJavaScript(
     'document.body ? document.body.innerText : ""',
     true

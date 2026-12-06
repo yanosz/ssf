@@ -10,6 +10,7 @@ import type {
   Picture,
   Platform
 } from '@shared/types'
+import type { Lang } from '@shared/lang'
 import { isPlatform } from '@shared/platform'
 import type { EbayPicture } from '@shared/pictureVariant'
 import { shipByPassed } from '@shared/shipping/handling'
@@ -70,7 +71,9 @@ export async function registerIpc(): Promise<void> {
   await applyPictureFolder(config.pictureFolder)
 
   ipcMain.handle(IPC.getConfig, (): Promise<AppConfig> => loadConfig())
-  ipcMain.handle(IPC.phoneUploadInfo, () => phoneUploadInfo())
+  ipcMain.handle(IPC.phoneUploadInfo, (_event, lang?: Lang) =>
+    phoneUploadInfo(lang === 'nb' ? 'nb' : 'de')
+  )
 
   ipcMain.handle(IPC.choosePictureFolder, async (): Promise<AppConfig> => {
     const current = await loadConfig()

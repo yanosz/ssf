@@ -1,4 +1,5 @@
 import type { DetailsOutcome, DraftOutcome, PicturesOutcome, PriceOutcome } from './ai/outcomes'
+import type { Lang } from './lang'
 import type { EbayPicture } from './pictureVariant'
 import type {
   AppConfig,
@@ -123,8 +124,8 @@ export interface Api {
   saveSecrets(values: Partial<Record<keyof SecretsStatus, string>>): Promise<SecretsStatus>
   /** Asks eBay for the current state of scheduled/live offers; returns the updated offers. */
   refreshListingStatuses(): Promise<Offer[]>
-  /** URL for the phone upload page and why it may not work right now (Id 29). */
-  phoneUploadInfo(): Promise<PhoneUploadInfo>
+  /** URL for the phone upload page and why it may not work right now (Id 29), in `lang`. */
+  phoneUploadInfo(lang?: Lang): Promise<PhoneUploadInfo>
   /** Fired after pictures arrived from the phone, with their ids (sent after picturesChanged). */
   onPhonePictures(listener: (pictureIds: string[]) => void): () => void
 }

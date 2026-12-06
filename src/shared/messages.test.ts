@@ -18,6 +18,18 @@ describe('MESSAGES', () => {
       'Keine verwertbare Antwort (stop_reason max_tokens).'
     )
     expect(de.pictureUnreadable('a.jpg')).toBe('Bild nicht lesbar: a.jpg')
+    expect(de.phonePortBusy(47853)).toBe(
+      'Der Empfang für das Handy (Port 47853) ist schon belegt, vermutlich läuft SSF ein zweites ' +
+        'Mal. Das andere SSF beenden und dieses neu starten.'
+    )
+    expect(de.phoneNotStarted(undefined)).toBe(
+      'Der Empfang für das Handy ist nicht gestartet. SSF neu starten.'
+    )
+    expect(de.phoneOffline).toBe(
+      'Dieser Mac ist gerade mit keinem Netzwerk verbunden. Mit dem WLAN verbinden, dann ' +
+        '„Handy verbinden“ nochmal öffnen.'
+    )
+    expect(de.researchClosed).toBe('Das Recherche-Fenster ist nicht offen.')
     expect(de.heicUnsupported('a.heic')).toBe(
       'HEIC kann auf dieser Plattform nicht konvertiert werden: a.heic'
     )

@@ -1,3 +1,6 @@
+import type { Lang } from './lang'
+import { MESSAGES } from './messages'
+
 /**
  * Phone upload (Id 29): the app serves a small page on the home network, the iPhone sends each
  * picture straight to the Mac. Pure parts here (tested); the server is src/main/phone/server.ts.
@@ -100,15 +103,13 @@ export function rejectUpload(
   return null
 }
 
-/** Plain German reason why the upload server did not start (Id 25, heuristic 9). */
-export function serverErrorText(code: string | undefined): string {
-  if (code === 'EADDRINUSE') {
-    return (
-      `Der Empfang für das Handy (Port ${PHONE_UPLOAD_PORT}) ist schon belegt, vermutlich läuft ` +
-      'SSF ein zweites Mal. Das andere SSF beenden und dieses neu starten.'
-    )
-  }
-  return `Der Empfang für das Handy ist nicht gestartet${code ? ` (${code})` : ''}. SSF neu starten.`
+/**
+ * Plain reason why the upload server did not start (Id 25, heuristic 9), in the language of the
+ * offer whose Bilder step shows it (Id 40).
+ */
+export function serverErrorText(code: string | undefined, lang: Lang = 'de'): string {
+  const say = MESSAGES[lang]
+  return code === 'EADDRINUSE' ? say.phonePortBusy(PHONE_UPLOAD_PORT) : say.phoneNotStarted(code)
 }
 
 export function tooLargeMessage(): string {

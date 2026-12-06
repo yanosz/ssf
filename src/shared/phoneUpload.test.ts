@@ -135,4 +135,13 @@ describe('serverErrorText', () => {
     expect(serverErrorText('EACCES')).toContain('(EACCES)')
     expect(serverErrorText(undefined)).toContain('SSF neu starten')
   })
+  it('says it in Norwegian in a finn.no offer (Id 40)', () => {
+    expect(serverErrorText('EADDRINUSE', 'nb')).toBe(
+      'Mottaket for mobilen (port 47853) er allerede i bruk, sannsynligvis kjører SSF to ganger. ' +
+        'Avslutt den andre SSF og start denne på nytt.'
+    )
+    expect(serverErrorText('EACCES', 'nb')).toBe(
+      'Mottaket for mobilen har ikke startet (EACCES). Start SSF på nytt.'
+    )
+  })
 })
