@@ -23,7 +23,7 @@ describe('resolveAiModels', () => {
       details: 'claude-opus-5-5',
       price: 'claude-opus-5-5-fast',
       pictures: 'claude-opus-5-5',
-      review: 'claude-opus-5-5-fast'
+      review: 'claude-opus-5-5'
     })
   })
   it("keeps known choices and replaces unknown ones by the task's default", () => {

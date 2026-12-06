@@ -51,16 +51,16 @@ export type AiModels = Record<AiTask, AiModelId>
 
 /**
  * The model per task where ai-models.json has none; must equal that file (Id 37, measured
- * 2026-12-02): Opus where a cheaper model was worse, in fast mode where I wait for the answer
- * or its dialog pops up while I work (the review), at standard speed where the call runs in
- * the background unseen.
+ * 2026-12-02): Opus where a cheaper model was worse, in fast mode where I wait for the answer,
+ * at standard speed where the call runs in the background (the review shows in its button when
+ * it is ready).
  */
 export const DEFAULT_AI_MODELS: AiModels = {
   draft: 'claude-opus-5-5-fast',
   details: 'claude-opus-5-5',
   price: 'claude-opus-5-5-fast',
   pictures: 'claude-opus-5-5',
-  review: 'claude-opus-5-5-fast'
+  review: 'claude-opus-5-5'
 }
 
 function isAiModelId(value: unknown): value is AiModelId {
