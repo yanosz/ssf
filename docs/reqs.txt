@@ -931,8 +931,9 @@ Decided:
     table of texts per language, no i18n library (Id 2).
   - My condition text: I write it in Norwegian and it goes into the ad word for word, as in
     Id 6. No AI translates it.
-  - The fixed lines get Norwegian counterparts (what is included, private sale "as it is");
-    I approve the wording once.
+  - The fixed lines are Norwegian: "Det som vises på bildene, følger med.", then "Må
+    hentes." or "Kan sendes med Fiks ferdig eller hentes.", and last "Privat salg. Selges
+    som den er."
 - Handing over, my choice per offer, the last one preselected: pickup only, or pickup and
   FINN's own shipping and payment ("Fiks ferdig": the buyer pays the shipping, I pay
   nothing). With Fiks ferdig the offer has one of FINN's package sizes: Liten (5 kg, 35 x
@@ -981,5 +982,4 @@ Open:
 - What comes after "Gå til betaling" with Basis: the page after publishing and how the app
   learns that the ad is online. Until the first real ad shows it, an offer with a FINN-kode
   counts as a draft on FINN.
-- The wording of the fixed Norwegian lines.
 - Spellchecking Norwegian in the fields (Id 27): the system's checker with lang "nb".
