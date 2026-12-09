@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  listingGone,
-  relistedItemId,
-  relistedStatus,
-  statusFromGetItem
-} from './listingStatus'
+import { listingGone, relistedItemId, relistedStatus, statusFromGetItem } from './listingStatus'
 import { parseTradingResponse, type TradingResponse } from './xml'
 
 /** GetItem answers as eBay production gave them on 2026-12-03 (shortened). */
