@@ -862,6 +862,58 @@ button.danger {
   font-size: 13px;
 }
 
+/* Bearbeitungszeiten (Id 41): the calendar for the post-office day above the table of listings */
+.handling {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.handling > .row h2 {
+  margin-bottom: 0;
+}
+
+.handling h3 {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.handling label.row select {
+  width: auto;
+  margin: 0;
+}
+
+.handling-table th:nth-child(2) {
+  width: 120px;
+}
+
+.handling-table th:nth-child(3),
+.handling-table th:nth-child(4) {
+  width: 190px;
+}
+
+.handling-table th:nth-child(5) {
+  width: 60px;
+}
+
+.handling-table th:nth-child(6) {
+  width: 110px;
+}
+
+.handling-table input[type='checkbox'] {
+  width: auto;
+  margin: 0;
+  vertical-align: -2px;
+}
+
+.handling .ok {
+  color: var(--color-ok);
+}
+
+.handling .notice .failed-line {
+  display: block;
+}
+
 /* Progress: something is running and will finish by itself (Id 25, visibility of system status). */
 .spinner {
   display: inline-block;

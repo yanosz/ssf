@@ -1,4 +1,5 @@
 import type { DetailsOutcome, DraftOutcome, PicturesOutcome, PriceOutcome } from './ai/outcomes'
+import type { HandlingChange, HandlingTimesRead } from './handlingUpdate'
 import type { Lang } from './lang'
 import type { EbayPicture } from './pictureVariant'
 import type {
@@ -124,6 +125,13 @@ export interface Api {
   saveSecrets(values: Partial<Record<keyof SecretsStatus, string>>): Promise<SecretsStatus>
   /** Asks eBay for the current state of scheduled/live offers; returns the updated offers. */
   refreshListingStatuses(): Promise<Offer[]>
+  /**
+   * Bearbeitungszeiten (Id 41): the handling time eBay has for every running fixed-price
+   * listing, and setting one. Both answer with a plain German `error` instead of throwing.
+   * `shipByDate` is the post-office day `days` was counted to; the offer keeps it.
+   */
+  readHandlingTimes(): Promise<HandlingTimesRead>
+  setHandlingTime(offerId: string, days: number, shipByDate: string): Promise<HandlingChange>
   /** URL for the phone upload page and why it may not work right now (Id 29), in `lang`. */
   phoneUploadInfo(lang?: Lang): Promise<PhoneUploadInfo>
   /** Fired after pictures arrived from the phone, with their ids (sent after picturesChanged). */
@@ -197,6 +205,8 @@ export const IPC = {
   secretsStatus: 'secrets:status',
   saveSecrets: 'secrets:save',
   refreshListingStatuses: 'offers:refresh-statuses',
+  readHandlingTimes: 'offers:read-handling-times',
+  setHandlingTime: 'offers:set-handling-time',
   phoneUploadInfo: 'phone:info',
   phonePictures: 'phone:pictures'
 } as const

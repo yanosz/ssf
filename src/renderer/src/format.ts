@@ -22,6 +22,11 @@ export function formatDay(date: Date, locale = 'de-DE'): string {
   return date.toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'long' })
 }
 
+/** A day in one short piece for a table, e.g. "Mi., 23.12.". */
+export function shortDay(date: Date): string {
+  return date.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' })
+}
+
 /** Day and time in one short piece for a table, e.g. "03.12.26, 23:01". */
 export function shortDateTime(iso: string, locale = 'de-DE'): string {
   return new Date(iso).toLocaleString(locale, {

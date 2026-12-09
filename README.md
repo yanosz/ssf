@@ -61,6 +61,12 @@ the Mac; with an offer open on Bilder it is selected for that offer at once. The
    as "Bei eBay gelöscht"; create it again with "Bei eBay anlegen" or "Jetzt online
    stellen".
 
+A fixed-price listing keeps the handling time of the day it was created, however long it
+runs. "Bearbeitungszeiten" in the ebay.de view lists the running ones with the time eBay
+has and the one that fits now: per offer its own post-office day, or for all at once a day
+you click in the calendar, or "Ohne Datum" the business days you need to get to the post
+office. Tick what should change and click "… Bearbeitungszeiten bei eBay ändern".
+
 After every draft, category and specifics, the pictures and a text review run by themselves
 in the background; the footer says what runs. The text review shows in its button in
 Artikel: "Textprüfung ansehen" opens its proposal once it is ready; a click while it runs

@@ -13,6 +13,8 @@ interface Props {
   view: ViewKey
   onView: (view: ViewKey) => void
   onNew: (platform: Offer['platform']) => void
+  /** Opens Bearbeitungszeiten (Id 41), offered in the ebay.de view. */
+  onHandling: () => void
   onOpen: (offer: Offer) => void
   onDelete: (offer: Offer) => void
 }
@@ -39,6 +41,7 @@ export function OfferList({
   view,
   onView,
   onNew,
+  onHandling,
   onOpen,
   onDelete
 }: Props): React.JSX.Element {
@@ -67,6 +70,14 @@ export function OfferList({
           ))}
         </div>
         <span className="spacer" />
+        {view === 'ebay' && (
+          <button
+            title="Bearbeitungszeit laufender Festpreisangebote an deinen Posttag anpassen"
+            onClick={onHandling}
+          >
+            Bearbeitungszeiten
+          </button>
+        )}
         <button className="primary" onClick={() => onNew(platform)}>
           {t.newOffer(current.label)}
         </button>

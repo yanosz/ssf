@@ -247,7 +247,7 @@ Name: eBay integration
 - eBay developer account with keysets for sandbox and production. Marketplace EBAY_DE,
   currency EUR, language de-DE.
 - APIs: Trading API with the OAuth user token for listings (VerifyAddItem, AddItem, EndItem,
-  GetItem); Media API for the picture upload (Id 11); with the application token Taxonomy
+  GetItem, ReviseItem for the handling time, Id 41); Media API for the picture upload (Id 11); with the application token Taxonomy
   (category suggestions, specifics), Metadata (conditions) and Browse (comps, EAN lookup).
 - Login: OAuth 2.0 authorization code flow, scopes api_scope, sell.inventory, sell.account.
   The refresh token (18 months) is stored with Electron's safeStorage.
@@ -380,6 +380,11 @@ Not yet seen in real use, as far as the notes say; strike what has been seen sin
   only. Not yet: the views with my real offers, and an offer made for Kleinanzeigen from the
   first picture to the published ad (the price proposal without shipping, the form filled
   from it, the ad number arriving in the view).
+- Bearbeitungszeiten (Id 41): seen in a test instance against the sandbox with made-up
+  offers (shorter, longer, a day for all, without a date, a listing ended meanwhile). Not
+  yet: my real fixed-price listings. The sandbox user is in the Rahmenbedingungen programme
+  that my real account left (Id 10), so whether eBay takes the change there the same way,
+  and what the delivery date on ebay.de shows afterwards, is unseen.
 - eBay login in the system browser with a passkey (Id 10).
 - A listing deleted by hand on ebay.de (Id 9): only GetItem was seen (production, error 17).
   EndItem's answer is taken from the error the app showed (same text as error 17, code not
@@ -561,7 +566,7 @@ Name: Ship-by date and handling time
   Without a date eBay's default applies (3 business days).
 - Fixed price (Id 34): the listing has no end, so the page says "Spätestmöglicher Verkauf:
   offen" and asks for the day I could hand the parcel in if it sold today; that handling time
-  stands for every later sale. Updating it while the listing runs is planned: Id 41.
+  stands for every later sale. Updating it while the listing runs: Id 41.
 
 Id: 27
 Type: non-functional
@@ -882,6 +887,7 @@ are different things to do.
 - Which offers a view shows: those made for its place. An eBay offer with an ad on
   Kleinanzeigen (Id 32) shows in both, marked "auch Kleinanzeigen" / "auch eBay", each view
   with the status there (Kleinanzeigen: "Entwurf" or "Eingestellt").
+- The ebay.de view has a second button, "Bearbeitungszeiten" (Id 41).
 - The finn.no view is Norwegian (Id 40): Tittel, Bilder, Status ("Utkast", "Utkast på FINN",
   "Lagt ut"), Endret, "Se" and "Slett"; its button is "Ny annonse på finn.no". "Se" opens the
   ad on finn.no once the offer has a FINN-kode; deleting says that the draft or ad on FINN
@@ -1011,8 +1017,8 @@ Open:
   macOS then checks Norwegian is not seen.
 
 Id: 41
-Type: open
-Name: Bearbeitungszeiten: update the handling time of running fixed-price listings (planned)
+Type: use-case
+Name: Bearbeitungszeiten: update the handling time of running fixed-price listings
 
 Why: a fixed-price listing (Id 34) has no end. Its handling time was counted on the day it was
 created (Id 26) and stands for every later sale, so it goes stale as the days pass: a listing
@@ -1021,49 +1027,53 @@ days, e.g. before Christmas, and a buyer sees the late delivery date. An auction
 it sells at its end, the handling time was set for that day and stays right; and making it
 later for people who already bid is not wanted. So auctions are left alone.
 
-Decided:
-- ebay.de only. Kleinanzeigen is pickup only; finn.no when it exists, if at all.
+- ebay.de only. Kleinanzeigen is pickup only, and a finn.no ad has no handling time the app
+  sets (Id 40).
 - A page "Bearbeitungszeiten", opened with a button of that name in the ebay.de view of
   Angebote (Id 39), with a way back to the list.
 - It lists the eBay offers that run at a fixed price (status live, format fixed price) and
-  offer shipping. Not listed: auctions, scheduled listings ("Jetzt online stellen" counts the
-  time anew, Id 26), finished ones (sold, ended, discarded, deleted), drafts, and pickup-only
-  listings, where the handling time means nothing.
-- One row per offer: title, my post-office day, "Bisher", "Neu", and a checkbox "Ändern".
+  offer shipping (`handlingCandidates`, src/shared/handlingUpdate.ts). Not listed: auctions,
+  scheduled listings ("Jetzt online stellen" counts the time anew, Id 26), finished ones
+  (sold, ended, discarded, deleted), drafts, and pickup-only listings, where the handling
+  time means nothing.
+- One row per offer: title, my post-office day, "Bisher bei eBay", "Neu", a checkbox
+  "Ändern", and what became of the change.
   - Bisher: the handling time the listing has on eBay now, asked from eBay when the page
-    opens (GetItem), not remembered by the app: I may have changed it on ebay.de. A listing
-    that sold, ended or was deleted meanwhile drops out, as on start (Id 9).
+    opens (GetItem), not remembered by the app: I may have changed it on ebay.de. The same
+    answer says whether the listing still runs: one that sold, ended or was deleted gets that
+    status and drops out, as on start (Id 9); a scheduled one whose start has come is asked
+    too and shows up if eBay started it.
   - Neu: the proposal, by the rule of Id 26: business days from today to the post-office day,
     rounded up to a value ebay.de allows. More than 30: no proposal, the row says why.
-  - Both as "3 Werktage" plus what it means: the latest day to ship if it sold today.
-- The post-office day: every row starts with the ship-by day of its offer. The page has the
-  calendar of Versand ("Wann kannst du zur Post?"); a day clicked there counts for all rows
-  instead, clicking it again returns to the offers' own days. A row whose own day has passed
-  or is missing has no proposal until I pick one.
+  - Both as "3 Werktage (bis Mo., 14.12.)": the time and the latest day to ship if it sold
+    today.
+- The post-office day: every row starts with the ship-by day of its offer. For all rows at
+  once I choose one of two things, one per visit of the page:
+  - a day in the calendar of Versand ("Wann kannst du zur Post?"); clicking it again returns
+    to the offers' own days;
+  - "Ohne Datum": the business days I need to get to the post office after a sale, one of
+    the values ebay.de allows. It stands for the day that many business days from today.
+  A row whose own day has passed or is missing has no proposal until I choose.
 - Checkbox: ticked by itself where Neu differs from Bisher, shorter or longer. Where both
-  are the same the row says "passt" and has none.
+  are the same the row says "passt" and has none. Another choice for all rows ticks anew.
 - "N Bearbeitungszeiten bei eBay ändern" sends the ticked rows one after the other. Each row
-  shows that it is being sent, then "geändert" or eBay's reason in plain German; one failed
-  row does not stop the others. A line at the end says how many were changed and how many
-  not. Nothing goes to eBay before that click.
+  shows that it is being sent, then "geändert" or "nicht geändert"; a line below the table
+  says how many were changed and, for each that was not, eBay's reason in plain German. One
+  failed row does not stop the others. Nothing goes to eBay before that click. While the
+  rows are being sent the page cannot be left (header and "Zurück" are off): leaving would
+  hide the outcome.
 - What is sent: ReviseItem with the handling time and the shipping options exactly as eBay
   has them for the listing now (from GetItem), so nothing but the handling time changes.
   With the handling time alone eBay answered Success and changed nothing. Therefore a row
   counts as "geändert" only when GetItem afterwards shows the new value
-  (docs/spikes/ebay-api.md, docs/spikes/ebay-handling-time.sh).
+  (src/shared/ebay/handlingTime.ts, docs/spikes/ebay-api.md,
+  docs/spikes/ebay-handling-time.sh). A listing whose shipping I changed by hand on ebay.de
+  into something the app does not make (international, calculated) is refused with a
+  message that says so.
 - A changed offer keeps the day used as its ship-by day, so its Zusammenfassung says the
-  same as eBay; the day also becomes the default for the next offer (Id 26).
+  same as eBay. What I chose for all rows also becomes the default for the next offer
+  (Id 26).
 - No confirmation dialog: the list with its checkboxes is the confirmation, and a handling
   time can be changed again. No reminder, no badge, nothing by itself: I open the page.
 - It acts on my real listings: only I click the button (as "Jetzt online stellen").
-
-Order of work:
-1. The rows from offers and eBay's answers (Bisher, day, Neu, ticked) as a pure function in
-   src/shared with tests; the ReviseItem XML next to addItem.ts.
-2. Main process: read the handling times, send the changes, read them back. The page.
-3. My real listings; what is still untried goes to Id 17. Seen so far in the sandbox only,
-   whose user is in the Rahmenbedingungen programme that my real account left (Id 10).
-
-Open:
-- One post-office day per visit of the page, as above, or days I go regularly ("immer
-  samstags"), from which the app would count by itself.
+- Not built: the choice "Ohne Datum" in Versand for a new fixed-price offer.

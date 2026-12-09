@@ -7,7 +7,7 @@ import {
   type SellerSetup
 } from '@shared/ebay/addItem'
 import { listingGone, statusFromGetItem } from '@shared/ebay/listingStatus'
-import { errorText } from '@shared/ebay/xml'
+import { errorText, type TradingResponse } from '@shared/ebay/xml'
 import { scheduledStart } from '@shared/listingChecks'
 import type { Offer, Picture } from '@shared/types'
 import { loadConfig } from '../config'
@@ -194,23 +194,29 @@ export async function refreshStatuses(): Promise<Offer[]> {
   for (const offer of open) {
     try {
       const xml = `<?xml version="1.0" encoding="utf-8"?><GetItemRequest xmlns="urn:ebay:apis:eBLBaseComponents"><ItemID>${offer.ebay.itemId}</ItemID><OutputSelector>ListingStatus</OutputSelector><OutputSelector>QuantitySold</OutputSelector><OutputSelector>StartTime</OutputSelector></GetItemRequest>`
-      const item = await tradingCall('GetItem', xml, token)
-      const status = statusFromGetItem(offer.status, item, new Date())
-      if (status === 'deleted') await markDeleted(offer)
-      else if (status !== offer.status) {
-        const started = item.get('StartTime')
-        await store.saveOffer({
-          ...offer,
-          status,
-          ebay: {
-            ...offer.ebay,
-            liveSince: status === 'live' ? (offer.ebay.liveSince ?? started) : offer.ebay.liveSince
-          }
-        })
-      }
+      await saveStatusFrom(offer, await tradingCall('GetItem', xml, token))
     } catch (error) {
       console.error('status refresh failed', offer.ebay.itemId, error)
     }
   }
   return store.listOffers()
+}
+
+/**
+ * Saves what a GetItem answer (ListingStatus, QuantitySold, StartTime) says about a scheduled or
+ * live offer: sold, ended, live or deleted (Id 9). Returns the offer as it is then.
+ */
+export async function saveStatusFrom(offer: Offer, item: TradingResponse): Promise<Offer> {
+  const status = statusFromGetItem(offer.status, item, new Date())
+  if (status === 'deleted') return markDeleted(offer)
+  if (status === offer.status) return offer
+  const started = item.get('StartTime')
+  return store.saveOffer({
+    ...offer,
+    status,
+    ebay: {
+      ...offer.ebay,
+      liveSince: status === 'live' ? (offer.ebay.liveSince ?? started) : offer.ebay.liveSince
+    }
+  })
 }

@@ -7,12 +7,14 @@ interface Props {
   /** ISO dates to mark, e.g. the expected auction end. */
   marks: Record<string, string>
   onChange: (iso: string) => void
+  /** No day can be clicked, e.g. while something that depends on the day is running. */
+  disabled?: boolean
 }
 
 const WEEKDAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']
 
 /** A small month calendar: click a day. Mondays first, today and marks highlighted. */
-export function MiniCalendar({ value, marks, onChange }: Props): React.JSX.Element {
+export function MiniCalendar({ value, marks, onChange, disabled }: Props): React.JSX.Element {
   const today = new Date()
   const initial = value ? parseIsoDate(value) : today
   const [month, setMonth] = useState(new Date(initial.getFullYear(), initial.getMonth(), 1))
@@ -59,7 +61,7 @@ export function MiniCalendar({ value, marks, onChange }: Props): React.JSX.Eleme
             <button
               key={iso}
               className={classes.join(' ')}
-              disabled={past}
+              disabled={past || disabled}
               title={marks[iso] ?? ''}
               onClick={() => onChange(iso)}
             >

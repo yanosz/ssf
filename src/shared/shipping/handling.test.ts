@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+  HANDLING_DAYS_ALLOWED,
+  addBusinessDays,
   businessDaysBetween,
   expectedAuctionEnd,
   handlingDaysFor,
@@ -22,6 +24,31 @@ describe('businessDaysBetween', () => {
     expect(businessDaysBetween(fri, parseIsoDate('2026-11-09'))).toBe(1)
     expect(businessDaysBetween(fri, parseIsoDate('2026-11-13'))).toBe(5)
     expect(businessDaysBetween(fri, parseIsoDate('2026-11-01'))).toBe(0)
+  })
+})
+
+describe('addBusinessDays', () => {
+  it('skips weekends; 0 is the day itself', () => {
+    const fri = parseIsoDate('2026-11-06')
+    expect(isoDate(addBusinessDays(fri, 0))).toBe('2026-11-06')
+    expect(isoDate(addBusinessDays(fri, 1))).toBe('2026-11-09')
+    expect(isoDate(addBusinessDays(fri, 5))).toBe('2026-11-13')
+    expect(isoDate(addBusinessDays(parseIsoDate('2026-11-07'), 1))).toBe('2026-11-09')
+  })
+  it('is the day handlingDaysFor counted to, for a business day', () => {
+    const wed = parseIsoDate('2026-12-09')
+    expect(isoDate(addBusinessDays(wed, handlingDaysFor(wed, parseIsoDate('2026-12-11'))!))).toBe(
+      '2026-12-11'
+    )
+  })
+})
+
+describe('a handling time set without a date (Id 41)', () => {
+  it('is what handlingDaysFor counts to the day it stands for, on any day of the week', () => {
+    // Wed, Fri, Sat, Sun
+    for (const today of ['2026-12-09', '2026-12-11', '2026-12-12', '2026-12-13'].map(parseIsoDate))
+      for (const days of HANDLING_DAYS_ALLOWED)
+        expect(handlingDaysFor(today, addBusinessDays(today, days))).toBe(days)
   })
 })
 

@@ -61,14 +61,14 @@ any work.
   (prompts, schemas, answer cleanup, models and cost, what an AI answer changes in an offer),
   `ebay/` (listing XML, item specifics, categories), `shipping/` (price tables, tiers, handling
   time), picture geometry, listing text and checks, wizard step rules per platform, the views of
-  the offer list (`platform.ts`).
+  the offer list (`platform.ts`), the rows of Bearbeitungszeiten (`handlingUpdate.ts`).
 - `src/main`: Electron main process. `ipc.ts` only registers the handlers. `ai/` makes the
   Anthropic calls: `client.ts` is the one request helper, `tasks.ts` runs what a wizard step asks
   for (draft round, category and specifics, price, picture set, text review), the other files
   build one request each. `ebay/` holds the eBay calls (`env.ts` sandbox or production and keys,
-  login, REST lookups, Trading API listing). `pictures/` scans (`library.ts`), turns and renders
-  pictures; `phone/` is the upload server; `platform/` the macOS adapters; `store.ts` and
-  `config.ts` are the files in the data folder.
+  login, REST lookups, Trading API listing, handling time of running listings). `pictures/` scans
+  (`library.ts`), turns and renders pictures; `phone/` is the upload server; `platform/` the
+  macOS adapters; `store.ts` and `config.ts` are the files in the data folder.
 - `src/preload`: exposes the IPC contract as `window.api`.
 - `src/renderer/src`: React. `wizard/` has one component per step plus `Wizard.tsx` (step bar,
   footer, background AI calls via `hooks/useAiCalls.ts` and `hooks/useTextReview.ts`).
@@ -96,9 +96,9 @@ any work.
   or an empty one), never on his data folder: `pnpm exec electron-vite build`, then
   `pnpm exec electron . --user-data-dir=<folder>`. It cannot have the phone upload port, which
   his instance holds; the app says so and works without it. Stop it by its PID, not with pkill.
-- Against production, lookups are harmless, but "Bei eBay anlegen", "Jetzt online stellen" and
-  "Verwerfen" act on his real account: only Jan clicks those. VerifyAddItem validates a listing
-  without creating anything.
+- Against production, lookups are harmless, but "Bei eBay anlegen", "Jetzt online stellen",
+  "Verwerfen" and "… Bearbeitungszeiten bei eBay ändern" act on his real account: only Jan
+  clicks those. VerifyAddItem validates a listing without creating anything.
 - To see a window: macOS may deny screen recording to the shell (`screencapture`). Earlier
   sessions drove and inspected the second instance over the DevTools protocol; otherwise ask Jan
   what he sees.

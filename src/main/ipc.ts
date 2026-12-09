@@ -25,6 +25,7 @@ import {
   runTextReview
 } from './ai/tasks'
 import { authStatus, finishBrowserLogin, login, loginInBrowser, logout } from './ebay/auth'
+import { readHandlingTimes, setHandlingTime } from './ebay/handlingTime'
 import { createScheduledListing, discardListing, publishNow, refreshStatuses } from './ebay/listing'
 import { aspectsForCategory, conditionsForCategory, suggestCategories } from './ebay/taxonomy'
 import { finnLoggedIn, finnLogin, finnLogout, openFinn } from './finn'
@@ -198,6 +199,10 @@ export async function registerIpc(): Promise<void> {
   ipcMain.handle(IPC.publishNow, (_event, id: string) => publishNow(id, currentPictures()))
   ipcMain.handle(IPC.discardListing, (_event, id: string) => discardListing(id))
   ipcMain.handle(IPC.refreshListingStatuses, () => refreshStatuses())
+  ipcMain.handle(IPC.readHandlingTimes, () => readHandlingTimes())
+  ipcMain.handle(IPC.setHandlingTime, (_event, id: string, days: number, shipByDate: string) =>
+    setHandlingTime(id, days, shipByDate)
+  )
 
   ipcMain.handle(IPC.openKleinanzeigen, (_event, id: string) =>
     openKleinanzeigen(id, currentPictures())

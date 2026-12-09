@@ -2,7 +2,7 @@
  * Ship-by date -> eBay handling time (Id 26). eBay's DispatchTimeMax counts business days
  * after payment; ebay.de allows these values (GeteBayDetails, 2026-10-28).
  */
-const HANDLING_DAYS_ALLOWED = [0, 1, 2, 3, 4, 5, 6, 7, 10, 15, 20, 30] as const
+export const HANDLING_DAYS_ALLOWED = [0, 1, 2, 3, 4, 5, 6, 7, 10, 15, 20, 30] as const
 
 /** ISO date (YYYY-MM-DD) in local time. */
 export function isoDate(date: Date): string {
@@ -34,6 +34,19 @@ export function businessDaysBetween(from: Date, to: Date): number {
     if (day !== 0 && day !== 6) count++
   }
   return count
+}
+
+/**
+ * The day `days` business days (Mon-Fri) after `from`: what a handling time promises for a sale
+ * on `from`. 0 is the day itself.
+ */
+export function addBusinessDays(from: Date, days: number): Date {
+  const cursor = new Date(from.getFullYear(), from.getMonth(), from.getDate())
+  for (let left = days; left > 0;) {
+    cursor.setDate(cursor.getDate() + 1)
+    if (cursor.getDay() !== 0 && cursor.getDay() !== 6) left--
+  }
+  return cursor
 }
 
 /**

@@ -4,11 +4,16 @@ import type { ViewKey } from '@shared/platform'
 import type { AppConfig, Offer } from '@shared/types'
 import { missingKeys } from '@shared/secrets'
 import { api } from './api'
+import { HandlingTimes } from './components/HandlingTimes'
 import { OfferList } from './components/OfferList'
 import { Settings } from './components/Settings'
 import { Wizard } from './wizard/Wizard'
 
-type View = { kind: 'list' } | { kind: 'settings' } | { kind: 'wizard'; offerId: string }
+type View =
+  | { kind: 'list' }
+  | { kind: 'settings' }
+  | { kind: 'handling' }
+  | { kind: 'wizard'; offerId: string }
 
 function App(): React.JSX.Element {
   const [config, setConfig] = useState<AppConfig | null>(null)
@@ -16,6 +21,8 @@ function App(): React.JSX.Element {
   const [view, setView] = useState<View>({ kind: 'list' })
   // which place to sell the offer list shows (Id 39); it stays while the app runs
   const [listView, setListView] = useState<ViewKey>('ebay')
+  // Bearbeitungszeiten is sending changes to eBay (Id 41): leaving the page would hide their outcome
+  const [sending, setSending] = useState(false)
 
   const reloadOffers = useCallback(() => api.listOffers().then(setOffers), [])
   // Scheduled/live offers: ask eBay whether they sold or ended (Id 9), quietly in the background.
@@ -90,11 +97,11 @@ function App(): React.JSX.Element {
         <h1>SSF - sell. stuff. fast.</h1>
         <span className="spacer" />
         {view.kind !== 'list' && (
-          <button className="link" onClick={() => setView({ kind: 'list' })}>
+          <button className="link" disabled={sending} onClick={() => setView({ kind: 'list' })}>
             Angebote
           </button>
         )}
-        <button className="link" onClick={() => setView({ kind: 'settings' })}>
+        <button className="link" disabled={sending} onClick={() => setView({ kind: 'settings' })}>
           Einstellungen
         </button>
       </header>
@@ -111,6 +118,28 @@ function App(): React.JSX.Element {
           onUpdate={(change) => applyToOffer(current.id, change)}
           onClose={() => setView({ kind: 'list' })}
         />
+      ) : view.kind === 'handling' ? (
+        <HandlingTimes
+          offers={offers}
+          onOffers={(asked) => {
+            // only what eBay said (sold, ended, deleted, live): everything else in an offer may
+            // be newer here than in the snapshot the main process read
+            const status = new Map(asked.map((o) => [o.id, o]))
+            setOffers((list) =>
+              list.map((o) => {
+                const now = status.get(o.id)
+                return now && now.status !== o.status ? now : o
+              })
+            )
+          }}
+          onOfferSaved={(saved) => {
+            latest.current.set(saved.id, saved)
+            setOffers((list) => list.map((o) => (o.id === saved.id ? saved : o)))
+          }}
+          onConfig={setConfig}
+          onBusy={setSending}
+          onBack={() => setView({ kind: 'list' })}
+        />
       ) : (
         <OfferList
           offers={offers}
@@ -123,6 +152,7 @@ function App(): React.JSX.Element {
               setView({ kind: 'wizard', offerId: offer.id })
             })
           }
+          onHandling={() => setView({ kind: 'handling' })}
           onOpen={(offer) => setView({ kind: 'wizard', offerId: offer.id })}
           onDelete={(offer) => api.deleteOffer(offer.id).then(reloadOffers)}
         />

@@ -25,6 +25,8 @@ export interface TradingResponse {
   errors: TradingError[]
   /** Convenience: first value of a tag, e.g. ItemID, FullURL, EndTime. */
   get(tagName: string): string | null
+  /** What is inside every `<tagName>…</tagName>` of the response, e.g. each shipping option. */
+  all(tagName: string): string[]
 }
 
 function unescapeXml(value: string): string {
@@ -55,11 +57,16 @@ export function parseTradingResponse(xml: string): TradingResponse {
   return {
     ack,
     errors,
-    get: (tagName) => {
-      const match = new RegExp(`<${tagName}>([^<]*)</${tagName}>`).exec(xml)
-      return match ? unescapeXml(match[1]) : null
-    }
+    get: (tagName) => tagValue(xml, tagName),
+    all: (tagName) =>
+      [...xml.matchAll(new RegExp(`<${tagName}>([\\s\\S]*?)</${tagName}>`, 'g'))].map((m) => m[1])
   }
+}
+
+/** First value of a tag in a piece of XML; the tag may carry attributes (`currencyID="EUR"`). */
+export function tagValue(xml: string, tagName: string): string | null {
+  const match = new RegExp(`<${tagName}(?:\\s[^>]*)?>([^<]*)</${tagName}>`).exec(xml)
+  return match ? unescapeXml(match[1]) : null
 }
 
 /** The real errors (not warnings) of a response, as one German sentence per line. */
