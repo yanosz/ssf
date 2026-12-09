@@ -1,7 +1,17 @@
 import { finnAdUrl } from '@shared/finn'
 import { kleinanzeigenAdUrl } from '@shared/kleinanzeigen'
 import { canBeListed } from '@shared/listingChecks'
-import { VIEWS, inView, platformOfView, statusInView, type ViewKey } from '@shared/platform'
+import {
+  VIEWS,
+  inView,
+  nextSort,
+  offersInView,
+  platformOfView,
+  statusInView,
+  type ListSort,
+  type SortColumn,
+  type ViewKey
+} from '@shared/platform'
 import type { Offer } from '@shared/types'
 import { api } from '../api'
 import { shortDateTime } from '../format'
@@ -12,6 +22,11 @@ interface Props {
   /** The view that is open; it also says for which platform "Neues Angebot" creates an offer. */
   view: ViewKey
   onView: (view: ViewKey) => void
+  /** The status the open view is filtered by, null for all (Id 39). */
+  status: string | null
+  onStatus: (status: string | null) => void
+  sort: ListSort
+  onSort: (sort: ListSort) => void
   onNew: (platform: Offer['platform']) => void
   /** Opens Bearbeitungszeiten (Id 41), offered in the ebay.de view. */
   onHandling: () => void
@@ -32,6 +47,35 @@ function linkInView(offer: Offer, view: ViewKey): { url: string; title: string }
   return offer.ebay.url ? { url: offer.ebay.url, title: 'Auf eBay ansehen' } : null
 }
 
+/** A column's header that sorts the list by it; the arrow shows the order of the sorted one. */
+function SortHeader({
+  column,
+  label,
+  sort,
+  onSort,
+  title
+}: {
+  column: SortColumn
+  label: string
+  sort: ListSort
+  onSort: (sort: ListSort) => void
+  title: string
+}): React.JSX.Element {
+  const active = sort.column === column
+  return (
+    <th aria-sort={active ? (sort.descending ? 'descending' : 'ascending') : undefined}>
+      <button
+        className={active ? 'sort active' : 'sort'}
+        title={title}
+        onClick={() => onSort(nextSort(sort, column))}
+      >
+        {label}
+        {active && <span className="arrow">{sort.descending ? '▼' : '▲'}</span>}
+      </button>
+    </th>
+  )
+}
+
 /**
  * Angebote (Id 39): one view per place to sell, each a packed table with one line per offer.
  * "Neues Angebot" makes an offer for the place whose view is open and says so.
@@ -40,6 +84,10 @@ export function OfferList({
   offers,
   view,
   onView,
+  status,
+  onStatus,
+  sort,
+  onSort,
   onNew,
   onHandling,
   onOpen,
@@ -50,7 +98,9 @@ export function OfferList({
   // the finn.no view is Norwegian, the others German (Id 40)
   const t = textsFor(platform).list
   const locale = textsFor(platform).locale
-  const shown = offers.filter((offer) => inView(offer, view))
+  const list = offersInView(offers, view, status, sort, locale)
+  const shown = list.offers
+  const sorting = { sort, onSort, title: t.sortTitle }
   return (
     <section className="offers">
       <div className="row">
@@ -69,6 +119,25 @@ export function OfferList({
             </button>
           ))}
         </div>
+        {list.total > 0 && (
+          <label className="status-filter" title={t.filterTitle}>
+            {t.columns.status}
+            <select
+              className={list.status === null ? '' : 'active'}
+              value={list.status ?? ''}
+              onChange={(e) => onStatus(e.target.value || null)}
+            >
+              <option value="">
+                {t.allStatuses} ({list.total})
+              </option>
+              {list.statuses.map((option) => (
+                <option key={option.status} value={option.status}>
+                  {option.status} ({option.count})
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <span className="spacer" />
         {view === 'ebay' && (
           <button
@@ -82,16 +151,16 @@ export function OfferList({
           {t.newOffer(current.label)}
         </button>
       </div>
-      {shown.length === 0 ? (
+      {list.total === 0 ? (
         <p className="muted">{t.empty(current.label)}</p>
       ) : (
         <table className="offer-table">
           <thead>
             <tr>
-              <th>{t.columns.title}</th>
+              <SortHeader column="title" label={t.columns.title} {...sorting} />
               <th className="number">{t.columns.pictures}</th>
-              <th>{t.columns.status}</th>
-              <th>{t.columns.changed}</th>
+              <SortHeader column="status" label={t.columns.status} {...sorting} />
+              <SortHeader column="changed" label={t.columns.changed} {...sorting} />
               <th />
             </tr>
           </thead>

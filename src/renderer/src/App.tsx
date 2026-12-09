@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { applyDraftOutcome } from '@shared/ai/outcomes'
-import type { ViewKey } from '@shared/platform'
+import { DEFAULT_SORT, type ListSort, type ViewKey } from '@shared/platform'
 import type { AppConfig, Offer } from '@shared/types'
 import { missingKeys } from '@shared/secrets'
 import { api } from './api'
@@ -21,6 +21,13 @@ function App(): React.JSX.Element {
   const [view, setView] = useState<View>({ kind: 'list' })
   // which place to sell the offer list shows (Id 39); it stays while the app runs
   const [listView, setListView] = useState<ViewKey>('ebay')
+  // and, next to it, the status filter of each view and the order of the list
+  const [listStatus, setListStatus] = useState<Record<ViewKey, string | null>>({
+    ebay: null,
+    kleinanzeigen: null,
+    finn: null
+  })
+  const [listSort, setListSort] = useState<ListSort>(DEFAULT_SORT)
   // Bearbeitungszeiten is sending changes to eBay (Id 41): leaving the page would hide their outcome
   const [sending, setSending] = useState(false)
 
@@ -145,6 +152,10 @@ function App(): React.JSX.Element {
           offers={offers}
           view={listView}
           onView={setListView}
+          status={listStatus[listView]}
+          onStatus={(status) => setListStatus((all) => ({ ...all, [listView]: status }))}
+          sort={listSort}
+          onSort={setListSort}
           onNew={(platform) =>
             api.createOffer(platform).then((offer) => {
               latest.current.set(offer.id, offer)

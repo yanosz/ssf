@@ -40,7 +40,9 @@ Optional, all in Einstellungen:
 ## Selling one thing
 
 Angebote has a view per place to sell: ebay.de, Kleinanzeigen and finn.no. "Neues Angebot
-für …" ("Ny annonse på finn.no") starts an offer for the place whose view is open.
+für …" ("Ny annonse på finn.no") starts an offer for the place whose view is open. Click a column
+header (Titel, Status, Geändert) to sort by it, again to reverse; "Status" next to the tabs
+shows only the offers with one status.
 
 On the phone page, "Foto aufnehmen" or "Aus Mediathek wählen" sends each picture straight to
 the Mac; with an offer open on Bilder it is selected for that offer at once. Then the wizard:

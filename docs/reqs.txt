@@ -890,6 +890,17 @@ are different things to do.
   with "…", the full one on hover; a click opens the offer), number of pictures, status in
   that place, last change, and at the end "Ansehen" (the listing or ad in the browser) and
   "Löschen". About 35 offers fit the window at its start size (Id 28).
+- The table starts sorted by last change, newest first. A click on the header Titel, Status
+  or Geändert sorts by that column (titles in the view's language, case ignored, numbers as
+  numbers, offers without a title last; states in the order an offer goes through them, e.g.
+  Entwurf, Geplant, Online, Verkauft, Beendet); a second click reverses it; an arrow marks the
+  sorted column. Ties: newest change first.
+- A select "Status" next to the tabs filters the view: "Alle (19)", then each status that
+  occurs in the view with its count ("Online (9)", "Beendet (7)"). A filtered list shows the
+  select highlighted. When no offer has the chosen status any more, the view shows all again.
+  The tabs always count all offers of their place.
+- The status filter of each view and the sort stay while the app runs, like the view; opening
+  an offer and coming back keeps them. The logic lives in src/shared/platform.ts.
 - An offer is made for one place (`platform` in the offer; offers from before are eBay
   offers). "Neues Angebot" creates it for the place whose view is open and says so on the
   button: "Neues Angebot für ebay.de", "Neues Angebot für Kleinanzeigen". The wizard shows

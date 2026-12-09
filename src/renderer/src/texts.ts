@@ -195,6 +195,10 @@ const de = {
     empty: (place: string): string =>
       `Noch keine Angebote für ${place}. Leg mit „Neues Angebot für ${place}“ los.`,
     columns: { title: 'Titel', pictures: 'Bilder', status: 'Status', changed: 'Geändert' },
+    /** The status filter (Id 39): "Alle (19)", then one entry per status. */
+    allStatuses: 'Alle',
+    filterTitle: 'Nur Angebote mit diesem Status zeigen',
+    sortTitle: 'Klicken sortiert nach dieser Spalte, noch ein Klick dreht die Reihenfolge um',
     untitled: 'Ohne Titel',
     view: 'Ansehen',
     delete: 'Löschen',
@@ -381,6 +385,9 @@ const nb: Texts = {
     newOffer: (place) => `Ny annonse på ${place}`,
     empty: (place) => `Ingen annonser for ${place} ennå. Kom i gang med «Ny annonse på ${place}».`,
     columns: { title: 'Tittel', pictures: 'Bilder', status: 'Status', changed: 'Endret' },
+    allStatuses: 'Alle',
+    filterTitle: 'Vis bare annonser med denne statusen',
+    sortTitle: 'Klikk for å sortere etter denne kolonnen, klikk igjen for motsatt rekkefølge',
     untitled: 'Uten tittel',
     view: 'Se',
     delete: 'Slett',

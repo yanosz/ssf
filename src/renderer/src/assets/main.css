@@ -1054,3 +1054,51 @@ button.danger {
   background: var(--color-background-mute);
   box-shadow: -6px 0 0 var(--color-accent);
 }
+
+/* Angebote (Id 39): the status filter in the list's header row, the headers that sort */
+.status-filter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--ev-c-text-2);
+}
+
+.status-filter select {
+  font: inherit;
+  color: var(--ev-c-text-1);
+  background: var(--color-input);
+  border: 1px solid var(--color-input-border);
+  border-radius: 6px;
+  padding: 2px 4px;
+}
+
+/* a filtered list stands out, so a short list does not look like all there is */
+.status-filter select.active {
+  border-color: var(--color-accent);
+  font-weight: 600;
+}
+
+.offer-table th button.sort {
+  padding: 0;
+  font-size: 12px;
+  color: inherit;
+  background: transparent;
+  border: none;
+}
+
+.offer-table th button.sort:hover {
+  background: transparent;
+  color: var(--color-link);
+  text-decoration: underline;
+}
+
+.offer-table th button.sort.active {
+  color: var(--ev-c-text-1);
+  font-weight: 600;
+}
+
+.offer-table th button.sort .arrow {
+  margin-left: 3px;
+  font-size: 9px;
+}
