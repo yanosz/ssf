@@ -14,23 +14,9 @@ import {
 import * as store from '../store'
 import { userAccessToken } from './auth'
 import { saveStatusFrom } from './listing'
-import { tradingCall } from './trading'
+import { ebayErrorMessage, tradingCall } from './trading'
 
 /** Bearbeitungszeiten (Id 41): what eBay has for the running fixed-price listings, and changing it. */
-
-/**
- * An error as a German sentence for the page. The app's own errors are German already; a lost
- * connection (`fetch failed`) or an HTTP status from eBay is not.
- */
-function message(error: unknown): string {
-  const text = error instanceof Error ? error.message : String(error)
-  if (error instanceof TypeError)
-    return 'eBay ist nicht erreichbar. Besteht eine Internetverbindung?'
-  const http = /HTTP (\d+)/.exec(text)
-  return http
-    ? `eBay antwortet gerade nicht richtig (HTTP ${http[1]}). Bitte später noch einmal.`
-    : text
-}
 
 /**
  * Asks eBay for the handling time of every listing the page shows. The same answer says whether
@@ -44,7 +30,7 @@ export async function readHandlingTimes(): Promise<HandlingTimesRead> {
     try {
       token = await userAccessToken()
     } catch (error) {
-      return { offers: await store.listOffers(), times, error: message(error) }
+      return { offers: await store.listOffers(), times, error: ebayErrorMessage(error) }
     }
     await Promise.all(
       candidates.map(async (offer) => {
@@ -59,7 +45,7 @@ export async function readHandlingTimes(): Promise<HandlingTimesRead> {
               : { days, error: days === null ? 'eBay nennt keine Bearbeitungszeit.' : null }
         } catch (error) {
           console.error('handling time: GetItem failed', offer.ebay.itemId, error)
-          times[offer.id] = { days: null, error: message(error) }
+          times[offer.id] = { days: null, error: ebayErrorMessage(error) }
         }
       })
     )
@@ -113,6 +99,6 @@ export async function setHandlingTime(
     return { offer, error: null }
   } catch (error) {
     console.error('handling time: change failed', offerId, error)
-    return { offer, error: message(error) }
+    return { offer, error: ebayErrorMessage(error) }
   }
 }

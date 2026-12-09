@@ -12,10 +12,15 @@ import {
   type SortColumn,
   type ViewKey
 } from '@shared/platform'
+import { changeLine, changeText, type StatusChange } from '@shared/statusRefresh'
 import type { Offer } from '@shared/types'
 import { api } from '../api'
 import { shortDateTime } from '../format'
 import { textsFor } from '../texts'
+
+/** The start refresh (Id 9): running, or what it found until I close it. */
+export type StartRefresh =
+  { running: true } | { running: false; changes: StatusChange[]; problem: string | null }
 
 interface Props {
   offers: Offer[]
@@ -28,6 +33,9 @@ interface Props {
   sort: ListSort
   onSort: (sort: ListSort) => void
   onNew: (platform: Offer['platform']) => void
+  /** The start refresh, shown in the ebay.de view; null when there is nothing to show. */
+  refresh: StartRefresh | null
+  onCloseRefresh: () => void
   /** Opens Bearbeitungszeiten (Id 41), offered in the ebay.de view. */
   onHandling: () => void
   onOpen: (offer: Offer) => void
@@ -77,6 +85,61 @@ function SortHeader({
 }
 
 /**
+ * The start refresh (Id 9) above the list: that it asks eBay, then what changed or went wrong,
+ * until I close it.
+ */
+function RefreshNotice({
+  refresh,
+  untitled,
+  onClose
+}: {
+  refresh: StartRefresh
+  untitled: string
+  onClose: () => void
+}): React.JSX.Element {
+  if (refresh.running) {
+    return (
+      <p className="muted refresh-status">
+        <span className="spinner" aria-hidden="true" />
+        Status bei eBay wird abgefragt …
+      </p>
+    )
+  }
+  const { changes, problem } = refresh
+  const close = (
+    <button className="link close" title="Meldung schließen" onClick={onClose}>
+      ×
+    </button>
+  )
+  if (changes.length === 0 && !problem) {
+    return (
+      <p className="muted refresh-status">
+        Status bei eBay geprüft, nichts geändert.
+        {close}
+      </p>
+    )
+  }
+  return (
+    <div
+      className={changes.length > 0 ? 'notice ok refresh-notice' : 'notice error refresh-notice'}
+    >
+      {close}
+      {changes.length > 0 && (
+        <>
+          Bei eBay geändert:
+          <ul>
+            {changes.map((change) => (
+              <li key={change.id}>{changeLine(change, untitled)}</li>
+            ))}
+          </ul>
+        </>
+      )}
+      {problem && <p className="problem">{problem} Beim nächsten Start fragt SSF wieder.</p>}
+    </div>
+  )
+}
+
+/**
  * Angebote (Id 39): one view per place to sell, each a packed table with one line per offer.
  * "Neues Angebot" makes an offer for the place whose view is open and says so.
  */
@@ -89,6 +152,8 @@ export function OfferList({
   sort,
   onSort,
   onNew,
+  refresh,
+  onCloseRefresh,
   onHandling,
   onOpen,
   onDelete
@@ -101,6 +166,11 @@ export function OfferList({
   const list = offersInView(offers, view, status, sort, locale)
   const shown = list.offers
   const sorting = { sort, onSort, title: t.sortTitle }
+  // what the start refresh changed is about ebay.de: its view shows it and marks the rows
+  const showRefresh = view === 'ebay' ? refresh : null
+  const changed = new Map(
+    showRefresh && !showRefresh.running ? showRefresh.changes.map((c) => [c.id, c]) : []
+  )
   return (
     <section className="offers">
       <div className="row">
@@ -151,6 +221,9 @@ export function OfferList({
           {t.newOffer(current.label)}
         </button>
       </div>
+      {showRefresh && (
+        <RefreshNotice refresh={showRefresh} untitled={t.untitled} onClose={onCloseRefresh} />
+      )}
       {list.total === 0 ? (
         <p className="muted">{t.empty(current.label)}</p>
       ) : (
@@ -175,15 +248,19 @@ export function OfferList({
                   : view === 'ebay' && offer.kleinanzeigen
                     ? 'auch Kleinanzeigen'
                     : null
+              const change = changed.get(offer.id)
               return (
-                <tr key={offer.id}>
+                <tr key={offer.id} className={change ? 'changed' : undefined}>
                   <td className="title">
                     <button className="link" title={title} onClick={() => onOpen(offer)}>
                       {title}
                     </button>
                   </td>
                   <td className="number">{offer.pictureIds.length}</td>
-                  <td>
+                  <td
+                    className={change ? 'status' : undefined}
+                    title={change ? `Bei eBay geändert: ${changeText(change)}` : undefined}
+                  >
                     {statusInView(offer, view)}
                     {also && <span className="muted"> · {also}</span>}
                   </td>

@@ -4,8 +4,9 @@ import { DEFAULT_SORT, type ListSort, type ViewKey } from '@shared/platform'
 import type { AppConfig, Offer } from '@shared/types'
 import { missingKeys } from '@shared/secrets'
 import { api } from './api'
+import { errorText } from './format'
 import { HandlingTimes } from './components/HandlingTimes'
-import { OfferList } from './components/OfferList'
+import { OfferList, type StartRefresh } from './components/OfferList'
 import { Settings } from './components/Settings'
 import { Wizard } from './wizard/Wizard'
 
@@ -32,8 +33,47 @@ function App(): React.JSX.Element {
   const [sending, setSending] = useState(false)
 
   const reloadOffers = useCallback(() => api.listOffers().then(setOffers), [])
-  // Scheduled/live offers: ask eBay whether they sold or ended (Id 9), quietly in the background.
-  const refreshStatuses = useCallback(() => api.refreshListingStatuses().then(setOffers), [])
+  // the start refresh as the offer list shows it (Id 9); null: nothing to show, or closed
+  const [refresh, setRefresh] = useState<StartRefresh | null>(null)
+
+  // The newest state of every offer, also before React has rendered it: AI results are applied
+  // to it, so a result never overwrites another one or my typing (Id 37).
+  const latest = useRef(new Map<string, Offer>())
+  useEffect(() => {
+    latest.current = new Map(offers.map((o) => [o.id, o]))
+  }, [offers])
+
+  // Scheduled, live and ended offers: ask eBay whether they sold, ended or were relisted (Id 9).
+  // The list says that it asks and then what changed, so it never changes unexplained.
+  const refreshStatuses = useCallback(() => {
+    setRefresh({ running: true })
+    api.refreshListingStatuses().then(
+      (result) => {
+        // only what eBay changed: anything else may be newer here than in the main process
+        const changed = new Map<string, Offer>()
+        for (const { id } of result.changes) {
+          const now = result.offers.find((o) => o.id === id)
+          const mine = latest.current.get(id)
+          if (!now || !mine) continue
+          const merged = { ...mine, status: now.status, ebay: now.ebay, updatedAt: now.updatedAt }
+          latest.current.set(id, merged)
+          changed.set(id, merged)
+        }
+        setOffers((list) => list.map((o) => changed.get(o.id) ?? o))
+        setRefresh(
+          result.asked === 0
+            ? null
+            : { running: false, changes: result.changes, problem: result.problem }
+        )
+      },
+      (error) =>
+        setRefresh({
+          running: false,
+          changes: [],
+          problem: `eBay konnte nicht gefragt werden: ${errorText(error)}`
+        })
+    )
+  }, [])
 
   useEffect(() => {
     // No picture folder is fine: pictures come from the phone (Id 29), the folder is optional.
@@ -44,13 +84,6 @@ function App(): React.JSX.Element {
     })
     reloadOffers().then(refreshStatuses)
   }, [reloadOffers, refreshStatuses])
-
-  // The newest state of every offer, also before React has rendered it: AI results are applied
-  // to it, so a result never overwrites another one or my typing (Id 37).
-  const latest = useRef(new Map<string, Offer>())
-  useEffect(() => {
-    latest.current = new Map(offers.map((o) => [o.id, o]))
-  }, [offers])
 
   const updateOffer = useCallback((offer: Offer) => {
     latest.current.set(offer.id, offer)
@@ -163,6 +196,8 @@ function App(): React.JSX.Element {
               setView({ kind: 'wizard', offerId: offer.id })
             })
           }
+          refresh={refresh}
+          onCloseRefresh={() => setRefresh(null)}
           onHandling={() => setView({ kind: 'handling' })}
           onOpen={(offer) => setView({ kind: 'wizard', offerId: offer.id })}
           onDelete={(offer) => api.deleteOffer(offer.id).then(reloadOffers)}

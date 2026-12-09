@@ -15,6 +15,8 @@ import {
 } from '@shared/ebay/listingStatus'
 import { errorText, type TradingResponse } from '@shared/ebay/xml'
 import { scheduledStart } from '@shared/listingChecks'
+import { mapLimit } from '@shared/mapLimit'
+import { failureText, statusChanges, type StatusRefresh } from '@shared/statusRefresh'
 import type { Offer, Picture } from '@shared/types'
 import { loadConfig } from '../config'
 import { ebayPictures } from '@shared/pictureVariant'
@@ -22,7 +24,7 @@ import { renderEbayImage, imageSize } from '../pictures/variants'
 import * as store from '../store'
 import { userAccessToken } from './auth'
 import { ebayEnv } from './env'
-import { tradingCall, uploadPicture } from './trading'
+import { ebayErrorMessage, tradingCall, uploadPicture } from './trading'
 
 function itemUrl(itemId: string): string {
   return ebayEnv() === 'production'
@@ -152,11 +154,11 @@ async function listNow(offer: Offer, input: ListingInput, token: string): Promis
 
 /** eBay no longer has the listing (Id 9): the offer stops claiming it, keeping the item id. */
 function markDeleted(offer: Offer): Promise<Offer> {
-  return store.saveOffer({
-    ...offer,
+  return store.updateOffer(offer.id, (now) => ({
+    ...now,
     status: 'deleted',
-    ebay: { ...offer.ebay, url: null, scheduledFor: null }
-  })
+    ebay: { ...now.ebay, url: null, scheduledFor: null }
+  }))
 }
 
 /**
@@ -186,42 +188,76 @@ function statusRequestXml(itemId: string): string {
   return `<?xml version="1.0" encoding="utf-8"?><GetItemRequest xmlns="urn:ebay:apis:eBLBaseComponents"><ItemID>${itemId}</ItemID><OutputSelector>ListingStatus</OutputSelector><OutputSelector>QuantitySold</OutputSelector><OutputSelector>StartTime</OutputSelector><OutputSelector>RelistedItemID</OutputSelector></GetItemRequest>`
 }
 
+/** GetItem calls of the start refresh at a time: one after the other took several seconds. */
+const PARALLEL_REQUESTS = 4
+
+/** The start refresh that is running; a second call while it runs gets the same one. */
+let refreshing: Promise<StatusRefresh> | null = null
+
 /**
  * Asks eBay for every scheduled, live or ended offer whether it ended, sold, still runs, no
- * longer exists or was relisted (Id 9), and saves what changed. Errors for single items are
- * logged, not thrown.
+ * longer exists or was relisted (Id 9), saves what changed and says what changed and what could
+ * not be asked. Runs once at a time: React's StrictMode starts the app's effects twice in dev.
  */
-export async function refreshStatuses(): Promise<Offer[]> {
-  const offers = await store.listOffers()
-  const open = offers.filter(
+export function refreshStatuses(): Promise<StatusRefresh> {
+  refreshing ??= askEbayForStatuses().finally(() => {
+    refreshing = null
+  })
+  return refreshing
+}
+
+async function askEbayForStatuses(): Promise<StatusRefresh> {
+  const startedAt = Date.now()
+  const before = await store.listOffers()
+  const open = before.filter(
     (o) =>
       (o.status === 'scheduled' || o.status === 'live' || o.status === 'ended') && o.ebay.itemId
   )
-  if (open.length === 0) return offers
+  if (open.length === 0) return { offers: before, asked: 0, changes: [], problem: null }
   let token: string
   try {
     token = await userAccessToken()
-  } catch {
-    return offers
+  } catch (error) {
+    const problem = failureText(open.length, open.length, ebayErrorMessage(error))
+    return { offers: before, asked: open.length, changes: [], problem }
   }
-  for (const offer of open) {
+  // each offer is its own file and its saves are queued, so offers can be asked at once
+  const failures = await mapLimit(open, PARALLEL_REQUESTS, async (offer) => {
     try {
       const item = await tradingCall('GetItem', statusRequestXml(offer.ebay.itemId!), token)
-      if (relistedItemId(item)) await followRelists(offer, item, token)
-      else await saveStatusFrom(offer, item)
+      if (relistedItemId(item)) return await followRelists(offer, item, token)
+      await saveStatusFrom(offer, item)
+      // an ended offer's listing may be gone from eBay after a while: no failure (Id 9)
+      if (item.ack === 'Failure' && !listingGone(item) && offer.status !== 'ended')
+        return errorText(item) || 'eBay hat das Angebot nicht genannt.'
+      return null
     } catch (error) {
       console.error('status refresh failed', offer.ebay.itemId, error)
+      return ebayErrorMessage(error)
     }
-  }
-  return store.listOffers()
+  })
+  const offers = await store.listOffers()
+  const changes = statusChanges(open, offers)
+  const failed = failures.filter((reason): reason is string => reason !== null)
+  const problem = failed.length > 0 ? failureText(failed.length, open.length, failed[0]) : null
+  const seconds = ((Date.now() - startedAt) / 1000).toFixed(1)
+  console.log(
+    `status refresh: asked about ${open.length} offers in ${seconds} s, ${changes.length} changed, ${failed.length} failed`
+  )
+  return { offers, asked: open.length, changes, problem }
 }
 
 /**
  * The offer's listing was relisted, by hand on ebay.de or by eBay (Id 9): the offer follows it,
  * through a chain of relists up to MAX_RELISTS, and takes the item id, URL and status of the
- * newest listing. Price, format and everything else stay as the app has them.
+ * newest listing. Price, format and everything else stay as the app has them. Returns why eBay
+ * could not be asked about the newest listing, null when it could.
  */
-async function followRelists(offer: Offer, item: TradingResponse, token: string): Promise<Offer> {
+async function followRelists(
+  offer: Offer,
+  item: TradingResponse,
+  token: string
+): Promise<string | null> {
   let itemId = offer.ebay.itemId!
   let answer = item
   for (let step = 0; step < MAX_RELISTS; step++) {
@@ -234,22 +270,23 @@ async function followRelists(offer: Offer, item: TradingResponse, token: string)
   const status = relistedStatus(answer, now)
   if (!status) {
     console.error('status refresh: relisted item not readable', offer.ebay.itemId, '->', itemId)
-    return offer
+    return errorText(answer) || 'eBay hat das neu eingestellte Angebot nicht genannt.'
   }
   console.log(`status refresh: ${offer.ebay.itemId} relisted as ${itemId}, now ${status}`)
   const started = answer.get('StartTime')
   const ran = status === 'live' || status === 'sold' || status === 'ended'
-  return store.saveOffer({
-    ...offer,
+  await store.updateOffer(offer.id, (saved) => ({
+    ...saved,
     status,
     ebay: {
-      ...offer.ebay,
+      ...saved.ebay,
       itemId,
       url: status === 'deleted' ? null : itemUrl(itemId),
       scheduledFor: status === 'scheduled' ? started : null,
       liveSince: ran ? started : null
     }
-  })
+  }))
+  return null
 }
 
 /**
@@ -261,12 +298,12 @@ export async function saveStatusFrom(offer: Offer, item: TradingResponse): Promi
   if (status === 'deleted') return markDeleted(offer)
   if (status === offer.status) return offer
   const started = item.get('StartTime')
-  return store.saveOffer({
-    ...offer,
+  return store.updateOffer(offer.id, (saved) => ({
+    ...saved,
     status,
     ebay: {
-      ...offer.ebay,
-      liveSince: status === 'live' ? (offer.ebay.liveSince ?? started) : offer.ebay.liveSince
+      ...saved.ebay,
+      liveSince: status === 'live' ? (saved.ebay.liveSince ?? started) : saved.ebay.liveSince
     }
-  })
+  }))
 }

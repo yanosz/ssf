@@ -1102,3 +1102,44 @@ button.danger {
   margin-left: 3px;
   font-size: 9px;
 }
+
+/* Angebote: the start refresh (Id 9), that it asks eBay and then what changed, until closed */
+.refresh-status {
+  margin: 6px 0 0;
+  font-size: 13px;
+}
+
+.refresh-status .close,
+.refresh-notice .close {
+  padding: 0 6px;
+  font-size: 15px;
+  line-height: 1;
+  color: var(--ev-c-text-2);
+}
+
+.refresh-notice {
+  position: static;
+  margin-top: 8px;
+  box-shadow: none;
+  font-size: 13px;
+}
+
+.refresh-notice .close {
+  float: right;
+}
+
+.refresh-notice ul {
+  margin: 2px 0 0;
+  padding-left: 18px;
+}
+
+.refresh-notice .problem {
+  margin: 4px 0 0;
+  color: var(--color-danger);
+}
+
+/* a row the start refresh changed: its status stands out until the message is closed */
+.offer-table tr.changed td.status {
+  font-weight: 600;
+  color: var(--color-ok);
+}

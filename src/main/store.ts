@@ -124,6 +124,19 @@ export async function saveOffer(offer: Offer): Promise<Offer> {
   })
 }
 
+/**
+ * Changes the offer as it is saved right now, in the queue of its saves: what eBay said about a
+ * listing (Id 9) never undoes a change saved meanwhile.
+ */
+export async function updateOffer(id: string, change: (offer: Offer) => Offer): Promise<Offer> {
+  const file = offerFile(id)
+  return queueWrite(id, async () => {
+    const saved = { ...change(await readOffer(file)), updatedAt: new Date().toISOString() }
+    await writeFileAtomic(file, JSON.stringify(saved, null, 2))
+    return saved
+  })
+}
+
 export async function deleteOffer(id: string): Promise<void> {
   const file = offerFile(id)
   return queueWrite(id, () => fs.rm(file, { force: true }))

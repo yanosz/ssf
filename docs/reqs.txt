@@ -228,6 +228,16 @@ do nothing, eBay starts it on that day.
   sold, ended, live and deleted, and follows relists (next bullet). An ended offer changes only
   by a relist. The offer list shows each offer's status (Id 39); the day a scheduled listing
   starts is on its Zusammenfassung.
+- The start refresh is visible, because the list must never change unexplained: while it runs,
+  the ebay.de view of the list says "Status bei eBay wird abgefragt …" with a spinner; then
+  "Bei eBay geändert:" with one line per changed offer (title, old → new status, "(neu
+  eingestellt)" for a relist) and those rows' status highlighted, else "Status bei eBay
+  geprüft, nichts geändert."; if eBay could not be asked (not logged in, no network) or some
+  offers not, it says so and that the next start asks again. The message stays until I close
+  it (×). It runs once per start (a second call while it runs gets the same run, also under
+  React's StrictMode in dev) and asks eBay about four offers at a time. It saves only what
+  eBay said (status, item id, link, start) onto the offer as it is then, so a change saved
+  meanwhile stays. What changed is computed in src/shared/statusRefresh.ts.
 - A listing I end and relist by hand on ebay.de (or that eBay relists) gets a new item id;
   GetItem on the old one names it as RelistedItemID. The offer follows it, through up to five
   relists in a row: item id and link point to the newest listing, and the status is that
@@ -396,6 +406,9 @@ Not yet seen in real use, as far as the notes say; strike what has been seen sin
   that my real account left (Id 10), so whether eBay takes the change there the same way,
   and what the delivery date on ebay.de shows afterwards, is unseen.
 - eBay login in the system browser with a passkey (Id 10).
+- The start refresh's message (Id 9): seen in a test instance on a copy of my data
+  (production, two relists set back by hand), not yet in my own app; some offers failing
+  (network) is unseen.
 - A listing deleted by hand on ebay.de (Id 9): only GetItem was seen (production, error 17).
   EndItem's answer is taken from the error the app showed (same text as error 17, code not
   logged). Not yet seen: the app turning such an offer into "deleted" on start, "Jetzt neu
@@ -909,6 +922,7 @@ are different things to do.
   Kleinanzeigen (Id 32) shows in both, marked "auch Kleinanzeigen" / "auch eBay", each view
   with the status there (Kleinanzeigen: "Entwurf" or "Eingestellt").
 - The ebay.de view has a second button, "Bearbeitungszeiten" (Id 41).
+- Above the table the ebay.de view shows the start refresh and what it changed (Id 9).
 - The finn.no view is Norwegian (Id 40): Tittel, Bilder, Status ("Utkast", "Utkast på FINN",
   "Lagt ut"), Endret, "Se" and "Slett"; its button is "Ny annonse på finn.no". "Se" opens the
   ad on finn.no once the offer has a FINN-kode; deleting says that the draft or ad on FINN

@@ -85,3 +85,17 @@ async function uploadViaTrading(jpeg: Buffer, name: string, token: string): Prom
   }
   return url
 }
+
+/**
+ * An error as a German sentence for the page. The app's own errors are German already; a lost
+ * connection (`fetch failed`) or an HTTP status from eBay is not.
+ */
+export function ebayErrorMessage(error: unknown): string {
+  const text = error instanceof Error ? error.message : String(error)
+  if (error instanceof TypeError)
+    return 'eBay ist nicht erreichbar. Besteht eine Internetverbindung?'
+  const http = /HTTP (\d+)/.exec(text)
+  return http
+    ? `eBay antwortet gerade nicht richtig (HTTP ${http[1]}). Bitte später noch einmal.`
+    : text
+}

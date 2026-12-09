@@ -2,6 +2,7 @@ import type { DetailsOutcome, DraftOutcome, PicturesOutcome, PriceOutcome } from
 import type { HandlingChange, HandlingTimesRead } from './handlingUpdate'
 import type { Lang } from './lang'
 import type { EbayPicture } from './pictureVariant'
+import type { StatusRefresh } from './statusRefresh'
 import type {
   AppConfig,
   CategoryAspect,
@@ -123,8 +124,11 @@ export interface Api {
   /** API keys for the packaged app (Id 15): status per key and saving new values. */
   secretsStatus(): Promise<SecretsStatus>
   saveSecrets(values: Partial<Record<keyof SecretsStatus, string>>): Promise<SecretsStatus>
-  /** Asks eBay for the current state of scheduled/live offers; returns the updated offers. */
-  refreshListingStatuses(): Promise<Offer[]>
+  /**
+   * The start refresh (Id 9): asks eBay about scheduled, live and ended offers; returns all
+   * offers, what changed and what could not be asked. A call while it runs gets the same run.
+   */
+  refreshListingStatuses(): Promise<StatusRefresh>
   /**
    * Bearbeitungszeiten (Id 41): the handling time eBay has for every running fixed-price
    * listing, and setting one. Both answer with a plain German `error` instead of throwing.
