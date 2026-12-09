@@ -277,3 +277,39 @@ Answer: `ListingType` Chinese, `StartPrice` 5.0, `BuyItNowPrice` 20.0, no `BestO
 
 Not done: a real fixed-price listing (`AddItem`), so the Preisvorschlag button on ebay.de and an
 incoming proposal are unseen.
+
+## Handling time of a listing that is on eBay (2026-12-09)
+
+Question (docs/reqs.txt Id 41): can the app change `DispatchTimeMax` of a listing after it was
+created? Sandbox, site 77, three listings made with `AddItem` the way the app makes them (inline
+`ShippingDetails` with `DE_DHLPaket` 7.69 and `DE_Pickup`, `DispatchTimeMax` 5): a scheduled
+auction (start in 3 days), a running auction with Sofort-Kaufen (3 days), a running fixed price
+with Preisvorschlag. Calls: `docs/spikes/ebay-handling-time.sh`.
+
+| call                                                                  | answer                                                                       |
+| --------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `GetItem` with `OutputSelector` DispatchTimeMax, EndTime, BidCount, … | all three, the scheduled one too: `DispatchTimeMax` 5                        |
+| `ReviseItem`, `Item` = `ItemID` + `DispatchTimeMax` only              | `Ack` Success, no warning, and **nothing changes**: `GetItem` still says 5   |
+| the same with 8, a value ebay.de does not allow                       | `Ack` Success as well, still 5: the field is not even looked at              |
+| `ReviseItem`, `ItemID` + `DispatchTimeMax` + the whole `ShippingDetails` | changed, read back with `GetItem`; shipping services and prices unchanged |
+| … on the scheduled auction (5 -> 2)                                   | changed; `StartTime` stays                                                   |
+| … on the running auction without bids, shorter (1) and longer (10)    | both changed                                                                 |
+| … on the running fixed price: 2, 0, 3                                 | changed                                                                      |
+| … with 8                                                              | `Failure`, error 23102 "Ungültige Bearbeitungszeit"                          |
+| … with `<VerifyOnly>true</VerifyOnly>`                                | `Ack` as for the real call, nothing changes                                  |
+
+So: send the handling time together with the shipping options, and read the value back with
+`GetItem`, because `Success` alone proves nothing. `ShippingDetails` rebuilt from `GetItem`'s
+answer (`ShippingType`, and per option priority, service, cost) is accepted.
+
+The sandbox user is in eBay's Rahmenbedingungen programme (every call warns 21919456, and each
+`ReviseItem` that works maps the shipping to a new policy, warning 21920361 "Pauschal:
+DE_DHLPaket EUR 7,69, 2 Unternehmen"). There the handling time lives in the shipping policy,
+which may be why the field alone is ignored. Jan's real account is out of the programme (Id 10):
+whether the field alone would do there is not known, and not needed with the rule above.
+
+Not tried: an auction with bids (needs a second sandbox user) and an auction in its last 12
+hours; eBay restricts revising in both cases (title, description, duration are named in its
+documentation, the handling time is not). Nothing in production.
+
+The three listings were ended with `EndItem` afterwards.

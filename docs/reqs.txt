@@ -553,7 +553,7 @@ Name: Ship-by date and handling time
   business days from today to the chosen day, rounded up to a value ebay.de allows (0-7, 10,
   15, 20, 30); the page shows it. More than 30 is not possible and gives a warning. "Jetzt
   online stellen" computes it again; a listing eBay starts by itself keeps the value from the
-  day it was created. Changing it for listings that are on eBay already is planned: Id 41.
+  day it was created.
 - A ship-by day that has passed must be picked anew: the Zusammenfassung lists it as a
   problem, "Bei eBay anlegen" and "Jetzt online stellen" stay off, and the listing builder
   refuses the offer. Counted from today it would promise shipping on the day of payment.
@@ -561,7 +561,7 @@ Name: Ship-by date and handling time
   Without a date eBay's default applies (3 business days).
 - Fixed price (Id 34): the listing has no end, so the page says "Spätestmöglicher Verkauf:
   offen" and asks for the day I could hand the parcel in if it sold today; that handling time
-  stands for every later sale.
+  stands for every later sale. Updating it while the listing runs is planned: Id 41.
 
 Id: 27
 Type: non-functional
@@ -1012,22 +1012,24 @@ Open:
 
 Id: 41
 Type: open
-Name: Bearbeitungszeiten: update the handling time of listings on eBay (planned, nothing built)
+Name: Bearbeitungszeiten: update the handling time of running fixed-price listings (planned)
 
-Why: the handling time is counted on the day a listing is created (Id 26) and then stands
-still while the days pass. A listing made on Monday for a Friday at the post office still says
-4 business days on Thursday, when 1 would do and would look better to a buyer; and once that
-Friday has passed, or my plans change, the listing promises something I did not plan.
+Why: a fixed-price listing (Id 34) has no end. Its handling time was counted on the day it was
+created (Id 26) and stands for every later sale, so it goes stale as the days pass: a listing
+made for a post-office day in three weeks still promises that long when I could ship in two
+days, e.g. before Christmas, and a buyer sees the late delivery date. An auction is different:
+it sells at its end, the handling time was set for that day and stays right; and making it
+later for people who already bid is not wanted. So auctions are left alone.
 
 Decided:
 - ebay.de only. Kleinanzeigen is pickup only; finn.no when it exists, if at all.
 - A page "Bearbeitungszeiten", opened with a button of that name in the ebay.de view of
   Angebote (Id 39), with a way back to the list.
-- It lists the eBay offers whose listing is on eBay and not finished: scheduled and live.
-  Not listed: drafts, sold, ended, discarded and deleted ones, and listings without shipping
-  (pickup only), where the handling time means nothing.
-- One row per offer: title, when it ends ("Geplant ab …", "Läuft bis …", "Festpreis"), my
-  post-office day, "Bisher", "Neu", and a checkbox "Ändern".
+- It lists the eBay offers that run at a fixed price (status live, format fixed price) and
+  offer shipping. Not listed: auctions, scheduled listings ("Jetzt online stellen" counts the
+  time anew, Id 26), finished ones (sold, ended, discarded, deleted), drafts, and pickup-only
+  listings, where the handling time means nothing.
+- One row per offer: title, my post-office day, "Bisher", "Neu", and a checkbox "Ändern".
   - Bisher: the handling time the listing has on eBay now, asked from eBay when the page
     opens (GetItem), not remembered by the app: I may have changed it on ebay.de. A listing
     that sold, ended or was deleted meanwhile drops out, as on start (Id 9).
@@ -1038,14 +1040,17 @@ Decided:
   calendar of Versand ("Wann kannst du zur Post?"); a day clicked there counts for all rows
   instead, clicking it again returns to the offers' own days. A row whose own day has passed
   or is missing has no proposal until I pick one.
-- Checkbox: ticked by itself where Neu differs from Bisher. Where both are the same the row
-  says "passt" and has none. An auction that ends after its post-office day says so and is
-  not ticked by itself: the day does not cover a sale at the end.
-- "N Bearbeitungszeiten bei eBay ändern" sends the ticked rows one after the other
-  (ReviseItem with the handling time only). Each row shows that it is being sent, then
-  "geändert" or eBay's reason in plain German; one failed row does not stop the others. A
-  line at the end says how many were changed and how many not. Nothing goes to eBay before
-  that click, and nothing but the handling time changes.
+- Checkbox: ticked by itself where Neu differs from Bisher, shorter or longer. Where both
+  are the same the row says "passt" and has none.
+- "N Bearbeitungszeiten bei eBay ändern" sends the ticked rows one after the other. Each row
+  shows that it is being sent, then "geändert" or eBay's reason in plain German; one failed
+  row does not stop the others. A line at the end says how many were changed and how many
+  not. Nothing goes to eBay before that click.
+- What is sent: ReviseItem with the handling time and the shipping options exactly as eBay
+  has them for the listing now (from GetItem), so nothing but the handling time changes.
+  With the handling time alone eBay answered Success and changed nothing. Therefore a row
+  counts as "geändert" only when GetItem afterwards shows the new value
+  (docs/spikes/ebay-api.md, docs/spikes/ebay-handling-time.sh).
 - A changed offer keeps the day used as its ship-by day, so its Zusammenfassung says the
   same as eBay; the day also becomes the default for the next offer (Id 26).
 - No confirmation dialog: the list with its checkboxes is the confirmation, and a handling
@@ -1053,18 +1058,12 @@ Decided:
 - It acts on my real listings: only I click the button (as "Jetzt online stellen").
 
 Order of work:
-1. Spike in the sandbox with curl (docs/spikes/ebay-api.md): GetItem returning
-   DispatchTimeMax and the end; ReviseItem with ItemID and DispatchTimeMax alone on a
-   scheduled listing, a running auction and a running fixed price, or whether eBay wants the
-   whole ShippingDetails again; what it answers for an auction with bids and for one in its
-   last 12 hours.
-2. The rows from offers and eBay's answers (Bisher, day, Neu, ticked, hints) as a pure
-   function in src/shared with tests; the ReviseItem XML next to addItem.ts.
-3. Main process: read the handling times, send the changes. The page.
-4. My real listings; what is still untried goes to Id 17.
+1. The rows from offers and eBay's answers (Bisher, day, Neu, ticked) as a pure function in
+   src/shared with tests; the ReviseItem XML next to addItem.ts.
+2. Main process: read the handling times, send the changes, read them back. The page.
+3. My real listings; what is still untried goes to Id 17. Seen so far in the sandbox only,
+   whose user is in the Rahmenbedingungen programme that my real account left (Id 10).
 
 Open:
-- Whether eBay lets the handling time of an auction with bids, or in its last 12 hours, be
-  changed. eBay restricts revising in both cases; its documentation names title, description
-  and duration, not the handling time. If it refuses, such a row says so up front and has no
-  checkbox.
+- One post-office day per visit of the page, as above, or days I go regularly ("immer
+  samstags"), from which the app would count by itself.
