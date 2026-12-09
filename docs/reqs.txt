@@ -224,8 +224,18 @@ do nothing, eBay starts it on that day.
 - Why the Trading API (XML) and not the Inventory API: it supports Sofort-Kaufen on auctions,
   a handling time per listing and inline shipping.
 - Offer status: draft -> scheduled -> live / sold / ended / discarded / deleted. On start the
-  app asks eBay about scheduled and live listings and updates sold, ended, live and deleted. The offer list
-  shows each offer's status (Id 39); the day a scheduled listing starts is on its Zusammenfassung.
+  app asks eBay (GetItem, one per offer) about scheduled, live and ended listings and updates
+  sold, ended, live and deleted, and follows relists (next bullet). An ended offer changes only
+  by a relist. The offer list shows each offer's status (Id 39); the day a scheduled listing
+  starts is on its Zusammenfassung.
+- A listing I end and relist by hand on ebay.de (or that eBay relists) gets a new item id;
+  GetItem on the old one names it as RelistedItemID. The offer follows it, through up to five
+  relists in a row: item id and link point to the newest listing, and the status is that
+  listing's, by the same rules (sold, ended, live, scheduled, deleted); since when it is
+  online (Zusammenfassung) is that listing's start. Why: I ended auctions early and relisted
+  them at a fixed price with Preisvorschlag; one of them sold while the app still showed the
+  old auction as ended. What I changed on ebay.de (price, format, Preisvorschlag) the app does
+  not take over: only item id, link and status follow.
 - An ended, discarded or deleted offer can be listed again and deleted; a sold one cannot.
 - "Jetzt online stellen" on a scheduled offer uses the pictures uploaded when the listing was
   created.
@@ -1035,7 +1045,9 @@ later for people who already bid is not wanted. So auctions are left alone.
   offer shipping (`handlingCandidates`, src/shared/handlingUpdate.ts). Not listed: auctions,
   scheduled listings ("Jetzt online stellen" counts the time anew, Id 26), finished ones
   (sold, ended, discarded, deleted), drafts, and pickup-only listings, where the handling
-  time means nothing.
+  time means nothing. An offer whose listing I relisted by hand (Id 9) is asked under the new
+  item id; the format is the one in the app, so an auction I relisted at a fixed price on
+  ebay.de is not listed.
 - One row per offer: title, my post-office day, "Bisher bei eBay", "Neu", a checkbox
   "Ändern", and what became of the change.
   - Bisher: the handling time the listing has on eBay now, asked from eBay when the page

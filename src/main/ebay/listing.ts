@@ -6,7 +6,13 @@ import {
   type ListingInput,
   type SellerSetup
 } from '@shared/ebay/addItem'
-import { listingGone, statusFromGetItem } from '@shared/ebay/listingStatus'
+import {
+  listingGone,
+  MAX_RELISTS,
+  relistedItemId,
+  relistedStatus,
+  statusFromGetItem
+} from '@shared/ebay/listingStatus'
 import { errorText, type TradingResponse } from '@shared/ebay/xml'
 import { scheduledStart } from '@shared/listingChecks'
 import type { Offer, Picture } from '@shared/types'
@@ -175,14 +181,21 @@ export async function discardListing(
   return { offer: saved, alreadyGone }
 }
 
+/** GetItem with what the start refresh needs (Id 9). */
+function statusRequestXml(itemId: string): string {
+  return `<?xml version="1.0" encoding="utf-8"?><GetItemRequest xmlns="urn:ebay:apis:eBLBaseComponents"><ItemID>${itemId}</ItemID><OutputSelector>ListingStatus</OutputSelector><OutputSelector>QuantitySold</OutputSelector><OutputSelector>StartTime</OutputSelector><OutputSelector>RelistedItemID</OutputSelector></GetItemRequest>`
+}
+
 /**
- * Asks eBay for every scheduled or live offer whether it ended, sold, still runs or no longer
- * exists (Id 9), and saves the new status. Errors for single items are logged, not thrown.
+ * Asks eBay for every scheduled, live or ended offer whether it ended, sold, still runs, no
+ * longer exists or was relisted (Id 9), and saves what changed. Errors for single items are
+ * logged, not thrown.
  */
 export async function refreshStatuses(): Promise<Offer[]> {
   const offers = await store.listOffers()
   const open = offers.filter(
-    (o) => (o.status === 'scheduled' || o.status === 'live') && o.ebay.itemId
+    (o) =>
+      (o.status === 'scheduled' || o.status === 'live' || o.status === 'ended') && o.ebay.itemId
   )
   if (open.length === 0) return offers
   let token: string
@@ -193,8 +206,9 @@ export async function refreshStatuses(): Promise<Offer[]> {
   }
   for (const offer of open) {
     try {
-      const xml = `<?xml version="1.0" encoding="utf-8"?><GetItemRequest xmlns="urn:ebay:apis:eBLBaseComponents"><ItemID>${offer.ebay.itemId}</ItemID><OutputSelector>ListingStatus</OutputSelector><OutputSelector>QuantitySold</OutputSelector><OutputSelector>StartTime</OutputSelector></GetItemRequest>`
-      await saveStatusFrom(offer, await tradingCall('GetItem', xml, token))
+      const item = await tradingCall('GetItem', statusRequestXml(offer.ebay.itemId!), token)
+      if (relistedItemId(item)) await followRelists(offer, item, token)
+      else await saveStatusFrom(offer, item)
     } catch (error) {
       console.error('status refresh failed', offer.ebay.itemId, error)
     }
@@ -203,8 +217,44 @@ export async function refreshStatuses(): Promise<Offer[]> {
 }
 
 /**
- * Saves what a GetItem answer (ListingStatus, QuantitySold, StartTime) says about a scheduled or
- * live offer: sold, ended, live or deleted (Id 9). Returns the offer as it is then.
+ * The offer's listing was relisted, by hand on ebay.de or by eBay (Id 9): the offer follows it,
+ * through a chain of relists up to MAX_RELISTS, and takes the item id, URL and status of the
+ * newest listing. Price, format and everything else stay as the app has them.
+ */
+async function followRelists(offer: Offer, item: TradingResponse, token: string): Promise<Offer> {
+  let itemId = offer.ebay.itemId!
+  let answer = item
+  for (let step = 0; step < MAX_RELISTS; step++) {
+    const next = relistedItemId(answer)
+    if (!next) break
+    itemId = next
+    answer = await tradingCall('GetItem', statusRequestXml(itemId), token)
+  }
+  const now = new Date()
+  const status = relistedStatus(answer, now)
+  if (!status) {
+    console.error('status refresh: relisted item not readable', offer.ebay.itemId, '->', itemId)
+    return offer
+  }
+  console.log(`status refresh: ${offer.ebay.itemId} relisted as ${itemId}, now ${status}`)
+  const started = answer.get('StartTime')
+  const ran = status === 'live' || status === 'sold' || status === 'ended'
+  return store.saveOffer({
+    ...offer,
+    status,
+    ebay: {
+      ...offer.ebay,
+      itemId,
+      url: status === 'deleted' ? null : itemUrl(itemId),
+      scheduledFor: status === 'scheduled' ? started : null,
+      liveSince: ran ? started : null
+    }
+  })
+}
+
+/**
+ * Saves what a GetItem answer (ListingStatus, QuantitySold, StartTime) on the offer's own listing
+ * says: sold, ended, live or deleted (Id 9). Returns the offer as it is then.
  */
 export async function saveStatusFrom(offer: Offer, item: TradingResponse): Promise<Offer> {
   const status = statusFromGetItem(offer.status, item, new Date())

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { listingGone, statusFromGetItem } from './listingStatus'
+import {
+  listingGone,
+  relistedItemId,
+  relistedStatus,
+  statusFromGetItem
+} from './listingStatus'
 import { parseTradingResponse, type TradingResponse } from './xml'
 
 /** GetItem answers as eBay production gave them on 2026-12-03 (shortened). */
@@ -60,5 +65,66 @@ describe('statusFromGetItem', () => {
   it('keeps the status on any other failure', () => {
     expect(statusFromGetItem('scheduled', failure('931'), now)).toBe('scheduled')
     expect(statusFromGetItem('live', parseTradingResponse('garbage'), now)).toBe('live')
+  })
+
+  it('keeps an ended offer ended, also when eBay no longer finds its listing', () => {
+    expect(statusFromGetItem('ended', endedAuction, now)).toBe('ended')
+    expect(statusFromGetItem('ended', deleted, now)).toBe('ended')
+  })
+})
+
+/**
+ * Production, 2026-12-09: the auction of the Besteckset, ended by hand and relisted on ebay.de a
+ * minute later at a fixed price with Preisvorschlag; the relisted one sold on 2026-12-06. Also
+ * the I Robot DVD, relisted the same way and still running. Shortened; the relisted listings name
+ * their parent as RelistParentID, which is no relist.
+ */
+const relistedAuction = parseTradingResponse(
+  `<GetItemResponse xmlns="urn:ebay:apis:eBLBaseComponents"><Ack>Success</Ack><Item><ListingDetails><StartTime>2026-11-30T11:06:58.000Z</StartTime><EndTime>2026-12-01T08:58:14.000Z</EndTime><RelistedItemID>147706462467</RelistedItemID><EndingReason>NotAvailable</EndingReason></ListingDetails><ListingType>Chinese</ListingType><SellingStatus><QuantitySold>0</QuantitySold><ListingStatus>Completed</ListingStatus></SellingStatus></Item></GetItemResponse>`
+)
+const relistSold = parseTradingResponse(
+  `<GetItemResponse xmlns="urn:ebay:apis:eBLBaseComponents"><Ack>Success</Ack><Item><ListingDetails><StartTime>2026-12-01T08:59:19.000Z</StartTime><EndTime>2026-12-06T21:08:14.000Z</EndTime></ListingDetails><ListingType>FixedPriceItem</ListingType><RelistParentID>147705036807</RelistParentID><SellingStatus><QuantitySold>1</QuantitySold><ListingStatus>Completed</ListingStatus></SellingStatus></Item></GetItemResponse>`
+)
+const relistRunning = parseTradingResponse(
+  `<GetItemResponse xmlns="urn:ebay:apis:eBLBaseComponents"><Ack>Success</Ack><Item><ListingDetails><StartTime>2026-12-01T19:41:41.000Z</StartTime><EndTime>2027-01-01T19:41:41.000Z</EndTime></ListingDetails><ListingType>FixedPriceItem</ListingType><RelistParentID>147705496741</RelistParentID><SellingStatus><QuantitySold>0</QuantitySold><ListingStatus>Active</ListingStatus></SellingStatus></Item></GetItemResponse>`
+)
+/** An auction that ended early without a relist (Joma Triathlonanzug). */
+const endedAuction = parseTradingResponse(
+  `<GetItemResponse xmlns="urn:ebay:apis:eBLBaseComponents"><Ack>Success</Ack><Item><ListingDetails><StartTime>2026-11-30T11:03:07.000Z</StartTime><EndTime>2026-11-30T12:39:39.000Z</EndTime><EndingReason>NotAvailable</EndingReason></ListingDetails><ListingType>Chinese</ListingType><SellingStatus><QuantitySold>0</QuantitySold><ListingStatus>Completed</ListingStatus></SellingStatus></Item></GetItemResponse>`
+)
+const later = new Date('2026-12-09T10:00:00Z')
+
+describe('relistedItemId', () => {
+  it('names the listing that took the place of an ended one', () => {
+    expect(relistedItemId(relistedAuction)).toBe('147706462467')
+  })
+
+  it('is null without a relist, and for failures', () => {
+    expect(relistedItemId(endedAuction)).toBeNull()
+    expect(relistedItemId(relistSold)).toBeNull()
+    expect(relistedItemId(relistRunning)).toBeNull()
+    expect(relistedItemId(deleted)).toBeNull()
+    expect(relistedItemId(parseTradingResponse('garbage'))).toBeNull()
+  })
+})
+
+describe('relistedStatus', () => {
+  it('is the status of the relisted listing: sold, live, ended', () => {
+    expect(relistedStatus(relistSold, later)).toBe('sold')
+    expect(relistedStatus(relistRunning, later)).toBe('live')
+    expect(relistedStatus(endedAuction, later)).toBe('ended')
+  })
+
+  it('counts a relisted listing before its start as scheduled', () => {
+    expect(relistedStatus(item('Active', 0, '2026-12-24T17:57:00Z'), later)).toBe('scheduled')
+  })
+
+  it('is deleted for a relisted listing deleted by hand', () => {
+    expect(relistedStatus(deleted, later)).toBe('deleted')
+  })
+
+  it('is null when eBay could not be asked', () => {
+    expect(relistedStatus(failure('931'), later)).toBeNull()
+    expect(relistedStatus(parseTradingResponse('<html>Bad Gateway</html>'), later)).toBeNull()
   })
 })
