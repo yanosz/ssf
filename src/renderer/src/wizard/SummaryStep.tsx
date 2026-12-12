@@ -6,6 +6,7 @@ import {
   kleinanzeigenPrice,
   kleinanzeigenProblems
 } from '@shared/kleinanzeigen'
+import { canBeRevised, partsText, unsentParts } from '@shared/ebay/revise'
 import { composeDescription } from '@shared/listingText'
 import { offeredTiers } from '@shared/shipping/dhl'
 import { handlingDaysFor, parseIsoDate } from '@shared/shipping/handling'
@@ -104,6 +105,17 @@ export function SummaryStep({ offer, onChange, ai }: Props): React.JSX.Element {
       )
     }
   }
+  // "Bei eBay ändern" (Id 9): what changed in the app goes to the listing on eBay.
+  const revise = (): Promise<void> =>
+    run('Änderungen werden an eBay gesendet', async () => {
+      const result = await api.reviseListing(offer.id)
+      if (result.error) setError(result.error)
+      else
+        setNote(
+          `Bei eBay geändert: ${partsText(result.parts)}. Das Angebot dort entspricht jetzt der App.`
+        )
+      return result.offer
+    })
   const discard = (): Promise<void> =>
     run('Geplantes Angebot wird verworfen', async () => {
       const { offer: saved, alreadyGone } = await api.discardListing(offer.id)
@@ -139,6 +151,11 @@ export function SummaryStep({ offer, onChange, ai }: Props): React.JSX.Element {
   const shipByGone = shipByProblem(offer, now)
   const conditionName =
     conditions.find((c) => c.id === offer.conditionId)?.name ?? offer.conditionId
+  // a listed offer: what differs from what was last sent to eBay; null = not known (listed
+  // before the app kept it), then it may differ and the button sends everything
+  const revisable = canBeRevised(offer.status) && offer.ebay.itemId !== null
+  const unsent = revisable ? unsentParts(offer) : null
+  const pending = unsent !== null && unsent.length > 0
   const tiers = offeredTiers(offer)
   const kleinanzeigenPriceEur = kleinanzeigenPrice(offer)
   const handlingDays = offer.shipByDate
@@ -160,8 +177,22 @@ export function SummaryStep({ offer, onChange, ai }: Props): React.JSX.Element {
   ) : note ? (
     <p className="notice ok">{note}</p>
   ) : !editable ? (
-    offer.status === 'scheduled' && shipByGone ? (
+    pending && problems.length > 0 ? (
+      <div className="notice error">
+        Geändert, aber nur in der App: {partsText(unsent ?? [])}. Bevor es an eBay gehen kann:
+        <ul className="problems">
+          {problems.map((p) => (
+            <li key={p}>{p}</li>
+          ))}
+        </ul>
+      </div>
+    ) : offer.status === 'scheduled' && shipByGone ? (
       <p className="notice error">{shipByGone}</p>
+    ) : pending ? (
+      <p className="notice pending">
+        Geändert, aber bisher nur in der App: {partsText(unsent ?? [])}. Mit „Bei eBay ändern“ geht
+        es an das Angebot bei eBay.
+      </p>
     ) : null
   ) : proposing ? (
     working('Die KI stellt die Bilder für eBay zusammen … (etwa 10 Sekunden)')
@@ -282,10 +313,31 @@ export function SummaryStep({ offer, onChange, ai }: Props): React.JSX.Element {
           {offer.ebay.url && (
             <button onClick={() => api.openExternal(offer.ebay.url!)}>Auf eBay ansehen</button>
           )}
+          {revisable && (
+            <button
+              className={pending ? 'primary' : undefined}
+              disabled={busy !== null || problems.length > 0}
+              title={
+                problems.length > 0
+                  ? problems.join('\n')
+                  : unsent === null
+                    ? 'Schickt Titel, Beschreibung, Kategorie, Zustand, Preis, Versand, Merkmale und Bilder an das Angebot bei eBay'
+                    : pending
+                      ? `Schickt ${partsText(unsent ?? [])} an das Angebot bei eBay`
+                      : 'Bei eBay steht schon, was hier steht. Ein Klick schickt trotzdem alles hin, z. B. nach einer Änderung auf ebay.de.'
+              }
+              onClick={() => void revise()}
+            >
+              Bei eBay ändern
+            </button>
+          )}
+          {revisable && unsent !== null && !pending && (
+            <span className="muted">Entspricht dem Angebot bei eBay.</span>
+          )}
           {offer.status === 'scheduled' && (
             <>
               <button
-                className="primary"
+                className={pending ? undefined : 'primary'}
                 disabled={busy !== null || shipByGone !== null}
                 onClick={() => void publishNow()}
               >

@@ -246,6 +246,27 @@ do nothing, eBay starts it on that day.
   them at a fixed price with Preisvorschlag; one of them sold while the app still showed the
   old auction as ended. What I changed on ebay.de (price, format, Preisvorschlag) the app does
   not take over: only item id, link and status follow.
+- "Bei eBay ändern": a live or scheduled offer stays editable in the wizard, and this button on
+  its Zusammenfassung sends what I changed to the listing on eBay (ReviseItem on its item id;
+  a scheduled one keeps its start). It is built by the same code as AddItem (title, the
+  composed description, category, condition, prices, shipping with handling time, item
+  specifics, pictures), without schedule, format, location and returns.
+  - The offer keeps what was last sent to eBay (AddItem, "Jetzt online stellen", ReviseItem,
+    and the handling time of Id 41). Where the offer differs, the Zusammenfassung says
+    "Geändert, aber bisher nur in der App: Beschreibung, Bilder" and the button is the main
+    one; the ebay.de view of the list marks the row "nicht bei eBay". Only the parts that
+    differ are sent. An offer listed before this was kept, or one where nothing differs, sends
+    everything, without an alarm.
+  - Pictures: only a changed set is uploaded again; otherwise the uploaded URLs stay.
+  - First GetItem: a listing that sold or ended meanwhile gets that status and nothing is sent;
+    auction and fixed price cannot be swapped on eBay, so another format is refused with what
+    to do. What blocks "Bei eBay anlegen" (e.g. a passed ship-by day) blocks this too.
+  - eBay's refusal is shown in its German words (an auction with bids or in its last 12 hours
+    takes no new title, description or specifics); warnings count as success. A price I took
+    out (Sofort-Kaufen, the minimum for Preisvorschläge) is removed with DeletedField; a changed
+    fixed price drops eBay's minimum, so a second ReviseItem sets it again.
+  - While it runs: "Änderungen werden an eBay gesendet …"; then "Bei eBay geändert: …" or the
+    refusal and that the changes are still only in the app.
 - An ended, discarded or deleted offer can be listed again and deleted; a sold one cannot.
 - "Jetzt online stellen" on a scheduled offer uses the pictures uploaded when the listing was
   created.
@@ -267,8 +288,9 @@ Name: eBay integration
 - eBay developer account with keysets for sandbox and production. Marketplace EBAY_DE,
   currency EUR, language de-DE.
 - APIs: Trading API with the OAuth user token for listings (VerifyAddItem, AddItem, EndItem,
-  GetItem, ReviseItem for the handling time, Id 41); Media API for the picture upload (Id 11); with the application token Taxonomy
-  (category suggestions, specifics), Metadata (conditions) and Browse (comps, EAN lookup).
+  GetItem, ReviseItem for "Bei eBay ändern", Id 9, and for the handling time, Id 41); Media API
+  for the picture upload (Id 11); with the application token Taxonomy (category suggestions,
+  specifics), Metadata (conditions) and Browse (comps, EAN lookup).
 - Login: OAuth 2.0 authorization code flow, scopes api_scope, sell.inventory, sell.account.
   The refresh token (18 months) is stored with Electron's safeStorage.
   - eBay's redirect is a RuName whose accepted URL must be HTTPS, so there is no loopback
@@ -405,6 +427,8 @@ Not yet seen in real use, as far as the notes say; strike what has been seen sin
   yet: my real fixed-price listings. The sandbox user is in the Rahmenbedingungen programme
   that my real account left (Id 10), so whether eBay takes the change there the same way,
   and what the delivery date on ebay.de shows afterwards, is unseen.
+- "Bei eBay ändern" (Id 9): not yet seen: changed pictures or prices (the second call for the
+  minimum of Preisvorschläge), a DeletedField, a scheduled listing, an auction with bids.
 - eBay login in the system browser with a passkey (Id 10).
 - The start refresh's message (Id 9): seen in a test instance on a copy of my data
   (production, two relists set back by hand), not yet in my own app; some offers failing

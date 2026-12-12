@@ -95,7 +95,9 @@ export async function setHandlingTime(
         }.`
       )
     }
-    offer = await store.saveOffer({ ...offer, shipByDate })
+    // what eBay has now counts as sent, so "Bei eBay ändern" does not offer it again (Id 9)
+    const sent = offer.ebay.sent ? { ...offer.ebay.sent, shipByDate } : offer.ebay.sent
+    offer = await store.saveOffer({ ...offer, shipByDate, ebay: { ...offer.ebay, sent } })
     return { offer, error: null }
   } catch (error) {
     console.error('handling time: change failed', offerId, error)

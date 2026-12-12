@@ -79,7 +79,6 @@ export function listingInputFromOffer(
   // a passed ship-by day would become "ships on the day of payment" (Id 26)
   const shipBy = shipByProblem(offer, now)
   if (shipBy) throw new Error(shipBy)
-  const tiers = offeredTiers(offer)
   return {
     title: offer.title.trim().slice(0, 80),
     descriptionHtml: composeDescription(offer),
@@ -90,13 +89,23 @@ export function listingInputFromOffer(
     scheduleTime,
     handlingDays: offer.shipByDate ? handlingDaysFor(now, parseIsoDate(offer.shipByDate)) : null,
     pictureUrls,
-    aspects: offer.aspects.filter((a) => a.name.trim() && a.value.trim()),
-    shippingServices: [
-      ...tiers.map((t) => ({ service: t.ebayService, costEur: t.priceEur })),
-      { service: EBAY_PICKUP_SERVICE, costEur: 0 }
-    ],
+    aspects: listingAspects(offer),
+    shippingServices: shippingServices(offer),
     location: { postalCode: setup.postalCode, city: setup.city }
   }
+}
+
+/** The item specifics that go to eBay: those with a name and a value. */
+export function listingAspects(offer: Pick<Offer, 'aspects'>): Offer['aspects'] {
+  return offer.aspects.filter((a) => a.name.trim() && a.value.trim())
+}
+
+/** The shipping options of the listing (Id 8): the offered tiers, cheapest first, pickup last. */
+export function shippingServices(offer: Offer): ListingInput['shippingServices'] {
+  return [
+    ...offeredTiers(offer).map((t) => ({ service: t.ebayService, costEur: t.priceEur })),
+    { service: EBAY_PICKUP_SERVICE, costEur: 0 }
+  ]
 }
 
 const money = (eur: number): string => eur.toFixed(2)
@@ -132,72 +141,157 @@ export function aspectValues(value: string): string[] {
  * Preisvorschläge. A fixed-price listing has one duration on ebay.de, "Gültig bis auf Widerruf"
  * (GTC; eBay turns any other into it, warning 21920214), and a quantity, here always one.
  */
-function pricingXml(pricing: ListingPricing): string {
+function pricingXml(pricing: ListingPricing, revise: boolean): string {
+  // ReviseItem gets what can change: the format cannot (checked before, Id 9), a fixed price
+  // stays one piece until sold.
   if (pricing.format === 'fixedPrice') {
     return [
       tag('StartPrice', money(pricing.priceEur)),
       `<BestOfferDetails>${tag('BestOfferEnabled', 'true')}</BestOfferDetails>`,
-      pricing.minOfferEur !== null
-        ? `<ListingDetails>${tag('MinimumBestOfferPrice', money(pricing.minOfferEur))}</ListingDetails>`
-        : '',
-      tag('ListingType', 'FixedPriceItem'),
-      tag('Quantity', 1),
-      tag('ListingDuration', 'GTC')
+      pricing.minOfferEur !== null ? minOfferXml(pricing.minOfferEur) : '',
+      revise ? '' : tag('ListingType', 'FixedPriceItem'),
+      revise ? '' : tag('Quantity', 1),
+      revise ? '' : tag('ListingDuration', 'GTC')
     ].join('')
   }
   return [
     tag('StartPrice', money(pricing.startPriceEur)),
     pricing.buyNowPriceEur !== null ? tag('BuyItNowPrice', money(pricing.buyNowPriceEur)) : '',
-    tag('ListingType', 'Chinese'),
+    revise ? '' : tag('ListingType', 'Chinese'),
     tag('ListingDuration', `Days_${pricing.durationDays}`)
   ].join('')
 }
 
-/** The `<Item>` block shared by VerifyAddItem and AddItem. */
-function buildItemXml(input: ListingInput): string {
+export function minOfferXml(minOfferEur: number): string {
+  return `<ListingDetails>${tag('MinimumBestOfferPrice', money(minOfferEur))}</ListingDetails>`
+}
+
+/**
+ * What the wizard can change in a listing that is on eBay, in the parts ReviseItem sends (Id 9).
+ * Location (Einstellungen), returns and the schedule are no part: they are set by AddItem.
+ */
+export type ListingPart =
+  | 'title'
+  | 'description'
+  | 'category'
+  | 'price'
+  | 'condition'
+  | 'shipping'
+  | 'pictures'
+  | 'specifics'
+
+/**
+ * The pieces of the `<Item>` block in the order AddItem sends them; `part` says to which part of
+ * a revision a piece belongs (none: AddItem only).
+ */
+function itemPieces(
+  input: ListingInput,
+  revise: boolean
+): { part: ListingPart | null; xml: string }[] {
   return [
-    '<Item>',
-    tag('Title', input.title),
-    tag('Description', input.descriptionHtml),
-    `<PrimaryCategory>${tag('CategoryID', input.categoryId)}</PrimaryCategory>`,
-    pricingXml(input.pricing),
-    tag('ScheduleTime', input.scheduleTime),
-    tag('ConditionID', input.conditionId),
-    // eBay allows a condition description for used items only.
-    input.conditionId !== '1000'
-      ? tag('ConditionDescription', input.conditionText.slice(0, 1000))
-      : '',
-    tag('Country', 'DE'),
-    tag('Currency', 'EUR'),
-    tag('Location', input.location.city),
-    tag('PostalCode', input.location.postalCode),
-    input.handlingDays !== null ? tag('DispatchTimeMax', input.handlingDays) : '',
-    `<PictureDetails>${input.pictureUrls.map((u) => tag('PictureURL', u)).join('')}</PictureDetails>`,
-    input.aspects.length > 0
-      ? `<ItemSpecifics>${input.aspects
-          // an EAN that is no product number (a shop's own article number) would name a wrong item
-          .filter((a) => a.name.trim().toLowerCase() !== 'ean' || isProductNumber(a.value.trim()))
-          .map(
-            (a) =>
-              `<NameValueList>${tag('Name', a.name.trim().slice(0, ASPECT_MAX))}${aspectValues(
-                a.value
+    { part: 'title', xml: tag('Title', input.title) },
+    { part: 'description', xml: tag('Description', input.descriptionHtml) },
+    {
+      part: 'category',
+      xml: `<PrimaryCategory>${tag('CategoryID', input.categoryId)}</PrimaryCategory>`
+    },
+    { part: 'price', xml: pricingXml(input.pricing, revise) },
+    { part: null, xml: tag('ScheduleTime', input.scheduleTime) },
+    {
+      part: 'condition',
+      xml:
+        tag('ConditionID', input.conditionId) +
+        // eBay allows a condition description for used items only.
+        (input.conditionId !== '1000'
+          ? tag('ConditionDescription', input.conditionText.slice(0, 1000))
+          : '')
+    },
+    {
+      part: null,
+      xml:
+        tag('Country', 'DE') +
+        tag('Currency', 'EUR') +
+        tag('Location', input.location.city) +
+        tag('PostalCode', input.location.postalCode)
+    },
+    {
+      part: 'shipping',
+      xml: input.handlingDays !== null ? tag('DispatchTimeMax', input.handlingDays) : ''
+    },
+    {
+      part: 'pictures',
+      xml: `<PictureDetails>${input.pictureUrls.map((u) => tag('PictureURL', u)).join('')}</PictureDetails>`
+    },
+    {
+      part: 'specifics',
+      xml:
+        input.aspects.length > 0
+          ? `<ItemSpecifics>${input.aspects
+              // an EAN that is no product number (a shop's own article number) would name a wrong item
+              .filter(
+                (a) => a.name.trim().toLowerCase() !== 'ean' || isProductNumber(a.value.trim())
               )
-                .map((value) => tag('Value', value))
-                .join('')}</NameValueList>`
-          )
-          .join('')}</ItemSpecifics>`
-      : '',
+              .map(
+                (a) =>
+                  `<NameValueList>${tag('Name', a.name.trim().slice(0, ASPECT_MAX))}${aspectValues(
+                    a.value
+                  )
+                    .map((value) => tag('Value', value))
+                    .join('')}</NameValueList>`
+              )
+              .join('')}</ItemSpecifics>`
+          : ''
+    },
     // Private sale, no returns (Id 11), written into the listing itself. No business policies
     // (Rahmenbedingungen): payment is eBay's own handling and needs no field.
-    '<ReturnPolicy><ReturnsAcceptedOption>ReturnsNotAccepted</ReturnsAcceptedOption></ReturnPolicy>',
-    `<ShippingDetails>${tag('ShippingType', 'Flat')}${input.shippingServices
-      .map(
-        (s, i) =>
-          `<ShippingServiceOptions>${tag('ShippingServicePriority', i + 1)}${tag('ShippingService', s.service)}${tag('ShippingServiceCost', money(s.costEur))}</ShippingServiceOptions>`
-      )
-      .join('')}</ShippingDetails>`,
-    '</Item>'
-  ].join('')
+    {
+      part: null,
+      xml: '<ReturnPolicy><ReturnsAcceptedOption>ReturnsNotAccepted</ReturnsAcceptedOption></ReturnPolicy>'
+    },
+    {
+      // the handling time alone changes nothing on eBay: the shipping options go along (Id 41)
+      part: 'shipping',
+      xml: `<ShippingDetails>${tag('ShippingType', 'Flat')}${input.shippingServices
+        .map(
+          (s, i) =>
+            `<ShippingServiceOptions>${tag('ShippingServicePriority', i + 1)}${tag('ShippingService', s.service)}${tag('ShippingServiceCost', money(s.costEur))}</ShippingServiceOptions>`
+        )
+        .join('')}</ShippingDetails>`
+    }
+  ]
+}
+
+/** The `<Item>` block shared by VerifyAddItem and AddItem. */
+function buildItemXml(input: ListingInput): string {
+  return `<Item>${itemPieces(input, false)
+    .map((p) => p.xml)
+    .join('')}</Item>`
+}
+
+/**
+ * ReviseItem for a listing on eBay (Id 9): the same pieces as AddItem, only those of the given
+ * parts, without the schedule (a scheduled listing keeps its start). `deleted` names fields to
+ * remove (DeletedField), e.g. a Sofort-Kaufen price I took out.
+ */
+export function buildReviseItemXml(
+  itemId: string,
+  input: ListingInput,
+  parts: ListingPart[],
+  deleted: string[] = []
+): string {
+  const pieces = itemPieces(input, true)
+    .filter((p) => p.part !== null && parts.includes(p.part))
+    .map((p) => p.xml)
+    .join('')
+  return `<?xml version="1.0" encoding="utf-8"?><ReviseItemRequest xmlns="urn:ebay:apis:eBLBaseComponents">${tag('ErrorLanguage', 'de_DE')}${deleted.map((d) => tag('DeletedField', d)).join('')}<Item>${tag('ItemID', itemId)}${pieces}</Item></ReviseItemRequest>`
+}
+
+/**
+ * A changed fixed price drops the minimum for Preisvorschläge on eBay (ReviseItem docs, field
+ * StartPrice); a second ReviseItem sets it again.
+ */
+export function buildReviseMinOfferXml(itemId: string, minOfferEur: number): string {
+  return `<?xml version="1.0" encoding="utf-8"?><ReviseItemRequest xmlns="urn:ebay:apis:eBLBaseComponents">${tag('ErrorLanguage', 'de_DE')}<Item>${tag('ItemID', itemId)}${minOfferXml(minOfferEur)}</Item></ReviseItemRequest>`
 }
 
 export function buildAddItemXml(call: 'AddItem' | 'VerifyAddItem', input: ListingInput): string {

@@ -2,6 +2,8 @@ import { shell } from 'electron'
 import {
   buildAddItemXml,
   buildEndItemXml,
+  buildReviseItemXml,
+  buildReviseMinOfferXml,
   listingInputFromOffer,
   type ListingInput,
   type SellerSetup
@@ -13,6 +15,18 @@ import {
   relistedStatus,
   statusFromGetItem
 } from '@shared/ebay/listingStatus'
+import {
+  buildGetBeforeReviseXml,
+  canBeRevised,
+  deletedFields,
+  formatProblem,
+  LISTING_PARTS,
+  notRunningText,
+  reviseRefusedText,
+  type ReviseResult,
+  sentListingOf,
+  unsentParts
+} from '@shared/ebay/revise'
 import { errorText, type TradingResponse } from '@shared/ebay/xml'
 import { scheduledStart } from '@shared/listingChecks'
 import { mapLimit } from '@shared/mapLimit'
@@ -94,7 +108,8 @@ export async function createScheduledListing(
       url: itemUrl(itemId),
       scheduledFor: start.toISOString(),
       liveSince: null,
-      pictureUrls
+      pictureUrls,
+      sent: sentListingOf(offer, now)
     }
   })
   void shell.openExternal(saved.ebay.url!)
@@ -115,7 +130,8 @@ export async function publishNow(offerId: string, pictures: Map<string, Picture>
     const token = await userAccessToken()
     const pictureUrls = await uploadPictures(offer, pictures, token)
     const input = listingInputFromOffer(offer, pictureUrls, setup, new Date(), null)
-    return listNow({ ...offer, ebay: { ...offer.ebay, pictureUrls } }, input, token)
+    const sent = sentListingOf(offer, new Date())
+    return listNow({ ...offer, ebay: { ...offer.ebay, pictureUrls, sent } }, input, token)
   }
   if (offer.status !== 'scheduled' || !offer.ebay.itemId) {
     throw new Error('Kein geplantes Angebot bei eBay.')
@@ -129,7 +145,9 @@ export async function publishNow(offerId: string, pictures: Map<string, Picture>
   if (listingGone(ended)) return markDeleted(offer)
   if (ended.ack === 'Failure')
     throw new Error(`Geplantes Angebot konnte nicht beendet werden:\n${errorText(ended)}`)
-  return listNow(offer, input, token)
+  // the pictures are the ones uploaded before: what they show is what was sent then
+  const sent = { ...sentListingOf(offer, new Date()), pictures: offer.ebay.sent?.pictures ?? null }
+  return listNow({ ...offer, ebay: { ...offer.ebay, sent } }, input, token)
 }
 
 /** AddItem without a schedule; saves the offer as live and opens the listing. */
@@ -150,6 +168,95 @@ async function listNow(offer: Offer, input: ListingInput, token: string): Promis
   })
   void shell.openExternal(saved.ebay.url!)
   return saved
+}
+
+/**
+ * "Bei eBay ändern" (Id 9): sends what the wizard changed to the listing on eBay (ReviseItem),
+ * for a live or scheduled offer. Only the parts that differ from what was last sent go, all of
+ * them when that is not known or nothing differs; new pictures are uploaded first, otherwise the
+ * uploaded ones stay. GetItem first: a listing that sold or ended meanwhile gets that status, and
+ * a format eBay cannot change is refused in plain German. A refusal comes back as `error`, so the
+ * page also gets the offer with a status that changed.
+ */
+export async function reviseListing(
+  offerId: string,
+  pictures: Map<string, Picture>
+): Promise<ReviseResult> {
+  let offer = await store.getOffer(offerId)
+  try {
+    const itemId = offer.ebay.itemId
+    if (!itemId || !canBeRevised(offer.status)) throw new Error('Das Angebot ist nicht bei eBay.')
+    const setup = await sellerOrThrow()
+    const now = new Date()
+    // built first: an offer that cannot be listed as it is (e.g. ship-by day passed) sends nothing
+    listingInputFromOffer(offer, [], setup, now, null)
+    const token = await userAccessToken()
+    const before = await tradingCall('GetItem', buildGetBeforeReviseXml(itemId), token)
+    offer = await saveStatusFrom(offer, before)
+    if (!canBeRevised(offer.status)) throw new Error(notRunningText(offer.status))
+    if (before.ack === 'Failure') {
+      throw new Error(errorText(before) || 'eBay hat das Angebot nicht genannt.')
+    }
+    const wrongFormat = formatProblem(offer, before.get('ListingType'))
+    if (wrongFormat) throw new Error(wrongFormat)
+
+    const unsent = unsentParts(offer)
+    const parts = unsent && unsent.length > 0 ? unsent : LISTING_PARTS
+    const pictureUrls = parts.includes('pictures')
+      ? await uploadPictures(offer, pictures, token)
+      : offer.ebay.pictureUrls
+    const input = listingInputFromOffer(offer, pictureUrls, setup, now, null)
+    const deleted = deletedFields(offer, parts, offer.ebay.sent)
+    const revised = await tradingCall(
+      'ReviseItem',
+      buildReviseItemXml(itemId, input, parts, deleted),
+      token
+    )
+    if (revised.ack === 'Failure' || revised.ack === 'PartialFailure') {
+      throw new Error(reviseRefusedText(errorText(revised), offer))
+    }
+    logWarnings('ReviseItem', itemId, revised)
+    // a changed fixed price drops the minimum for Preisvorschläge on eBay: set it again
+    if (
+      parts.includes('price') &&
+      input.pricing.format === 'fixedPrice' &&
+      input.pricing.minOfferEur !== null
+    ) {
+      const min = await tradingCall(
+        'ReviseItem',
+        buildReviseMinOfferXml(itemId, input.pricing.minOfferEur),
+        token
+      )
+      if (min.ack === 'Failure' || min.ack === 'PartialFailure') {
+        throw new Error(
+          `Bei eBay geändert, aber den Mindestbetrag für Preisvorschläge hat eBay nicht übernommen:\n${errorText(min)}`
+        )
+      }
+      logWarnings('ReviseItem (minimum offer)', itemId, min)
+    }
+    console.log(
+      `revise ${itemId}: sent ${parts.join(', ')}${deleted.length ? `, deleted ${deleted.join(', ')}` : ''}`
+    )
+    const sent = sentListingOf(offer, now)
+    offer = await store.updateOffer(offer.id, (saved) => ({
+      ...saved,
+      ebay: { ...saved.ebay, pictureUrls, sent }
+    }))
+    return { offer, error: null, parts }
+  } catch (error) {
+    console.error('revise failed', offerId, error)
+    return { offer, error: ebayErrorMessage(error), parts: [] }
+  }
+}
+
+/** eBay's warnings on a call that succeeded: logged, not shown (an Ack Warning is success). */
+function logWarnings(call: string, itemId: string, response: TradingResponse): void {
+  const warnings = response.errors.filter((e) => e.severity === 'Warning')
+  if (warnings.length > 0) {
+    console.log(
+      `${call} ${itemId}: warnings ${warnings.map((w) => `${w.code} ${w.message}`).join(' | ')}`
+    )
+  }
 }
 
 /** eBay no longer has the listing (Id 9): the offer stops claiming it, keeping the item id. */

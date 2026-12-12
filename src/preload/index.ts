@@ -58,6 +58,7 @@ const api: Api = {
   createListing: (offerId) => ipcRenderer.invoke(IPC.createListing, offerId),
   publishNow: (offerId) => ipcRenderer.invoke(IPC.publishNow, offerId),
   discardListing: (offerId) => ipcRenderer.invoke(IPC.discardListing, offerId),
+  reviseListing: (offerId) => ipcRenderer.invoke(IPC.reviseListing, offerId),
   openKleinanzeigen: (offerId) => ipcRenderer.invoke(IPC.openKleinanzeigen, offerId),
   kleinanzeigenStatus: () => ipcRenderer.invoke(IPC.kleinanzeigenStatus),
   kleinanzeigenLogin: () => ipcRenderer.invoke(IPC.kleinanzeigenLogin),

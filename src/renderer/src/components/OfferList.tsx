@@ -1,3 +1,4 @@
+import { canBeRevised, partsText, unsentParts } from '@shared/ebay/revise'
 import { finnAdUrl } from '@shared/finn'
 import { kleinanzeigenAdUrl } from '@shared/kleinanzeigen'
 import { canBeListed } from '@shared/listingChecks'
@@ -249,6 +250,9 @@ export function OfferList({
                     ? 'auch Kleinanzeigen'
                     : null
               const change = changed.get(offer.id)
+              // changed in the app after it went to eBay, not sent yet (Id 9)
+              const unsent =
+                view === 'ebay' && canBeRevised(offer.status) ? unsentParts(offer) : null
               return (
                 <tr key={offer.id} className={change ? 'changed' : undefined}>
                   <td className="title">
@@ -263,6 +267,15 @@ export function OfferList({
                   >
                     {statusInView(offer, view)}
                     {also && <span className="muted"> · {also}</span>}
+                    {unsent && unsent.length > 0 && (
+                      <span
+                        className="unsent"
+                        title={`${partsText(unsent)} nur in der App geändert; „Bei eBay ändern“ in der Zusammenfassung schickt es hin`}
+                      >
+                        {' '}
+                        · nicht bei eBay
+                      </span>
+                    )}
                   </td>
                   <td className="muted">{shortDateTime(offer.updatedAt, locale)}</td>
                   <td className="actions">

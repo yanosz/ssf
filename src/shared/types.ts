@@ -150,6 +150,36 @@ interface EbayListing {
   liveSince: string | null
   /** eBay-hosted picture URLs from the upload, reused for "Jetzt online stellen". */
   pictureUrls: string[]
+  /**
+   * What was last sent to eBay (AddItem, ReviseItem): the offer is compared with it to show what
+   * is only in the app so far (Id 9). Absent in offers listed before this was kept.
+   */
+  sent?: SentListing | null
+}
+
+/**
+ * The listing as it was last sent to eBay, in the parts ReviseItem sends
+ * (src/shared/ebay/revise.ts). Prices as the offer keeps them (Id 34).
+ */
+export interface SentListing {
+  sentAt: string
+  title: string
+  /** The composed description (Id 6). */
+  description: string
+  categoryId: string | null
+  conditionId: string | null
+  conditionText: string
+  format: ListingFormat
+  startPriceEur: number | null
+  buyNowPriceEur: number | null
+  /** Auction only. */
+  durationDays: number | null
+  shipping: { service: string; costEur: number }[]
+  /** The post-office day the handling time was counted to (Id 26). */
+  shipByDate: string | null
+  aspects: { name: string; value: string }[]
+  /** The pictures as `ebayPictures` listed them, as JSON; null = not known. */
+  pictures: string | null
 }
 
 export interface EbayAuthStatus {

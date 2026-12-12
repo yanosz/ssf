@@ -470,6 +470,12 @@ button.danger {
   color: var(--color-danger);
 }
 
+/* something waits to be sent, e.g. changes that are only in the app so far (Id 9) */
+.notice.pending {
+  border-left-color: var(--color-accent);
+  font-weight: 600;
+}
+
 .item-step h3 {
   font-size: 14px;
   font-weight: 600;
@@ -1147,4 +1153,9 @@ button.danger {
 .offer-table tr.changed td.status {
   font-weight: 600;
   color: var(--color-ok);
+}
+
+/* offer list: changes that are only in the app so far (Id 9) */
+.offer-table .unsent {
+  color: var(--color-accent);
 }

@@ -1,4 +1,5 @@
 import type { DetailsOutcome, DraftOutcome, PicturesOutcome, PriceOutcome } from './ai/outcomes'
+import type { ReviseResult } from './ebay/revise'
 import type { HandlingChange, HandlingTimesRead } from './handlingUpdate'
 import type { Lang } from './lang'
 import type { EbayPicture } from './pictureVariant'
@@ -105,6 +106,11 @@ export interface Api {
   createListing(offerId: string): Promise<Offer>
   publishNow(offerId: string): Promise<Offer>
   discardListing(offerId: string): Promise<{ offer: Offer; alreadyGone: boolean }>
+  /**
+   * "Bei eBay ändern" (Id 9): sends what changed to the live or scheduled listing (ReviseItem).
+   * Answers with eBay's refusal as a plain German `error` instead of throwing.
+   */
+  reviseListing(offerId: string): Promise<ReviseResult>
   /** Kleinanzeigen (Id 32): opens their form in a window and fills it; I publish it myself. */
   openKleinanzeigen(offerId: string): Promise<void>
   /** Kleinanzeigen session: logged in or not, the login window, forgetting the session. */
@@ -197,6 +203,7 @@ export const IPC = {
   createListing: 'offers:create-listing',
   publishNow: 'offers:publish-now',
   discardListing: 'offers:discard-listing',
+  reviseListing: 'offers:revise-listing',
   openKleinanzeigen: 'offers:open-kleinanzeigen',
   kleinanzeigenStatus: 'kleinanzeigen:status',
   kleinanzeigenLogin: 'kleinanzeigen:login',
