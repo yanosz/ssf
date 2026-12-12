@@ -2,6 +2,7 @@ import { wholeEuros } from '../kleinanzeigen'
 import { langOf } from '../lang'
 import { NO_TIER, offeredTiers } from '../shipping/dhl'
 import type {
+  AiCostByProvider,
   BarcodeCheck,
   CategoryAspect,
   Comp,
@@ -11,6 +12,7 @@ import type {
   PriceProposal
 } from '../types'
 import { applyAspectFill } from './aspects'
+import { addCosts, totalUsd } from './cost'
 import { applyDraft, type DraftRound } from './draft'
 import { buildEbaySet, type PictureProposal } from './pictures'
 
@@ -18,14 +20,15 @@ import { buildEbaySet, type PictureProposal } from './pictures'
  * What an AI call produced (docs/reqs.txt Id 37). The main process returns it and saves
  * nothing; the renderer applies it to the offer as it stands when the answer comes, so calls
  * running side by side, and my typing meanwhile, do not overwrite each other. Every outcome
- * carries the cost of its own call, which is added to what the offer has spent by then.
+ * carries the cost of its own call per provider (Id 23), which is added to what the offer has
+ * spent by then.
  */
 
 export interface DraftOutcome {
   round: DraftRound
   /** The barcode check the round was made with (Id 31); null when it could not be done. */
   barcodeCheck: BarcodeCheck | null
-  costUsd: number
+  cost: AiCostByProvider
 }
 
 export interface DetailsOutcome {
@@ -37,7 +40,7 @@ export interface DetailsOutcome {
   error: string | null
   /** The number of draft rounds it was computed for (Id 35). */
   forRound: number
-  costUsd: number
+  cost: AiCostByProvider
 }
 
 /** The price of an offer for ebay.de or Kleinanzeigen: comps in euros and the proposal. */
@@ -45,13 +48,13 @@ export interface EuroPriceOutcome {
   comps: Comp[]
   compsQuery: string
   proposal: PriceProposal
-  costUsd: number
+  cost: AiCostByProvider
 }
 
 /** The price of an offer for finn.no (Id 40): the AI's estimate in NOK, without comps. */
 export interface NokPriceOutcome {
   proposalNok: NokPriceProposal
-  costUsd: number
+  cost: AiCostByProvider
 }
 
 export type PriceOutcome = EuroPriceOutcome | NokPriceOutcome
@@ -60,19 +63,28 @@ export interface PicturesOutcome {
   /** The selection the proposal's indices refer to. */
   pictureIds: string[]
   proposal: PictureProposal
-  costUsd: number
+  cost: AiCostByProvider
 }
 
-/** A call is paid for whether its result is used or not (Id 23). */
-export function addAiCost(offer: Offer, costUsd: number): Offer {
-  return costUsd === 0 ? offer : { ...offer, aiCostUsd: offer.aiCostUsd + costUsd }
+/**
+ * A call is paid for whether its result is used or not (Id 23). The total and the split per
+ * provider grow by the same amount, so they always agree.
+ */
+export function addAiCost(offer: Offer, cost: AiCostByProvider): Offer {
+  const usd = totalUsd(cost)
+  if (usd === 0) return offer
+  return {
+    ...offer,
+    aiCostUsd: offer.aiCostUsd + usd,
+    aiCostByProvider: addCosts(offer.aiCostByProvider, cost)
+  }
 }
 
 /** A new draft round: it replaces the text fields, as every round does (Id 19). */
 export function applyDraftOutcome(offer: Offer, outcome: DraftOutcome): Offer {
   return addAiCost(
     applyDraft({ ...offer, barcodeCheck: outcome.barcodeCheck }, outcome.round),
-    outcome.costUsd
+    outcome.cost
   )
 }
 
@@ -82,7 +94,7 @@ export function applyDraftOutcome(offer: Offer, outcome: DraftOutcome): Offer {
  * Another category resets the condition value (Id 6).
  */
 export function applyDetailsOutcome(offer: Offer, outcome: DetailsOutcome): Offer {
-  const paid = addAiCost(offer, outcome.costUsd)
+  const paid = addAiCost(offer, outcome.cost)
   if (outcome.forRound < offer.drafts.length) return paid
   const sameCategory = outcome.category.id === offer.ebayCategory?.id
   if (!sameCategory && offer.ebayCategoryPickedByMe) return paid
@@ -111,7 +123,7 @@ export function applyPriceOutcome(offer: Offer, outcome: PriceOutcome): Offer {
         priceProposalNok: outcome.proposalNok,
         priceNok: offer.priceNok ?? (marketValueNok >= 1 ? marketValueNok : null)
       },
-      outcome.costUsd
+      outcome.cost
     )
   }
   const { proposal } = outcome
@@ -125,7 +137,7 @@ export function applyPriceOutcome(offer: Offer, outcome: PriceOutcome): Offer {
         priceProposal: proposal,
         buyNowPriceEur: offer.buyNowPriceEur ?? wholeEuros(proposal.marketValueEur)
       },
-      outcome.costUsd
+      outcome.cost
     )
   }
   const noShipping = !proposal.shippingWorthIt || offeredTiers(offer).length === 0
@@ -141,7 +153,7 @@ export function applyPriceOutcome(offer: Offer, outcome: PriceOutcome): Offer {
       shippingInsuredTierId: offer.shippingInsuredTierId ?? (noShipping ? NO_TIER : null),
       shippingHermesTierId: offer.shippingHermesTierId ?? (noShipping ? NO_TIER : null)
     },
-    outcome.costUsd
+    outcome.cost
   )
 }
 
@@ -152,6 +164,6 @@ export function applyPicturesOutcome(offer: Offer, outcome: PicturesOutcome): Of
       ...offer,
       ebaySet: buildEbaySet(outcome.pictureIds, outcome.proposal, langOf(offer.platform))
     },
-    outcome.costUsd
+    outcome.cost
   )
 }

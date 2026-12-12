@@ -75,7 +75,7 @@ export function useTextReview(
     try {
       const result = await api.reviewText(current.id, text)
       // the call is paid for even when I discarded it before the answer came
-      onUpdate((now) => addAiCost(now, result.costUsd))
+      onUpdate((now) => addAiCost(now, result.cost))
       if (run.current !== runId) return
       setReview({ text, result, error: null })
       // armed: open, unless I edited the text meanwhile (then the result is dropped)

@@ -1,4 +1,4 @@
-import { AI_COST_CAP_USD, formatUsd } from '@shared/ai/cost'
+import { AI_COST_CAP_USD, formatAiCost, formatUsd } from '@shared/ai/cost'
 import { FINN_PACKAGE_SIZES, finnPackageSize, type FinnPackage } from '@shared/finn'
 import type { AppConfig, FinnHandover, FinnPackageSize, Offer } from '@shared/types'
 import { api } from '../api'
@@ -163,7 +163,7 @@ export function FinnPriceStep({ offer, onConfig, onChange, ai }: Props): React.J
         )}
         <span className="spacer" />
         <span className="muted">
-          KI-kostnader {formatUsd(offer.aiCostUsd)} av maks. {formatUsd(AI_COST_CAP_USD)}
+          KI-kostnader {formatAiCost(offer)} av maks. {formatUsd(AI_COST_CAP_USD)}
         </span>
       </div>
     </section>

@@ -1,4 +1,5 @@
 import type {
+  AiCostByProvider,
   BarcodeCheck,
   CategoryAspect,
   Comp,
@@ -7,7 +8,14 @@ import type {
   Offer,
   TextReviewResult
 } from '@shared/types'
-import { AI_COST_CAP_USD, costUsd, formatUsd } from '@shared/ai/cost'
+import {
+  AI_COST_CAP_USD,
+  addCosts,
+  callCost,
+  formatUsd,
+  NO_AI_COST,
+  totalUsd
+} from '@shared/ai/cost'
 import { hasAskedAspects } from '@shared/ai/aspects'
 import type { PageContext } from '@shared/ai/draft'
 import type {
@@ -96,7 +104,7 @@ export async function runPictureProposal(id: string): Promise<PicturesOutcome> {
     model,
     langOf(offer.platform)
   )
-  return { pictureIds: offer.pictureIds, proposal, costUsd: costUsd(usage, model) }
+  return { pictureIds: offer.pictureIds, proposal, cost: callCost(usage, model) }
 }
 
 /** Longest side at which pictures are searched for barcodes: read fine at 1024 px in the test. */
@@ -178,7 +186,7 @@ export async function runDraftRound(
     model,
     draft
   }
-  return { round, barcodeCheck, costUsd: costUsd(usage, model) }
+  return { round, barcodeCheck, cost: callCost(usage, model) }
 }
 
 /**
@@ -189,28 +197,31 @@ export async function runDetailsProposal(id: string): Promise<DetailsOutcome> {
   const offer = await store.getOffer(id)
   checkCostCap(offer.aiCostUsd, langOf(offer.platform))
   let category = offer.ebayCategory
-  let cost = 0
+  let cost = NO_AI_COST
   if (!category || !offer.ebayCategoryPickedByMe) {
     const proposal = await proposeCategory(offer)
     category = proposal.category
-    cost += proposal.costUsd
+    cost = addCosts(cost, proposal.cost)
   }
   if (!category) throw new Error('eBay schlägt keine Kategorie vor. Bitte oben eine suchen.')
   // a failed fill keeps the category: it is chosen and paid for, the step says what failed
   let fill: Awaited<ReturnType<typeof fillEbayAspects>> = null
   let error: string | null = null
   try {
-    fill = await fillEbayAspects({ ...offer, ebayCategory: category }, offer.aiCostUsd + cost)
+    fill = await fillEbayAspects(
+      { ...offer, ebayCategory: category },
+      offer.aiCostUsd + totalUsd(cost)
+    )
   } catch (e) {
     error = e instanceof Error ? e.message : String(e)
   }
-  if (fill) cost += fill.costUsd
+  if (fill) cost = addCosts(cost, fill.cost)
   return {
     category,
     fill: fill && { categoryId: fill.categoryId, aspects: fill.aspects, filled: fill.filled },
     error,
     forRound: offer.drafts.length,
-    costUsd: cost
+    cost
   }
 }
 
@@ -219,13 +230,13 @@ export async function runAspectsFill(id: string): Promise<DetailsOutcome> {
   const offer = await store.getOffer(id)
   const fill = await fillEbayAspects(offer, offer.aiCostUsd)
   if (!fill || !offer.ebayCategory) throw new Error('Erst eine eBay-Kategorie wählen.')
-  const { costUsd: cost, ...filled } = fill
+  const { cost, ...filled } = fill
   return {
     category: offer.ebayCategory,
     fill: filled,
     error: null,
     forRound: offer.drafts.length,
-    costUsd: cost
+    cost
   }
 }
 
@@ -240,16 +251,17 @@ async function fillEbayAspects(
   categoryId: string
   aspects: CategoryAspect[]
   filled: Offer['aspects']
-  costUsd: number
+  cost: AiCostByProvider
 } | null> {
   const category = offer.ebayCategory
   if (!category) return null
   const aspects = await aspectsForCategory(category.id)
-  if (!hasAskedAspects(aspects)) return { categoryId: category.id, aspects, filled: [], costUsd: 0 }
+  if (!hasAskedAspects(aspects))
+    return { categoryId: category.id, aspects, filled: [], cost: NO_AI_COST }
   checkCostCap(spentUsd, langOf(offer.platform))
   const model = await loadAiModel()
   const { filled, usage } = await fillAspectsWithAi(offer, aspects, model)
-  return { categoryId: category.id, aspects, filled, costUsd: costUsd(usage, model) }
+  return { categoryId: category.id, aspects, filled, cost: callCost(usage, model) }
 }
 
 /**
@@ -259,19 +271,19 @@ async function fillEbayAspects(
  */
 async function proposeCategory(
   offer: Offer
-): Promise<{ category: EbayCategory | null; costUsd: number }> {
+): Promise<{ category: EbayCategory | null; cost: AiCostByProvider }> {
   try {
     const queries = categoryQueries(offer.title, offer)
     const lists = await Promise.all(queries.map((q) => suggestCategories(q).catch(() => [])))
     const candidates = mergeCategories(...lists).slice(0, 20)
-    if (candidates.length === 0) return { category: offer.ebayCategory, costUsd: 0 }
-    if (candidates.length === 1) return { category: candidates[0], costUsd: 0 }
+    if (candidates.length === 0) return { category: offer.ebayCategory, cost: NO_AI_COST }
+    if (candidates.length === 1) return { category: candidates[0], cost: NO_AI_COST }
     const model = await loadAiModel()
     const { category, usage } = await chooseCategory(offer, candidates, model)
-    return { category: category ?? candidates[0], costUsd: costUsd(usage, model) }
+    return { category: category ?? candidates[0], cost: callCost(usage, model) }
   } catch (error) {
     console.error('category proposal failed', error)
-    return { category: offer.ebayCategory, costUsd: 0 }
+    return { category: offer.ebayCategory, cost: NO_AI_COST }
   }
 }
 
@@ -289,7 +301,7 @@ export async function runPriceProposal(id: string): Promise<PriceOutcome> {
       await conditionName(offer),
       model
     )
-    return { proposalNok: proposal, costUsd: costUsd(usage, model) }
+    return { proposalNok: proposal, cost: callCost(usage, model) }
   }
   // the comps and the name of my condition at the same time (Id 37)
   const startedAt = Date.now()
@@ -318,7 +330,7 @@ export async function runPriceProposal(id: string): Promise<PriceOutcome> {
     cheapest?.priceEur ?? null,
     model
   )
-  return { comps, compsQuery, proposal, costUsd: costUsd(usage, model) }
+  return { comps, compsQuery, proposal, cost: callCost(usage, model) }
 }
 
 /**
@@ -342,5 +354,5 @@ export async function runTextReview(id: string, text: ListingText): Promise<Text
     lang
   )
   // the renderer adds the cost; the text changes when I confirm the proposal
-  return { review, model, costUsd: costUsd(usage, model) }
+  return { review, model, cost: callCost(usage, model) }
 }

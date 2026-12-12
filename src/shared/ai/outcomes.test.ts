@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { NO_TIER } from '../shipping/dhl'
-import type { CategoryAspect, NokPriceProposal, Offer, PriceProposal } from '../types'
+import type {
+  AiCostByProvider,
+  CategoryAspect,
+  NokPriceProposal,
+  Offer,
+  PriceProposal
+} from '../types'
 import type { DraftRound, ItemDraft } from './draft'
 import {
   addAiCost,
@@ -62,8 +68,13 @@ const offer = {
   shippingInsuredTierId: null,
   shippingHermesTierId: null,
   aiCostUsd: 0.05,
+  aiCostByProvider: { anthropic: 0.05, openai: 0 },
   conditionText: ''
 } as unknown as Offer
+
+/** What one call cost at Anthropic or at OpenAI (Id 23). */
+const anthropic = (usd: number): AiCostByProvider => ({ anthropic: usd, openai: 0 })
+const openai = (usd: number): AiCostByProvider => ({ anthropic: 0, openai: usd })
 
 const saws = { id: '42', path: 'Heimwerker > Sägen > Stichsägen' }
 const ebayAspects: CategoryAspect[] = [
@@ -85,7 +96,7 @@ const details: DetailsOutcome = {
   },
   error: null,
   forRound: 1,
-  costUsd: 0.02
+  cost: anthropic(0.02)
 }
 const proposal: PriceProposal = {
   marketValueEur: 25,
@@ -99,7 +110,7 @@ const price: PriceOutcome = {
   comps: [{ title: 'Stichsäge', priceEur: 20, url: 'u', condition: 'Gebraucht' }],
   compsQuery: 'Workzone Pendelhub',
   proposal,
-  costUsd: 0.01
+  cost: anthropic(0.01)
 }
 const pictures: PicturesOutcome = {
   pictureIds: ['a', 'b'],
@@ -117,13 +128,23 @@ const pictures: PicturesOutcome = {
     hero: null,
     details: []
   },
-  costUsd: 0.06
+  cost: openai(0.06)
 }
 
 describe('addAiCost', () => {
   it('adds the cost of one call to what the offer has spent', () => {
-    expect(addAiCost(offer, 0.02).aiCostUsd).toBeCloseTo(0.07, 10)
-    expect(addAiCost(offer, 0)).toBe(offer)
+    expect(addAiCost(offer, anthropic(0.02)).aiCostUsd).toBeCloseTo(0.07, 10)
+    expect(addAiCost(offer, anthropic(0))).toBe(offer)
+  })
+  it('adds it to the provider of the model that answered, total and split agreeing (Id 23)', () => {
+    const next = addAiCost(addAiCost(offer, openai(0.0107)), anthropic(0.3))
+    expect(next.aiCostByProvider.anthropic).toBeCloseTo(0.35, 10)
+    expect(next.aiCostByProvider.openai).toBeCloseTo(0.0107, 10)
+    expect(next.aiCostUsd).toBeCloseTo(0.3607, 10)
+    expect(next.aiCostUsd).toBeCloseTo(
+      next.aiCostByProvider.anthropic + next.aiCostByProvider.openai,
+      10
+    )
   })
 })
 
@@ -133,7 +154,7 @@ describe('applyDraftOutcome', () => {
     const next = applyDraftOutcome(offer, {
       round: { ...round, draft: { ...itemDraft, title: 'Neuer Titel' } },
       barcodeCheck: ean,
-      costUsd: 0.08
+      cost: anthropic(0.08)
     })
     expect(next.drafts).toHaveLength(2)
     expect(next.title).toBe('Neuer Titel')
@@ -172,11 +193,19 @@ describe('applyDetailsOutcome', () => {
   it('keeps the category I picked while the AI worked, but counts the cost', () => {
     const other = { id: '7', path: 'Werkzeug' }
     const mine = { ...offer, ebayCategory: other, ebayCategoryPickedByMe: true }
-    expect(applyDetailsOutcome(mine, details)).toEqual({ ...mine, aiCostUsd: 0.07 })
+    expect(applyDetailsOutcome(mine, details)).toEqual({
+      ...mine,
+      aiCostUsd: 0.07,
+      aiCostByProvider: anthropic(0.07)
+    })
   })
   it('drops a result for an older draft round, but counts the cost', () => {
     const corrected = { ...offer, drafts: [round, round], title: 'Korrigiert' }
-    expect(applyDetailsOutcome(corrected, details)).toEqual({ ...corrected, aiCostUsd: 0.07 })
+    expect(applyDetailsOutcome(corrected, details)).toEqual({
+      ...corrected,
+      aiCostUsd: 0.07,
+      aiCostByProvider: anthropic(0.07)
+    })
   })
   it('keeps the category when the fill failed', () => {
     const next = applyDetailsOutcome(offer, { ...details, fill: null, error: 'eBay weg' })
@@ -233,12 +262,15 @@ describe('outcomes of calls that ran side by side', () => {
       expect(next.ebayCategory).toEqual(saws)
       expect(next.ebaySet?.pictures).toHaveLength(2)
       expect(next.aiCostUsd).toBeCloseTo(0.05 + 0.02 + 0.06, 10)
+      expect(next.aiCostByProvider.anthropic).toBeCloseTo(0.05 + 0.02, 10)
+      expect(next.aiCostByProvider.openai).toBeCloseTo(0.06, 10)
     }
     const all = applyPriceOutcome(one, price)
     expect(all.priceProposal).toEqual(proposal)
     expect(all.ebayCategory).toEqual(saws)
     expect(all.ebaySet).toEqual(one.ebaySet)
     expect(all.aiCostUsd).toBeCloseTo(0.14, 10)
+    expect(all.aiCostByProvider.anthropic + all.aiCostByProvider.openai).toBeCloseTo(0.14, 10)
   })
 })
 
@@ -250,7 +282,7 @@ describe('a finn.no offer (Id 40)', () => {
     reasoning: 'Ingen sammenlignbare annonser.',
     createdAt: '2026-12-06T10:00:00.000Z'
   }
-  const nok: PriceOutcome = { proposalNok, costUsd: 0.01 }
+  const nok: PriceOutcome = { proposalNok, cost: openai(0.01) }
   it('takes the estimate in NOK and fills the price only when I have not set one', () => {
     const next = applyPriceOutcome(finn, nok)
     expect(next.priceProposalNok).toEqual(proposalNok)
@@ -259,10 +291,11 @@ describe('a finn.no offer (Id 40)', () => {
     expect(next.buyNowPriceEur).toBeNull()
     expect(next.comps).toEqual([])
     expect(next.aiCostUsd).toBeCloseTo(0.06, 10)
+    expect(next.aiCostByProvider).toEqual({ anthropic: 0.05, openai: 0.01 })
     expect(applyPriceOutcome({ ...finn, priceNok: 300 }, nok).priceNok).toBe(300)
   })
   it('leaves the price empty when the estimate is no amount', () => {
-    const none = { proposalNok: { ...proposalNok, marketValueNok: 0 }, costUsd: 0 }
+    const none = { proposalNok: { ...proposalNok, marketValueNok: 0 }, cost: openai(0) }
     expect(applyPriceOutcome(finn, none).priceNok).toBeNull()
   })
   it('says why a picture was left out in Norwegian', () => {

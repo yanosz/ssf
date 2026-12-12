@@ -2,6 +2,7 @@ import { app } from 'electron'
 import { randomUUID } from 'crypto'
 import { promises as fs } from 'fs'
 import { join } from 'path'
+import { NO_AI_COST, storedCostByProvider } from '@shared/ai/cost'
 import { FINN_DEFAULT_CONDITION } from '@shared/finn'
 import type { FinnHandover, Offer, Platform } from '@shared/types'
 import { writeFileAtomic } from './atomicWrite'
@@ -58,12 +59,18 @@ function emptyOffer(): Offer {
     finnPackageSize: null,
     finn: null,
     aiCostUsd: 0,
+    aiCostByProvider: { ...NO_AI_COST },
     conditionText: ''
   }
 }
 
 async function readOffer(file: string): Promise<Offer> {
-  return { ...emptyOffer(), ...(JSON.parse(await fs.readFile(file, 'utf8')) as Partial<Offer>) }
+  const stored = JSON.parse(await fs.readFile(file, 'utf8')) as Partial<Offer>
+  const offer = { ...emptyOffer(), ...stored }
+  return {
+    ...offer,
+    aiCostByProvider: storedCostByProvider(stored.aiCostByProvider, offer.aiCostUsd)
+  }
 }
 
 export async function listOffers(): Promise<Offer[]> {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { AI_COST_CAP_USD, formatUsd } from '@shared/ai/cost'
+import { AI_COST_CAP_USD, formatAiCost, formatUsd } from '@shared/ai/cost'
 import { TITLE_MAX, isBundle } from '@shared/ai/draft'
 import { FINN_TITLE_MAX } from '@shared/finn'
 import type { ResearchState } from '@shared/api'
@@ -187,7 +187,7 @@ export function ItemStep({ offer, onChange, ai, review }: Props): React.JSX.Elem
         <span className="muted">
           {t.rounds(offer.drafts.length)}
           {lastRound?.model && t.lastModel(texts.modelLabel(lastRound.model))},{' '}
-          {texts.aiCost(formatUsd(offer.aiCostUsd), formatUsd(AI_COST_CAP_USD))}
+          {texts.aiCost(formatAiCost(offer), formatUsd(AI_COST_CAP_USD))}
         </span>
       </div>
     </section>

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { formatUsd } from '@shared/ai/cost'
+import { formatAiCost } from '@shared/ai/cost'
 import {
   KA_CONDITIONS,
   KA_PICTURES_MAX,
@@ -118,7 +118,7 @@ export function KleinanzeigenSummary({ offer, onChange, ai }: Props): React.JSX.
               : pictureCount}
           </dd>
           <dt>KI-Kosten</dt>
-          <dd>{formatUsd(offer.aiCostUsd)}</dd>
+          <dd>{formatAiCost(offer)}</dd>
         </dl>
         <div>
           <PictureSet offer={offer} onChange={onChange} ai={ai} place="Kleinanzeigen" />

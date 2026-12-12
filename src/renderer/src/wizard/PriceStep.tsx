@@ -1,4 +1,4 @@
-import { AI_COST_CAP_USD, formatUsd } from '@shared/ai/cost'
+import { AI_COST_CAP_USD, formatAiCost, formatUsd } from '@shared/ai/cost'
 import { priceProblems, requiredPrice } from '@shared/listingChecks'
 import {
   DURATIONS,
@@ -225,7 +225,7 @@ export function PriceStep({ offer, config, onConfig, onChange, ai }: Props): Rea
         )}
         <span className="spacer" />
         <span className="muted">
-          KI-Kosten {formatUsd(offer.aiCostUsd)} von max. {formatUsd(AI_COST_CAP_USD)}
+          KI-Kosten {formatAiCost(offer)} von max. {formatUsd(AI_COST_CAP_USD)}
         </span>
       </div>
     </section>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { formatUsd } from '@shared/ai/cost'
+import { formatAiCost } from '@shared/ai/cost'
 import { canBeListed, listingProblems, scheduledStart, shipByProblem } from '@shared/listingChecks'
 import {
   kleinanzeigenAdUrl,
@@ -258,7 +258,7 @@ export function SummaryStep({ offer, onChange, ai }: Props): React.JSX.Element {
                   : 'Bei eBay verkauft.'}
           </dd>
           <dt>KI-Kosten</dt>
-          <dd>{formatUsd(offer.aiCostUsd)}</dd>
+          <dd>{formatAiCost(offer)}</dd>
         </dl>
         <div>
           <PictureSet offer={offer} onChange={onChange} ai={ai} place="eBay" />

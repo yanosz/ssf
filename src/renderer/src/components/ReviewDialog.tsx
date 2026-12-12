@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { formatUsd } from '@shared/ai/cost'
+import { formatUsd, totalUsd } from '@shared/ai/cost'
 import type { ListingText, Platform, TextReviewResult } from '@shared/types'
 import { textsFor } from '../texts'
 
@@ -69,7 +69,7 @@ export function ReviewDialog({
         <p className="review-note">
           {result.review.note}{' '}
           <span className="muted">
-            ({texts.modelLabel(result.model)}, {formatUsd(result.costUsd)})
+            ({texts.modelLabel(result.model)}, {formatUsd(totalUsd(result.cost))})
           </span>
         </p>
       )}

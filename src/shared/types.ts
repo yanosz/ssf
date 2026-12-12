@@ -129,7 +129,7 @@ export interface TextReviewResult {
   review: TextReview
   /** The model that answered and what the call cost at its prices (Id 23, Id 33). */
   model: AiModelId
-  costUsd: number
+  cost: AiCostByProvider
 }
 
 export const DURATIONS = [1, 3, 5, 7, 10] as const
@@ -331,6 +331,11 @@ export interface Offer {
   finn?: { finnkode: string; openedAt: string; publishedAt: string | null } | null
   /** Accumulated AI spend for this offer in USD, capped by AI_COST_CAP_USD (Id 23). */
   aiCostUsd: number
+  /**
+   * The same spend per provider (Id 23); always adds up to aiCostUsd. An offer from before
+   * OpenAI (2026-12-12) gets its whole aiCostUsd as Anthropic's when it is read.
+   */
+  aiCostByProvider: AiCostByProvider
   conditionText: string
 }
 
@@ -369,11 +374,14 @@ export interface AppConfig {
   aiCostTotals: AiCostTotals | null
 }
 
+/** AI cost in USD at list prices, per provider of the model that answered (Id 23). */
+export type AiCostByProvider = Record<AiProvider, number>
+
 /**
  * The running AI cost per provider in USD at list prices, to compare with each provider's
  * billing (Id 23). `since` is when the first call was counted (ISO time); there is no reset.
  */
-export type AiCostTotals = Record<AiProvider, number> & { since: string }
+export type AiCostTotals = AiCostByProvider & { since: string }
 
 /** What "Handy verbinden" shows (Id 29). */
 export interface PhoneUploadInfo {

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { formatUsd } from '@shared/ai/cost'
+import { formatAiCost } from '@shared/ai/cost'
 import { FINN_CONDITIONS, FINN_PACKAGE_SIZES, finnAd, finnAdUrl, finnProblems } from '@shared/finn'
 import { ebayPictures } from '@shared/pictureVariant'
 import type { Offer } from '@shared/types'
@@ -124,7 +124,7 @@ export function FinnSummary({ offer, onChange, ai }: Props): React.JSX.Element {
             </>
           )}
           <dt>KI-kostnader</dt>
-          <dd>{formatUsd(offer.aiCostUsd)}</dd>
+          <dd>{formatAiCost(offer)}</dd>
         </dl>
         <div>
           <PictureSet offer={offer} onChange={onChange} ai={ai} place="finn.no" />

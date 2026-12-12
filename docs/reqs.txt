@@ -452,6 +452,9 @@ Not yet seen in real use, as far as the notes say; strike what has been seen sin
 - The model select in Einstellungen > KI (Id 37) and the cost counter per provider (Id 23):
   checked by unit tests only. Not yet seen: choosing a model and the next call using it, the
   key-missing notice, the counter moving after a call and against the providers' billing.
+- The offer's KI-Kosten split per provider (Id 23): unit tests only. Not yet seen: the split
+  appearing in Artikel, Preis and the summaries after an OpenAI call, an older offer counting
+  as Anthropic only, and whether the longer line in Artikel still fits on one line (Id 28).
 - Background calls (Id 37): a failed one (its error must show in its step), the cost cap
   stopping them, a bundle with many pictures.
 - Packaged app (`pnpm build:mac`): starts in production without EBAY_ENV, keys from
@@ -540,6 +543,11 @@ prices of the model that answered (src/shared/ai/cost.ts, prices in src/shared/a
 stores the sum in the offer, shows it in the wizard (below one dollar with tenths of a cent)
 and refuses further AI calls once the cap is reached. A call is paid for whether its result
 is used or not. Beyond 5 USD the app makes no sense for selling cheap old stuff.
+The offer keeps the same cost per provider too (`aiCostByProvider`, Anthropic and OpenAI),
+growing with every call by the same amount as the sum, so both always agree; an offer from
+before OpenAI counts its whole sum as Anthropic's. Once OpenAI has cost something, every
+KI-Kosten of the offer shows the split, e.g. "KI-Kosten 0,373 USD (Anthropic 0,362, OpenAI
+0,011) von max. 5,00 USD"; with Anthropic only it shows the sum alone. The cap is on the sum.
 Besides, askAi (src/main/ai/client.ts) adds every call's cost to a running total per provider
 (Anthropic, OpenAI) in config.json, with the time the first call was counted. Einstellungen > KI
 shows "KI-Kosten bisher: Anthropic … USD, OpenAI … USD (seit <Datum>)", so I can compare with
