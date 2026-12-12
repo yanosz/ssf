@@ -828,23 +828,23 @@ Type: use-case
 Name: Fast wizard without losing quality: a model per task, AI calls in the background
 
 Rule: speed never costs quality. Time is won by running calls in the background and side by
-side and by fast mode of the same model, not by a weaker model, less effort or a shorter
-prompt. Measurements per model and task: docs/spikes/ai-latency.md.
+side, not by a weaker model, less effort or a shorter prompt. Every task uses Opus at
+standard speed. Measurements per model and task: docs/spikes/ai-latency.md.
 
 - Models: `ai-models.json` in the repo root has one model per task; missing or unknown values
   are the default. The file is read on every AI call (an edit counts from the next call); the
   packaged app carries the file as it was when it was built.
-    draft     claude-opus-5-5-fast   effort medium   I wait for it
+    draft     claude-opus-5-5        effort medium   I wait for it
     details   claude-opus-5-5        effort low      category pick and specifics fill
-    price     claude-opus-5-5-fast   effort low      I wait for it
+    price     claude-opus-5-5        effort low      I wait for it
     pictures  claude-opus-5-5        effort medium   background; Sonnet turned pictures wrong
     review    claude-opus-5-5        effort medium   background; its button shows when it is ready
   Allowed: claude-opus-5-5, claude-opus-5-5-fast, claude-sonnet-5-5, claude-haiku-5-5.
   `claude-opus-5-5-fast` is an id of the app: sent as claude-opus-5-5 with `speed: "fast"`,
-  at twice the price. Sonnet's drafts were worse than Opus's (wrong identification, wrong
-  details, weaker sizes). The review runs on Opus at standard speed, since its dialog no
-  longer pops up while I work: about 18-19 s per review (docs/spikes/ai-latency.md) at half
-  the price of fast mode. Haiku dropped facts in the review.
+  at twice the price; it stays a choice in ai-models.json. Sonnet's drafts were worse than
+  Opus's (wrong identification, wrong details, weaker sizes). The review takes about 18-19 s
+  (docs/spikes/ai-latency.md); its dialog no longer pops up while I work. Haiku dropped facts
+  in the review.
 - In the background, side by side: after every new draft round (first draft, Korrigieren,
   "Übernehmen", "↻ Entwurf neu") category and specifics start at once, and the picture set
   when the selection has none, only for offers that can still be listed and under the cost

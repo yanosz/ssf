@@ -53,14 +53,13 @@ export type AiModels = Record<AiTask, AiModelId>
 
 /**
  * The model per task where ai-models.json has none; must equal that file (Id 37, measured
- * 2026-12-02): Opus where a cheaper model was worse, in fast mode where I wait for the answer,
- * at standard speed where the call runs in the background (the review shows in its button when
- * it is ready).
+ * 2026-12-02): every task uses Opus at standard speed, since cheaper models were worse. Fast
+ * mode can still be chosen in ai-models.json, at twice the price.
  */
 export const DEFAULT_AI_MODELS: AiModels = {
-  draft: 'claude-opus-5-5-fast',
+  draft: 'claude-opus-5-5',
   details: 'claude-opus-5-5',
-  price: 'claude-opus-5-5-fast',
+  price: 'claude-opus-5-5',
   pictures: 'claude-opus-5-5',
   review: 'claude-opus-5-5'
 }

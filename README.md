@@ -65,9 +65,9 @@ the file as it was when it was built.
 
 | Task       | Does                                 | Default                |
 | ---------- | ------------------------------------ | ---------------------- |
-| `draft`    | identification and text, every round | `claude-opus-5-5-fast` |
+| `draft`    | identification and text, every round | `claude-opus-5-5`      |
 | `details`  | eBay category and item specifics     | `claude-opus-5-5`      |
-| `price`    | the price proposal                   | `claude-opus-5-5-fast` |
+| `price`    | the price proposal                   | `claude-opus-5-5`      |
 | `pictures` | the set of pictures for eBay         | `claude-opus-5-5`      |
 | `review`   | "Text prüfen lassen"                 | `claude-opus-5-5`      |
 

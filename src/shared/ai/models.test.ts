@@ -19,9 +19,9 @@ describe('resolveAiModels', () => {
       expect(models).toEqual(DEFAULT_AI_MODELS)
     }
     expect(DEFAULT_AI_MODELS).toEqual({
-      draft: 'claude-opus-5-5-fast',
+      draft: 'claude-opus-5-5',
       details: 'claude-opus-5-5',
-      price: 'claude-opus-5-5-fast',
+      price: 'claude-opus-5-5',
       pictures: 'claude-opus-5-5',
       review: 'claude-opus-5-5'
     })
