@@ -5,7 +5,6 @@ import { codeFromRedirect, pastedRedirectProblem } from '@shared/ebay/authCode'
 import { plainChromeUserAgent } from '@shared/userAgent'
 import type { EbayAuthStatus } from '@shared/types'
 import { ebayApiHost, ebayAuthHost, ebayEnv, ebayLoginCredentials } from './env'
-import { bridgedFetch } from '../debug/bridge'
 import { readEncryptedJson, writeEncryptedJson } from '../encryptedFile'
 
 /**
@@ -46,7 +45,7 @@ async function tokenRequest(body: Record<string, string>): Promise<{
   refresh_token_expires_in?: number
 }> {
   const { id, secret } = ebayLoginCredentials()
-  const response = await bridgedFetch('token', `${ebayApiHost()}/identity/v1/oauth2/token`, {
+  const response = await fetch(`${ebayApiHost()}/identity/v1/oauth2/token`, {
     method: 'POST',
     headers: {
       Authorization: `Basic ${Buffer.from(`${id}:${secret}`).toString('base64')}`,

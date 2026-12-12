@@ -2,7 +2,6 @@
  * Minimal eBay REST client for the main process (Id 10). Application token (client
  * credentials) only; the user token is in auth.ts. Sandbox or production as env.ts says.
  */
-import { bridgedFetch } from '../debug/bridge'
 import { ebayApiHost, ebayCredentials } from './env'
 
 const APP_SCOPE = 'https://api.ebay.com/oauth/api_scope'
@@ -12,7 +11,7 @@ let appToken: { value: string; expiresAt: number } | undefined
 async function getAppToken(): Promise<string> {
   if (appToken && appToken.expiresAt > Date.now() + 60_000) return appToken.value
   const { id, secret } = ebayCredentials()
-  const response = await bridgedFetch('token', `${ebayApiHost()}/identity/v1/oauth2/token`, {
+  const response = await fetch(`${ebayApiHost()}/identity/v1/oauth2/token`, {
     method: 'POST',
     headers: {
       Authorization: `Basic ${Buffer.from(`${id}:${secret}`).toString('base64')}`,
@@ -34,7 +33,7 @@ interface EbayErrorBody {
 export async function ebayGet<T>(path: string, params: Record<string, string> = {}): Promise<T> {
   const url = new URL(`${ebayApiHost()}${path}`)
   for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value)
-  const response = await bridgedFetch(path, url, {
+  const response = await fetch(url, {
     headers: {
       Authorization: `Bearer ${await getAppToken()}`,
       'X-EBAY-C-MARKETPLACE-ID': 'EBAY_DE',

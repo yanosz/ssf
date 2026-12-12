@@ -460,9 +460,6 @@ Not yet seen in real use, as far as the notes say; strike what has been seen sin
   a save of mine at the moment the FINN-kode arrives. The AI: a barcode and a product page
   in a finn.no offer; the Norwegian of the four test ads (docs/spikes/finn-ai.md) waits
   for my judgement.
-- Debug run (Id 42): seen on my Mac against production with my data (start refresh, draft
-  rounds, category lookup answered by an agent). Not yet: on a separate machine, the picture
-  uploads and AddItem through the bridge.
 
 Id: 18
 Type: non-functional
@@ -1144,37 +1141,6 @@ later for people who already bid is not wanted. So auctions are left alone.
 
 Id: 42
 Type: non-functional
-Name: Debug run: an agent in the shell answers the app's API calls
+Name: Debug run: an agent in the shell answers the app's API calls [removed]
 
-Why: to test and debug the app with an agent (Claude Code in a shell) in control of what the
-outside world says: the agent sees every AI and eBay request, answers it as it likes (a made-up
-draft, an eBay error, a listing that ended) and watches the app take the answer, without paying
-for AI calls or waiting for eBay to be in the state wanted.
-
-- `./debug [sandbox|production]` builds the app and starts it in the background with
-  SSF_BRIDGE set, on the machine's normal data folder. It is meant for a machine other than the
-  one I sell from; where another SSF instance runs, the start says so and ends (one instance per
-  data folder, Id 30). `./debug status` says whether it runs, its ports and the pending
-  requests and names the current run folder; `./debug stop` ends it by its PID. Log:
-  debug-run/log.txt, with a start line per run as ./run writes.
-- Each start gets its own folder debug-run/runs/<YYYY-MM-DD_HH-MM-SS>/ (pending, answers,
-  done); debug-run/bridge is a symlink to the current one, so agents always use that path.
-  Nothing of earlier runs is deleted, so each session can be reviewed afterwards. The window can be driven over the DevTools protocol (port 9223) and the
-  main process inspected (port 9230); both ports can be changed.
-- With the bridge on, every AI call (askAi, src/main/ai/client.ts) and every eBay call (token,
-  REST, Trading API, picture upload) is written as debug-run/bridge/pending/<name>.json and
-  waits, without a timeout, for the agent's answer in answers/<name>.json. Both then move to
-  done/, so a whole session can be read afterwards. A request file says what was asked (for AI:
-  model, effort, prompt, messages and the answer's JSON schema; for eBay: method, URL, headers,
-  body), where the answer goes and which answers are accepted, so an agent can answer without
-  reading code. Pictures are written as files next to the request.
-- Answers: AI `{"output": ...}`, checked against the schema like the model's answer (one that
-  does not fit is an unusable answer, Id 13); eBay `{"status", "body", "headers"?}`, which the
-  app takes as eBay's HTTP response; both `{"error": "..."}`, which fails the call with that
-  text. Nothing goes to the real APIs: the agent is the outside world. Any answer may add
-  `"notes"` (text or list): what was unclear in the prompt, a schema that forced an awkward
-  answer, missing context, a call that seemed redundant. The app ignores them; they stay in
-  done/ with the answer, for reviewing a session for pitfalls and room for improvement.
-- Tokens, keys and the client secret are blanked out in what is written (Id 15).
-- Off (SSF_BRIDGE unset), the app behaves exactly as without this. The pages the app opens in
-  windows (login, research, Kleinanzeigen, finn.no) are real websites and not bridged.
+The app calls the AI and eBay APIs directly; there is no debug bridge.
