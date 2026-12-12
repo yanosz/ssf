@@ -291,6 +291,9 @@ Name: eBay integration
   GetItem, ReviseItem for "Bei eBay ändern", Id 9, and for the handling time, Id 41); Media API
   for the picture upload (Id 11); with the application token Taxonomy (category suggestions,
   specifics), Metadata (conditions) and Browse (comps, EAN lookup).
+- The application token, the user token refresh and the category tree id are each fetched
+  once even when calls run side by side; condition and specifics lists are kept per category
+  for the session. A failed lookup is not kept, so the next call tries again.
 - Login: OAuth 2.0 authorization code flow, scopes api_scope, sell.inventory, sell.account.
   The refresh token (18 months) is stored with Electron's safeStorage.
   - eBay's redirect is a RuName whose accepted URL must be HTTPS, so there is no loopback

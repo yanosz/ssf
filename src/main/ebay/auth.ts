@@ -1,6 +1,7 @@
 import { BrowserWindow, app, shell } from 'electron'
 import { promises as fs } from 'fs'
 import { join } from 'path'
+import { singleFlight } from '@shared/memo'
 import { codeFromRedirect, pastedRedirectProblem } from '@shared/ebay/authCode'
 import { plainChromeUserAgent } from '@shared/userAgent'
 import type { EbayAuthStatus } from '@shared/types'
@@ -57,9 +58,8 @@ async function tokenRequest(body: Record<string, string>): Promise<{
   return (await response.json()) as never
 }
 
-/** A valid user access token, refreshed when needed. Throws when not logged in. */
-export async function userAccessToken(): Promise<string> {
-  if (accessToken && accessToken.expiresAt > Date.now() + 60_000) return accessToken.value
+/** One refresh at a time: parallel eBay calls wait for the same one. */
+const refreshAccessToken = singleFlight(async (): Promise<string> => {
   const stored = await readStored()
   if (!stored) throw new Error('Nicht bei eBay angemeldet (Einstellungen).')
   const data = await tokenRequest({
@@ -69,6 +69,12 @@ export async function userAccessToken(): Promise<string> {
   })
   accessToken = { value: data.access_token, expiresAt: Date.now() + data.expires_in * 1000 }
   return accessToken.value
+})
+
+/** A valid user access token, refreshed when needed. Throws when not logged in. */
+export async function userAccessToken(): Promise<string> {
+  if (accessToken && accessToken.expiresAt > Date.now() + 60_000) return accessToken.value
+  return refreshAccessToken()
 }
 
 export async function authStatus(): Promise<EbayAuthStatus> {

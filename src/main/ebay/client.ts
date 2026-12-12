@@ -3,13 +3,14 @@
  * credentials) only; the user token is in auth.ts. Sandbox or production as env.ts says.
  */
 import { ebayApiHost, ebayCredentials } from './env'
+import { singleFlight } from '@shared/memo'
 
 const APP_SCOPE = 'https://api.ebay.com/oauth/api_scope'
 
 let appToken: { value: string; expiresAt: number } | undefined
 
-async function getAppToken(): Promise<string> {
-  if (appToken && appToken.expiresAt > Date.now() + 60_000) return appToken.value
+/** One token request at a time: parallel ebayGet calls wait for the same one. */
+const requestAppToken = singleFlight(async (): Promise<string> => {
   const { id, secret } = ebayCredentials()
   const response = await fetch(`${ebayApiHost()}/identity/v1/oauth2/token`, {
     method: 'POST',
@@ -23,6 +24,11 @@ async function getAppToken(): Promise<string> {
   const data = (await response.json()) as { access_token: string; expires_in: number }
   appToken = { value: data.access_token, expiresAt: Date.now() + data.expires_in * 1000 }
   return appToken.value
+})
+
+async function getAppToken(): Promise<string> {
+  if (appToken && appToken.expiresAt > Date.now() + 60_000) return appToken.value
+  return requestAppToken()
 }
 
 interface EbayErrorBody {
