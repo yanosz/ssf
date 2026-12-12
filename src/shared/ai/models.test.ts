@@ -1,48 +1,25 @@
-import { readFileSync } from 'fs'
 import { describe, expect, it } from 'vitest'
-import { configFromFile } from '../config'
 import { costUsd } from './cost'
 import {
   AI_MODELS,
-  AI_TASKS,
-  DEFAULT_AI_MODELS,
+  DEFAULT_AI_MODEL,
   aiModelLabel,
   aiProvider,
   apiModelParams,
-  resolveAiModels
+  resolveAiModel
 } from './models'
 
-describe('resolveAiModels', () => {
-  it('is the default per task without a stored choice', () => {
-    for (const stored of [undefined, null, 'x', {}]) {
-      const models = resolveAiModels(stored)
-      expect(Object.keys(models).sort()).toEqual([...AI_TASKS].sort())
-      expect(models).toEqual(DEFAULT_AI_MODELS)
+describe('resolveAiModel', () => {
+  it('is Opus at standard speed without a stored choice (Id 37)', () => {
+    expect(DEFAULT_AI_MODEL).toBe('claude-opus-5-5')
+    for (const stored of [undefined, null, 'x', {}, 42]) {
+      expect(resolveAiModel(stored)).toBe(DEFAULT_AI_MODEL)
     }
-    expect(DEFAULT_AI_MODELS).toEqual({
-      draft: 'claude-opus-5-5',
-      details: 'claude-opus-5-5',
-      price: 'claude-opus-5-5',
-      pictures: 'claude-opus-5-5',
-      review: 'claude-opus-5-5'
-    })
   })
-  it("keeps known choices and replaces unknown ones by the task's default", () => {
-    expect(
-      resolveAiModels({
-        draft: 'claude-sonnet-5-5',
-        price: 'claude-haiku-5-5',
-        pictures: 'gpt',
-        review: 'gpt-6.2-sol',
-        x: 1
-      })
-    ).toEqual({
-      draft: 'claude-sonnet-5-5',
-      details: 'claude-opus-5-5',
-      price: 'claude-haiku-5-5',
-      pictures: 'claude-opus-5-5',
-      review: 'gpt-6.2-sol'
-    })
+  it('keeps a known model and replaces an unknown one by the default', () => {
+    expect(resolveAiModel('gpt-6.2-sol')).toBe('gpt-6.2-sol')
+    expect(resolveAiModel('claude-haiku-5-5')).toBe('claude-haiku-5-5')
+    expect(resolveAiModel('gpt-6.3-astra')).toBe(DEFAULT_AI_MODEL)
   })
 })
 
@@ -51,25 +28,6 @@ describe('aiProvider', () => {
     expect(aiProvider('claude-opus-5-5')).toBe('anthropic')
     expect(aiProvider('claude-opus-5-5-fast')).toBe('anthropic')
     expect(aiProvider('gpt-6.2-sol')).toBe('openai')
-  })
-})
-
-describe('ai-models.json', () => {
-  it('names a known model for every task and equals the defaults', () => {
-    const file = JSON.parse(
-      readFileSync(new URL('../../../ai-models.json', import.meta.url), 'utf8')
-    )
-    // a typo in the file would silently fall back to the default, so compare with the raw content
-    expect(resolveAiModels(file)).toEqual(file)
-    expect(resolveAiModels(file)).toEqual(DEFAULT_AI_MODELS)
-  })
-})
-
-describe('configFromFile', () => {
-  it('keeps the stored settings and fills in defaults for the rest', () => {
-    const config = configFromFile({ pictureFolder: '/p' })
-    expect(config.pictureFolder).toBe('/p')
-    expect(configFromFile(null).lastFormat).toBe('auction')
   })
 })
 

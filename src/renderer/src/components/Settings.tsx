@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { AppConfig, EbayAuthStatus, PictureFolderStatus, SecretsStatus } from '@shared/types'
+import { formatUsd } from '@shared/ai/cost'
+import { AI_MODELS, DEFAULT_AI_MODEL, aiModelLabel } from '@shared/ai/models'
 import { missingKeys } from '@shared/secrets'
 import { api } from '../api'
 
@@ -22,7 +24,7 @@ const KEY_FIELDS = [
     key: 'OPENAI_API_KEY',
     label: 'OpenAI API-Schlüssel',
     where:
-      'Nur nötig, wenn ai-models.json eine Aufgabe einem OpenAI-Modell gibt. platform.openai.com > API keys > „Create new secret key“. Beginnt mit „sk-“.',
+      'Nur nötig, wenn unter „KI“ ein OpenAI-Modell gewählt ist. platform.openai.com > API keys > „Create new secret key“. Beginnt mit „sk-“.',
     url: 'https://platform.openai.com/api-keys'
   },
   {
@@ -46,6 +48,17 @@ const KEY_FIELDS = [
   }
 ] as const
 
+/** Whose key a model needs, and the provider's name in Einstellungen. */
+const PROVIDERS = {
+  anthropic: { name: 'Anthropic', key: 'ANTHROPIC_API_KEY' },
+  openai: { name: 'OpenAI', key: 'OPENAI_API_KEY' }
+} as const
+
+/** A price per million tokens, e.g. "0,1". */
+function perMillion(usd: number): string {
+  return usd.toLocaleString('de-DE')
+}
+
 export function Settings({ config, onChange }: Props): React.JSX.Element {
   const [status, setStatus] = useState<EbayAuthStatus | null>(null)
   // Kleinanzeigen (Id 32): null while the session is being checked
@@ -60,8 +73,11 @@ export function Settings({ config, onChange }: Props): React.JSX.Element {
   const [secrets, setSecrets] = useState<SecretsStatus | null>(null)
   const [folder, setFolder] = useState<PictureFolderStatus | null>(null)
   const [keyInput, setKeyInput] = useState<Partial<Record<keyof SecretsStatus, string>>>({})
+  // the AI cost counter (Id 23) as it is now; every AI call since the app started adds to it
+  const [costTotals, setCostTotals] = useState(config.aiCostTotals)
 
   useEffect(() => {
+    api.getConfig().then((fresh) => setCostTotals(fresh.aiCostTotals))
     api.ebayStatus().then(setStatus)
     api.kleinanzeigenStatus().then(setKleinanzeigen)
     api.finnStatus().then(setFinn)
@@ -183,6 +199,64 @@ export function Settings({ config, onChange }: Props): React.JSX.Element {
         </div>
       )}
     </details>
+  )
+
+  const chosenModel = AI_MODELS.find((model) => model.id === config.aiModel) ?? AI_MODELS[0]
+  const keyMissing = (provider: keyof typeof PROVIDERS): boolean =>
+    secrets?.[PROVIDERS[provider].key] === 'missing'
+  const aiSection = (
+    <>
+      <h3>KI</h3>
+      <label>
+        KI-Modell für alle Aufgaben (Entwurf, Kategorie und Merkmale, Preis, Bilder, Textprüfung)
+        <select
+          value={chosenModel.id}
+          disabled={busy}
+          onChange={(e) => {
+            const id = e.target.value
+            void run('KI-Modell', async () => {
+              const next = await api.saveAiModel(id)
+              onChange(next)
+              setCostTotals(next.aiCostTotals)
+              return `${aiModelLabel(next.aiModel)} gilt ab dem nächsten KI-Aufruf`
+            })
+          }}
+        >
+          {AI_MODELS.map((model) => (
+            <option key={model.id} value={model.id}>
+              {`${model.label.de}${model.id === DEFAULT_AI_MODEL ? ', empfohlen' : ''} (${PROVIDERS[model.provider].name}, ${perMillion(model.price.input)} / ${perMillion(model.price.output)} USD je Mio. Token Eingabe / Ausgabe)${keyMissing(model.provider) ? ' – Schlüssel fehlt' : ''}`}
+            </option>
+          ))}
+        </select>
+      </label>
+      {keyMissing(chosenModel.provider) && (
+        <p className="error">
+          Für {chosenModel.label.de} fehlt der {PROVIDERS[chosenModel.provider].name} API-Schlüssel:
+          unter „Schlüssel“ eintragen, sonst schlägt jeder KI-Aufruf fehl.
+        </p>
+      )}
+      <p className="muted">
+        Opus ist am genauesten; günstigere Modelle haben im Test schlechter erkannt und beschrieben.
+        Die Wahl gilt ab dem nächsten KI-Aufruf.
+      </p>
+      <p>
+        KI-Kosten bisher:{' '}
+        {costTotals ? (
+          <>
+            Anthropic {formatUsd(costTotals.anthropic)}, OpenAI {formatUsd(costTotals.openai)}{' '}
+            <span className="muted">
+              (seit {new Date(costTotals.since).toLocaleDateString('de-DE')})
+            </span>
+          </>
+        ) : (
+          'noch keine gezählt'
+        )}
+      </p>
+      <p className="muted">
+        Zu Listenpreisen gerechnet, alle Artikel zusammen, zum Vergleich mit den Abrechnungen von
+        Anthropic und OpenAI.
+      </p>
+    </>
   )
 
   // the Photos library of this Mac, offered while it is not the picture folder yet (Id 21)
@@ -405,6 +479,7 @@ export function Settings({ config, onChange }: Props): React.JSX.Element {
           </button>
         )}
       </div>
+      {aiSection}
       {missing.length === 0 && keysSection}
     </section>
   )

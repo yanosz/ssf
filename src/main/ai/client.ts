@@ -1,8 +1,9 @@
 import type Anthropic from '@anthropic-ai/sdk'
 import type { z } from 'zod'
-import type { TokenUsage } from '@shared/ai/cost'
+import { costUsd, type TokenUsage } from '@shared/ai/cost'
 import { aiProvider, type AiModelId } from '@shared/ai/models'
 import type { Lang } from '@shared/lang'
+import { countAiCost } from '../config'
 import { askAnthropic } from './anthropic'
 import { askOpenAi } from './openai'
 
@@ -39,7 +40,7 @@ export interface ProviderAnswer<T> extends AiAnswer<T> {
  * One AI request with a structured answer; every AI call goes through this. The model's
  * provider answers: Anthropic, or OpenAI (Id 33). Throws when the provider's API key is missing,
  * the AI refuses or (unless optional) the answer does not fit the schema. Logs one line per call:
- * what, model, seconds, input and output tokens.
+ * what, model, seconds, input and output tokens. Its cost goes into the provider's running total.
  */
 export function askAi<S extends z.ZodType>(
   request: AiRequest<S> & { optional: true }
@@ -49,8 +50,13 @@ export async function askAi<S extends z.ZodType>(
   request: AiRequest<S>
 ): Promise<AiAnswer<z.infer<S> | null>> {
   const startedAt = Date.now()
-  const ask = aiProvider(request.model) === 'openai' ? askOpenAi : askAnthropic
+  const provider = aiProvider(request.model)
+  const ask = provider === 'openai' ? askOpenAi : askAnthropic
   const { output, usage } = await ask(request)
+  // the running total per provider in Einstellungen (Id 23); a failed write only costs the count
+  void countAiCost(provider, costUsd(usage, request.model)).catch((error) =>
+    console.error('AI cost not counted', error)
+  )
   const seconds = ((Date.now() - startedAt) / 1000).toFixed(1)
   console.log(
     `ai ${request.what}`,

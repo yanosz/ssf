@@ -1,8 +1,8 @@
 import type { Lang } from '../lang'
 
 /**
- * The models the app can use and which one does what (docs/reqs.txt Ids 33, 37). Which model
- * does a task is set in ai-models.json in the repo root, not in the wizard.
+ * The models the app can use (docs/reqs.txt Ids 33, 37). One model does every AI task, chosen
+ * in Einstellungen (config.json `aiModel`), not in the wizard.
  * Prices: list prices in USD per million tokens. Anthropic read 2026-11-30 (fast mode
  * 2026-12-02); OpenAI read 2026-12-12 from developers.openai.com/api/docs/pricing (Standard
  * tier, cache write: the 30-minute write at 1.25 times input, which the app never asks for).
@@ -78,41 +78,17 @@ export function apiModelParams(id: AiModelId): {
  * What the AI does: the draft (every round), eBay's category and item specifics, the price
  * proposal, the set of pictures, and the text review (Id 36).
  */
-export const AI_TASKS = ['draft', 'details', 'price', 'pictures', 'review'] as const
-export type AiTask = (typeof AI_TASKS)[number]
-export type AiModels = Record<AiTask, AiModelId>
+export type AiTask = 'draft' | 'details' | 'price' | 'pictures' | 'review'
 
 /**
- * The model per task where ai-models.json has none; must equal that file (Id 37, measured
- * 2026-12-02): every task uses Opus at standard speed, since cheaper models were worse. Fast
- * mode can still be chosen in ai-models.json, at twice the price.
+ * The model of every AI task until I choose another in Einstellungen (Id 37, measured
+ * 2026-12-02): Opus at standard speed, since cheaper models were worse.
  */
-export const DEFAULT_AI_MODELS: AiModels = {
-  draft: 'claude-opus-5-5',
-  details: 'claude-opus-5-5',
-  price: 'claude-opus-5-5',
-  pictures: 'claude-opus-5-5',
-  review: 'claude-opus-5-5'
-}
+export const DEFAULT_AI_MODEL: AiModelId = 'claude-opus-5-5'
 
-function isAiModelId(value: unknown): value is AiModelId {
-  return AI_MODELS.some((model) => model.id === value)
-}
-
-/** The models from ai-models.json; anything missing or unknown is the task's default. */
-export function resolveAiModels(stored: unknown): AiModels {
-  const raw = (stored && typeof stored === 'object' ? stored : {}) as Record<string, unknown>
-  const pick = (task: AiTask): AiModelId => {
-    const value = raw[task]
-    return isAiModelId(value) ? value : DEFAULT_AI_MODELS[task]
-  }
-  return {
-    draft: pick('draft'),
-    details: pick('details'),
-    price: pick('price'),
-    pictures: pick('pictures'),
-    review: pick('review')
-  }
+/** The model stored in config.json; anything missing or unknown is the default. */
+export function resolveAiModel(stored: unknown): AiModelId {
+  return AI_MODELS.some((model) => model.id === stored) ? (stored as AiModelId) : DEFAULT_AI_MODEL
 }
 
 /**

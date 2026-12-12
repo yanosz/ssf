@@ -10,6 +10,7 @@ import type {
   Picture,
   Platform
 } from '@shared/types'
+import { resolveAiModel } from '@shared/ai/models'
 import type { Lang } from '@shared/lang'
 import { isPlatform } from '@shared/platform'
 import type { EbayPicture } from '@shared/pictureVariant'
@@ -239,6 +240,9 @@ export async function registerIpc(): Promise<void> {
 
   // settings remembered from the UI
   ipcMain.handle(IPC.saveSeller, (_event, seller: AppConfig['seller']) => updateConfig({ seller }))
+  ipcMain.handle(IPC.saveAiModel, (_event, model: unknown) =>
+    updateConfig({ aiModel: resolveAiModel(model) })
+  )
   ipcMain.handle(IPC.rememberShipByDate, (_event, iso: string) =>
     updateConfig({ lastShipByDate: iso })
   )

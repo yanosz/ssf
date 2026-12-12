@@ -449,6 +449,9 @@ Not yet seen in real use, as far as the notes say; strike what has been seen sin
 - Pictures (Id 24): a bundle with more than 24 pictures, and a title picture the AI composes.
 - OpenAI models (Id 33): answered recorded requests in the spike only, not yet a task in the
   running app, and only on a handful of requests: no verdict on their quality yet (Id 37).
+- The model select in Einstellungen > KI (Id 37) and the cost counter per provider (Id 23):
+  checked by unit tests only. Not yet seen: choosing a model and the next call using it, the
+  key-missing notice, the counter moving after a call and against the providers' billing.
 - Background calls (Id 37): a failed one (its error must show in its step), the cost cap
   stopping them, a bundle with many pictures.
 - Packaged app (`pnpm build:mac`): starts in production without EBAY_ENV, keys from
@@ -537,6 +540,11 @@ prices of the model that answered (src/shared/ai/cost.ts, prices in src/shared/a
 stores the sum in the offer, shows it in the wizard (below one dollar with tenths of a cent)
 and refuses further AI calls once the cap is reached. A call is paid for whether its result
 is used or not. Beyond 5 USD the app makes no sense for selling cheap old stuff.
+Besides, askAi (src/main/ai/client.ts) adds every call's cost to a running total per provider
+(Anthropic, OpenAI) in config.json, with the time the first call was counted. Einstellungen > KI
+shows "KI-Kosten bisher: Anthropic … USD, OpenAI … USD (seit <Datum>)", so I can compare with
+each provider's billing. There is no reset. Changes of config.json run one after the other, so
+calls finishing side by side do not lose a cost.
 
 Id: 24
 Type: use-case
@@ -751,8 +759,8 @@ Name: AI model per task
 
 - The models the app knows, with their list prices: src/shared/ai/models.ts (Opus 5.5, Opus
   5.5 in fast mode, Sonnet 5.5, Haiku 5.5; from OpenAI, to compare, GPT-6.2 Sol only: I do
-  not want GPT-6.3 Astra in the app). Which model does which task is set in
-  `ai-models.json` in the repo (Id 37); there is no model choice in the wizard.
+  not want GPT-6.3 Astra in the app). One model does every task, chosen in Einstellungen > KI
+  (Id 37); there is no model choice in the wizard.
 - OpenAI: askAi (src/main/ai/client.ts) sends a request to the provider of its model. The
   OpenAI path keeps the prompts and translates the request (src/shared/ai/openai.ts): system
   prompt as instructions, pictures as data URLs at full detail, effort low/medium as reasoning
@@ -871,11 +879,13 @@ Name: Fast wizard without losing quality: a model per task, AI calls in the back
 
 Rule: speed never costs quality. Time is won by running calls in the background and side by
 side, not by a weaker model, less effort or a shorter prompt. Every task uses Opus at
-standard speed. Measurements per model and task: docs/spikes/ai-latency.md.
+standard speed unless I choose another model in Einstellungen. Measurements per model and task: docs/spikes/ai-latency.md.
 
-- Models: `ai-models.json` in the repo root has one model per task; missing or unknown values
-  are the default. The file is read on every AI call (an edit counts from the next call); the
-  packaged app carries the file as it was when it was built.
+- Model: Einstellungen > KI has one select, "KI-Modell", for every task; it lists the models
+  of Id 33 with provider and price per million tokens, says when the provider's key is missing,
+  and stores the choice as `aiModel` in config.json (missing or unknown: Opus 5.5). It is read
+  on every AI call, so a change counts from the next call. The `models` key of versions before
+  ai-models.json is ignored and dropped at the next write. Default and effort per task:
     draft     claude-opus-5-5        effort medium   I wait for it
     details   claude-opus-5-5        effort low      category pick and specifics fill
     price     claude-opus-5-5        effort low      I wait for it
@@ -884,7 +894,7 @@ standard speed. Measurements per model and task: docs/spikes/ai-latency.md.
   Allowed: claude-opus-5-5, claude-opus-5-5-fast, claude-sonnet-5-5, claude-haiku-5-5,
   gpt-6.2-sol (OpenAI, Id 33; needs the OpenAI key).
   `claude-opus-5-5-fast` is an id of the app: sent as claude-opus-5-5 with `speed: "fast"`,
-  at twice the price; it stays a choice in ai-models.json. Sonnet's drafts were worse than
+  at twice the price; it stays a choice in Einstellungen. Sonnet's drafts were worse than
   Opus's (wrong identification, wrong details, weaker sizes). The review takes about 18-19 s
   (docs/spikes/ai-latency.md); its dialog no longer pops up while I work. Haiku dropped facts
   in the review.

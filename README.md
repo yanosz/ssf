@@ -59,26 +59,18 @@ Optional, all in Einstellungen:
 
 ## AI models
 
-Which model does what is set in `ai-models.json` in the repo root, one entry per task, not in
-the app. The file is read on every AI call, so an edit counts at once; a packaged app carries
-the file as it was when it was built.
+Einstellungen > KI > "KI-Modell" sets the one model that does every AI task (draft, category
+and item specifics, price, picture set, text review). The select shows each model's provider
+and price per million tokens and says when that provider's key is missing. The choice is saved
+in the data folder's `config.json` (`aiModel`) and counts from the next AI call. Default and
+recommended: Opus (`claude-opus-5-5`); why: `docs/reqs.txt` Id 37.
 
-| Task       | Does                                 | Default                |
-| ---------- | ------------------------------------ | ---------------------- |
-| `draft`    | identification and text, every round | `claude-opus-5-5`      |
-| `details`  | eBay category and item specifics     | `claude-opus-5-5`      |
-| `price`    | the price proposal                   | `claude-opus-5-5`      |
-| `pictures` | the set of pictures for eBay         | `claude-opus-5-5`      |
-| `review`   | "Text prüfen lassen"                 | `claude-opus-5-5`      |
+Also offered: Opus in fast mode (twice the price), Sonnet, Haiku, and OpenAI's GPT-6.2 Sol for
+comparison. For GPT-6.2 Sol, put `OPENAI_API_KEY` into `.env` or Einstellungen > Schlüssel. A
+side-by-side run on recorded requests: `docs/spikes/openai-compare.md`.
 
-Allowed: `claude-opus-5-5`, `claude-opus-5-5-fast` (the same model in fast mode, at twice the
-price), `claude-sonnet-5-5`, `claude-haiku-5-5`, and OpenAI's `gpt-6.2-sol` for
-comparison. Why these defaults: `docs/reqs.txt` Id 37.
-
-To try an OpenAI model for a task, put `OPENAI_API_KEY` into `.env` (or Einstellungen >
-Schlüssel) and name the model in `ai-models.json`, e.g. `"review": "gpt-6.2-sol"`. The cost
-counter uses that model's prices. A side-by-side run on recorded requests:
-`docs/spikes/openai-compare.md`.
+Below the select, "KI-Kosten bisher" shows what all AI calls cost so far per provider (Anthropic,
+OpenAI) at list prices, with the date counting started, to compare with each provider's billing.
 
 ## Test pictures
 

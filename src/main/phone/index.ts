@@ -15,7 +15,7 @@ import {
 import type { Lang } from '@shared/lang'
 import { MESSAGES } from '@shared/messages'
 import type { PhoneUploadInfo } from '@shared/types'
-import { loadConfig, saveConfig } from '../config'
+import { loadConfig, updateConfig } from '../config'
 import { startUploadServer } from './server'
 
 let server: Server | undefined
@@ -35,7 +35,7 @@ export function phoneUploadFolder(): string {
 export async function startPhoneUpload(onUpload: (path: string) => void): Promise<void> {
   const config = await loadConfig()
   token = config.phoneUploadToken ?? randomBytes(16).toString('base64url')
-  if (!config.phoneUploadToken) await saveConfig({ ...config, phoneUploadToken: token })
+  if (!config.phoneUploadToken) await updateConfig({ phoneUploadToken: token })
   try {
     await fs.mkdir(phoneUploadFolder(), { recursive: true })
     server = await startUploadServer({

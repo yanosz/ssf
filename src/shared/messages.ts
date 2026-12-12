@@ -13,7 +13,7 @@ export interface Messages {
   /** A picture of the set is gone from the folder when it is rendered for the listing or ad. */
   pictureGone: string
   apiKeyMissing: string
-  /** An OpenAI model is chosen in ai-models.json (Id 33) and its key is missing. */
+  /** An OpenAI model is chosen in Einstellungen (Id 33) and its key is missing. */
   openAiKeyMissing: string
   refused: string
   noUsableAnswer(stopReason: string): string

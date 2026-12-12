@@ -1,4 +1,4 @@
-import type { AiModelId } from './ai/models'
+import type { AiModelId, AiProvider } from './ai/models'
 import type { DraftRound } from './ai/draft'
 import type { EbayPicture } from './pictureVariant'
 
@@ -363,7 +363,17 @@ export interface AppConfig {
    * the bookmark on the phone keeps working. Never shown except inside that URL.
    */
   phoneUploadToken: string | null
+  /** The model of every AI task, chosen in Einstellungen (Ids 33, 37). */
+  aiModel: AiModelId
+  /** What all AI calls cost so far per provider (Id 23); null until the first call is counted. */
+  aiCostTotals: AiCostTotals | null
 }
+
+/**
+ * The running AI cost per provider in USD at list prices, to compare with each provider's
+ * billing (Id 23). `since` is when the first call was counted (ISO time); there is no reset.
+ */
+export type AiCostTotals = Record<AiProvider, number> & { since: string }
 
 /** What "Handy verbinden" shows (Id 29). */
 export interface PhoneUploadInfo {

@@ -69,11 +69,11 @@ any work.
   build one request each. `ebay/` holds the eBay calls (`env.ts` sandbox or production and keys,
   login, REST lookups, Trading API listing, handling time of running listings). `pictures/` scans
   (`library.ts`), turns and renders pictures; `phone/` is the upload server; `platform/` the
-  macOS adapters; `store.ts` and `config.ts` are the files in the data folder.
+  macOS adapters; `store.ts` and `config.ts` are the files in the data folder (`config.ts` also
+  gives the AI model chosen in Einstellungen and counts the AI cost per provider).
 - `src/preload`: exposes the IPC contract as `window.api`.
 - `src/renderer/src`: React. `wizard/` has one component per step plus `Wizard.tsx` (step bar,
   footer, background AI calls via `hooks/useAiCalls.ts` and `hooks/useTextReview.ts`).
-- `ai-models.json`: which model does which AI task (Id 37), read on every AI call.
 - `docs/spikes`: dated notes and shell snippets from API explorations.
 
 ## Commands

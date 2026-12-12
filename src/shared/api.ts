@@ -97,6 +97,8 @@ export interface Api {
   ebayFinishBrowserLogin(pastedAddress: string): Promise<EbayAuthStatus>
   ebayLogout(): Promise<EbayAuthStatus>
   saveSeller(seller: AppConfig['seller']): Promise<AppConfig>
+  /** The model of every AI task (Id 37); an unknown id is the default. */
+  saveAiModel(model: string): Promise<AppConfig>
   /**
    * Listing (Id 9): create scheduled, put online now, discard. Each returns the saved offer.
    * publishNow on a scheduled offer whose listing eBay no longer has lists nothing and returns
@@ -200,6 +202,7 @@ export const IPC = {
   ebayFinishBrowserLogin: 'ebay:login-browser-finish',
   ebayLogout: 'ebay:logout',
   saveSeller: 'config:save-seller',
+  saveAiModel: 'config:save-ai-model',
   createListing: 'offers:create-listing',
   publishNow: 'offers:publish-now',
   discardListing: 'offers:discard-listing',
