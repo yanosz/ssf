@@ -455,6 +455,9 @@ Not yet seen in real use, as far as the notes say; strike what has been seen sin
 - The offer's KI-Kosten split per provider (Id 23): unit tests only. Not yet seen: the split
   appearing in Artikel, Preis and the summaries after an OpenAI call, an older offer counting
   as Anthropic only, and whether the longer line in Artikel still fits on one line (Id 28).
+- Effort high for draft and review (Id 37): not yet seen in real use, neither the time per
+  call (the review's 18-19 s and the draft's times were measured at medium) nor the cost per
+  call, nor whether 16,000 and 12,000 tokens are always enough.
 - Background calls (Id 37): a failed one (its error must show in its step), the cost cap
   stopping them, a bundle with many pictures.
 - Packaged app (`pnpm build:mac`): starts in production without EBAY_ENV, keys from
@@ -771,8 +774,8 @@ Name: AI model per task
   (Id 37); there is no model choice in the wizard.
 - OpenAI: askAi (src/main/ai/client.ts) sends a request to the provider of its model. The
   OpenAI path keeps the prompts and translates the request (src/shared/ai/openai.ts): system
-  prompt as instructions, pictures as data URLs at full detail, effort low/medium as reasoning
-  effort low/medium, max tokens as max_output_tokens, the zod schema as strict structured
+  prompt as instructions, pictures as data URLs at full detail, effort low/medium/high as
+  reasoning effort of the same word, max tokens as max_output_tokens, the zod schema as strict structured
   output (every field required, nulls instead of optional fields), no prompt caching, nothing
   stored. A refusal or an incomplete answer fails as at Anthropic. Reasoning tokens bill as
   output. Comparison on recorded requests: docs/spikes/openai-compare.md.
@@ -887,20 +890,26 @@ Name: Fast wizard without losing quality: a model per task, AI calls in the back
 
 Rule: speed never costs quality. Time is won by running calls in the background and side by
 side, not by a weaker model, less effort or a shorter prompt. Every task uses Opus at
-standard speed unless I choose another model in Einstellungen. Measurements per model and task: docs/spikes/ai-latency.md.
+standard speed unless I choose another model in Einstellungen. Measurements per model and task: docs/spikes/ai-latency.md
+(taken at the efforts before draft and review went to high, i.e. both at medium).
 
 - Model: Einstellungen > KI has one select, "KI-Modell", for every task; it lists the models
   of Id 33 with provider and price per million tokens, says when the provider's key is missing,
   and stores the choice as `aiModel` in config.json (missing or unknown: Opus 5.5). It is read
   on every AI call, so a change counts from the next call. The `models` key of versions before
   ai-models.json is ignored and dropped at the next write. Default and effort per task:
-    draft     claude-opus-5-5        effort medium   I wait for it
+    draft     claude-opus-5-5        effort high     I wait for it
     details   claude-opus-5-5        effort low      category pick and specifics fill
     price     claude-opus-5-5        effort low      I wait for it
     pictures  claude-opus-5-5        effort medium   background; Sonnet turned pictures wrong
-    review    claude-opus-5-5        effort medium   background; its button shows when it is ready
+    review    claude-opus-5-5        effort high     background; its button shows when it is ready
   Allowed: claude-opus-5-5, claude-opus-5-5-fast, claude-sonnet-5-5, claude-haiku-5-5,
   gpt-6.2-sol (OpenAI, Id 33; needs the OpenAI key).
+  The effort is the task's, whatever model is chosen: draft and review at high for Opus and
+  Sol alike (my decision, 2026-12-12), the finn.no draft and review (Id 40) too. Thinking
+  counts towards the token limit, so their limits are twice those at medium (draft 16,000,
+  review 12,000), below the Anthropic SDK's non-streaming ceiling of about 21,000; an answer
+  cut off at the limit would be "no usable answer".
   `claude-opus-5-5-fast` is an id of the app: sent as claude-opus-5-5 with `speed: "fast"`,
   at twice the price; it stays a choice in Einstellungen. Sonnet's drafts were worse than
   Opus's (wrong identification, wrong details, weaker sizes). The review takes about 18-19 s

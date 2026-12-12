@@ -65,8 +65,8 @@ describe('openAiRequest', () => {
     const format = zodTextFormat(TextReviewSchema, 'review')
     const body = openAiRequest({
       model: 'gpt-6.2-sol',
-      effort: 'medium',
-      maxTokens: 6000,
+      effort: 'high',
+      maxTokens: 12000,
       system: 'Du bist Redakteur.',
       messages: [{ role: 'user', content: 'Text' }],
       format
@@ -75,8 +75,8 @@ describe('openAiRequest', () => {
       model: 'gpt-6.2-sol',
       instructions: 'Du bist Redakteur.',
       input: [{ role: 'user', content: 'Text' }],
-      max_output_tokens: 6000,
-      reasoning: { effort: 'medium' },
+      max_output_tokens: 12000,
+      reasoning: { effort: 'high' },
       text: { format },
       prompt_cache_options: { mode: 'explicit' },
       store: false

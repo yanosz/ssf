@@ -14,7 +14,7 @@ import type { TokenUsage } from './cost'
  */
 export interface OpenAiRequestParts {
   model: string
-  effort: 'low' | 'medium'
+  effort: 'low' | 'medium' | 'high'
   maxTokens: number
   system: string
   messages: Anthropic.MessageParam[]

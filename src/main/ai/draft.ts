@@ -36,10 +36,12 @@ export async function requestDraft(
   const request = {
     what: 'draft',
     model,
-    // medium is what Opus does by itself; said aloud so every model works equally hard (Id 33)
-    effort: 'medium' as const,
-    // the draft itself is about 1300 tokens
-    maxTokens: 8000,
+    // high for every model, Opus and OpenAI alike (Id 37)
+    effort: 'high' as const,
+    // the draft itself is about 1300 tokens; thinking counts towards the limit and high effort
+    // thinks more, so twice the limit of medium; only what is used is billed. Stays below the
+    // SDK's non-streaming ceiling (about 21,000 tokens).
+    maxTokens: 16000,
     lang
   }
   if (lang === 'nb') {

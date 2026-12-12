@@ -11,7 +11,7 @@ export interface AiRequest<S extends z.ZodType> {
   /** Name of the call in the log, e.g. "draft". */
   what: string
   model: AiModelId
-  effort: 'low' | 'medium'
+  effort: 'low' | 'medium' | 'high'
   /** Thinking counts towards this. */
   maxTokens: number
   system: string

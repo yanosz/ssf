@@ -30,10 +30,11 @@ export async function requestTextReview(
   const { output, usage } = await askAi({
     what: 'review',
     model,
-    // the same effort as the draft it reviews, so the step's models work equally hard (Id 33)
-    effort: 'medium',
-    // the answer itself is a few hundred tokens
-    maxTokens: 6000,
+    // high, the same effort as the draft it reviews, for every model (Id 37)
+    effort: 'high',
+    // the answer itself is a few hundred tokens; thinking counts towards the limit and high
+    // effort thinks more, so twice the limit of medium; only what is used is billed
+    maxTokens: 12000,
     system: finn ? FINN_REVIEW_SYSTEM_PROMPT : REVIEW_SYSTEM_PROMPT,
     messages: [
       {
