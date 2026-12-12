@@ -750,8 +750,8 @@ Type: use-case
 Name: AI model per task
 
 - The models the app knows, with their list prices: src/shared/ai/models.ts (Opus 5.5, Opus
-  5.5 in fast mode, Sonnet 5.5, Haiku 5.5; from OpenAI, to compare, GPT-6.3 Astra, its
-  flagship, and GPT-6.2 Sol, the cheaper sibling). Which model does which task is set in
+  5.5 in fast mode, Sonnet 5.5, Haiku 5.5; from OpenAI, to compare, GPT-6.2 Sol only: I do
+  not want GPT-6.3 Astra in the app). Which model does which task is set in
   `ai-models.json` in the repo (Id 37); there is no model choice in the wizard.
 - OpenAI: askAi (src/main/ai/client.ts) sends a request to the provider of its model. The
   OpenAI path keeps the prompts and translates the request (src/shared/ai/openai.ts): system
@@ -882,7 +882,7 @@ standard speed. Measurements per model and task: docs/spikes/ai-latency.md.
     pictures  claude-opus-5-5        effort medium   background; Sonnet turned pictures wrong
     review    claude-opus-5-5        effort medium   background; its button shows when it is ready
   Allowed: claude-opus-5-5, claude-opus-5-5-fast, claude-sonnet-5-5, claude-haiku-5-5,
-  gpt-6.3-astra, gpt-6.2-sol (OpenAI, Id 33; needs the OpenAI key).
+  gpt-6.2-sol (OpenAI, Id 33; needs the OpenAI key).
   `claude-opus-5-5-fast` is an id of the app: sent as claude-opus-5-5 with `speed: "fast"`,
   at twice the price; it stays a choice in ai-models.json. Sonnet's drafts were worse than
   Opus's (wrong identification, wrong details, weaker sizes). The review takes about 18-19 s

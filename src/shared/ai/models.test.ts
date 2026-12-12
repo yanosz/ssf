@@ -50,7 +50,6 @@ describe('aiProvider', () => {
   it('sends Claude ids to Anthropic and gpt ids to OpenAI (Id 33)', () => {
     expect(aiProvider('claude-opus-5-5')).toBe('anthropic')
     expect(aiProvider('claude-opus-5-5-fast')).toBe('anthropic')
-    expect(aiProvider('gpt-6.3-astra')).toBe('openai')
     expect(aiProvider('gpt-6.2-sol')).toBe('openai')
   })
 })
@@ -107,7 +106,6 @@ describe('aiModelLabel', () => {
       'Opus schnell',
       'Sonnet',
       'Haiku',
-      'GPT-6.3 Astra',
       'GPT-6.2 Sol'
     ])
     expect(aiModelLabel('claude-old')).toBe('claude-old')

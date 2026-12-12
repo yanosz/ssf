@@ -37,15 +37,7 @@ export const AI_MODELS = [
     longPrompt: { above: 100_000, input: 5, output: 5 }
   },
   {
-    // OpenAI's flagship (Id 33): vision, structured outputs, reasoning effort low to max
-    id: 'gpt-6.3-astra',
-    provider: 'openai',
-    label: { de: 'GPT-6.3 Astra', nb: 'GPT-6.3 Astra' },
-    price: { input: 8, output: 40, cacheWrite: 10, cacheRead: 0.4 },
-    longPrompt: { above: 272_000, input: 2, output: 1.5 }
-  },
-  {
-    // its cheaper sibling, "balances intelligence and cost"
+    // OpenAI (Id 33): vision, structured outputs, reasoning effort; "balances intelligence and cost"
     id: 'gpt-6.2-sol',
     provider: 'openai',
     label: { de: 'GPT-6.2 Sol', nb: 'GPT-6.2 Sol' },

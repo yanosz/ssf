@@ -48,10 +48,9 @@ describe('costUsd per model', () => {
 })
 
 describe('costUsd for OpenAI (Id 33)', () => {
-  it('uses the list prices of GPT-6.3 Astra and GPT-6.2 Sol', () => {
+  it('uses the list prices of GPT-6.2 Sol', () => {
     // 100,000 tokens each: below the long-prompt threshold
     const usage = { input_tokens: 100_000, output_tokens: 100_000 }
-    expect(costUsd(usage, 'gpt-6.3-astra')).toBeCloseTo(4.8, 9)
     expect(costUsd(usage, 'gpt-6.2-sol')).toBeCloseTo(1.2, 9)
     const cache = {
       input_tokens: 0,
@@ -59,7 +58,6 @@ describe('costUsd for OpenAI (Id 33)', () => {
       cache_creation_input_tokens: 100_000,
       cache_read_input_tokens: 100_000
     }
-    expect(costUsd(cache, 'gpt-6.3-astra')).toBeCloseTo(1.04, 9)
     expect(costUsd(cache, 'gpt-6.2-sol')).toBeCloseTo(0.26, 9)
   })
   it('charges twice the input and 1.5 times the output for a prompt over 272,000 tokens', () => {
