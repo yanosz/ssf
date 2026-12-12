@@ -63,7 +63,8 @@ any work.
   time), picture geometry, listing text and checks, wizard step rules per platform, the views of
   the offer list (`platform.ts`), the rows of Bearbeitungszeiten (`handlingUpdate.ts`).
 - `src/main`: Electron main process. `ipc.ts` only registers the handlers. `ai/` makes the
-  Anthropic calls: `client.ts` is the one request helper, `tasks.ts` runs what a wizard step asks
+  AI calls: `client.ts` is the one request helper (routes to `anthropic.ts` or, to compare,
+  `openai.ts`), `tasks.ts` runs what a wizard step asks
   for (draft round, category and specifics, price, picture set, text review), the other files
   build one request each. `ebay/` holds the eBay calls (`env.ts` sandbox or production and keys,
   login, REST lookups, Trading API listing, handling time of running listings). `pictures/` scans

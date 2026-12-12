@@ -191,6 +191,7 @@ export interface EbayAuthStatus {
 /** Which API keys are set and where they come from (Id 15). */
 export type SecretsStatus = Record<
   | 'ANTHROPIC_API_KEY'
+  | 'OPENAI_API_KEY'
   | 'EBAY_ENV'
   | 'EBAY_SANDBOX_CLIENT_ID'
   | 'EBAY_SANDBOX_CLIENT_SECRET'

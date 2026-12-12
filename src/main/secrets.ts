@@ -10,6 +10,7 @@ import { readEncryptedJson, writeEncryptedJson } from './encryptedFile'
  */
 const SECRET_KEYS = [
   'ANTHROPIC_API_KEY',
+  'OPENAI_API_KEY',
   'EBAY_ENV',
   'EBAY_SANDBOX_CLIENT_ID',
   'EBAY_SANDBOX_CLIENT_SECRET',

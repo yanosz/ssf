@@ -39,10 +39,37 @@ describe('costUsd per model', () => {
     expect(at(100_001)).toBeCloseTo(0.05, 4)
     // cache reads count towards the length of the prompt
     expect(at(60_000, 50_000)).toBeCloseTo((60_000 * 0.5 + 50_000 * 0.05) / 1_000_000, 8)
-    // the other models have one price at any length
+    // the other Anthropic models have one price at any length
     expect(costUsd({ input_tokens: 200_000, output_tokens: 0 }, 'claude-sonnet-5-5')).toBeCloseTo(
       0.4,
       6
+    )
+  })
+})
+
+describe('costUsd for OpenAI (Id 33)', () => {
+  it('uses the list prices of GPT-6.3 Astra and GPT-6.2 Sol', () => {
+    // 100,000 tokens each: below the long-prompt threshold
+    const usage = { input_tokens: 100_000, output_tokens: 100_000 }
+    expect(costUsd(usage, 'gpt-6.3-astra')).toBeCloseTo(4.8, 9)
+    expect(costUsd(usage, 'gpt-6.2-sol')).toBeCloseTo(1.2, 9)
+    const cache = {
+      input_tokens: 0,
+      output_tokens: 0,
+      cache_creation_input_tokens: 100_000,
+      cache_read_input_tokens: 100_000
+    }
+    expect(costUsd(cache, 'gpt-6.3-astra')).toBeCloseTo(1.04, 9)
+    expect(costUsd(cache, 'gpt-6.2-sol')).toBeCloseTo(0.26, 9)
+  })
+  it('charges twice the input and 1.5 times the output for a prompt over 272,000 tokens', () => {
+    expect(costUsd({ input_tokens: 272_000, output_tokens: 0 }, 'gpt-6.2-sol')).toBeCloseTo(
+      0.544,
+      9
+    )
+    expect(costUsd({ input_tokens: 272_001, output_tokens: 10_000 }, 'gpt-6.2-sol')).toBeCloseTo(
+      (272_001 * 2 * 2 + 10_000 * 10 * 1.5) / 1_000_000,
+      9
     )
   })
 })

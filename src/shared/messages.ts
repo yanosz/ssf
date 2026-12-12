@@ -13,6 +13,8 @@ export interface Messages {
   /** A picture of the set is gone from the folder when it is rendered for the listing or ad. */
   pictureGone: string
   apiKeyMissing: string
+  /** An OpenAI model is chosen in ai-models.json (Id 33) and its key is missing. */
+  openAiKeyMissing: string
   refused: string
   noUsableAnswer(stopReason: string): string
   pictureUnreadable(fileName: string): string
@@ -36,6 +38,7 @@ export const MESSAGES: Record<Lang, Messages> = {
     picturesMissing: 'Bilder fehlen oder sind nicht mehr im Ordner.',
     pictureGone: 'Ein Bild ist nicht mehr im Ordner.',
     apiKeyMissing: 'Anthropic API-Schlüssel fehlt (Einstellungen > Schlüssel).',
+    openAiKeyMissing: 'OpenAI-API-Schlüssel fehlt (Einstellungen > Schlüssel).',
     refused: 'Die KI hat die Anfrage abgelehnt.',
     noUsableAnswer: (stopReason) => `Keine verwertbare Antwort (stop_reason ${stopReason}).`,
     pictureUnreadable: (fileName) => `Bild nicht lesbar: ${fileName}`,
@@ -59,6 +62,7 @@ export const MESSAGES: Record<Lang, Messages> = {
     picturesMissing: 'Bilder mangler eller ligger ikke lenger i mappen.',
     pictureGone: 'Et bilde ligger ikke lenger i mappen.',
     apiKeyMissing: 'Anthropic API-nøkkel mangler (Einstellungen > Schlüssel).',
+    openAiKeyMissing: 'OpenAI API-nøkkel mangler (Einstellungen > Schlüssel).',
     refused: 'KI-en avviste forespørselen.',
     noUsableAnswer: (stopReason) => `Ikke noe brukbart svar (stop_reason ${stopReason}).`,
     pictureUnreadable: (fileName) => `Bildet kan ikke leses: ${fileName}`,

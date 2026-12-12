@@ -19,6 +19,13 @@ const KEY_FIELDS = [
     url: 'https://console.anthropic.com/settings/keys'
   },
   {
+    key: 'OPENAI_API_KEY',
+    label: 'OpenAI API-Schlüssel',
+    where:
+      'Nur nötig, wenn ai-models.json eine Aufgabe einem OpenAI-Modell gibt. platform.openai.com > API keys > „Create new secret key“. Beginnt mit „sk-“.',
+    url: 'https://platform.openai.com/api-keys'
+  },
+  {
     key: 'EBAY_PROD_CLIENT_ID',
     label: 'eBay Client ID',
     where: 'developer.ebay.com > Application Keys, Keyset „Production“: „App ID (Client ID)“.',
@@ -138,7 +145,7 @@ export function Settings({ config, onChange }: Props): React.JSX.Element {
                 )
               </span>
               <input
-                type={key.endsWith('SECRET') || key === 'ANTHROPIC_API_KEY' ? 'password' : 'text'}
+                type={key.endsWith('SECRET') || key.endsWith('API_KEY') ? 'password' : 'text'}
                 disabled={secrets[key] === 'env'}
                 placeholder={secrets[key] === 'stored' ? '•••••• (leer lassen = behalten)' : ''}
                 value={keyInput[key] ?? ''}

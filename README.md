@@ -72,7 +72,13 @@ the file as it was when it was built.
 | `review`   | "Text prüfen lassen"                 | `claude-opus-5-5`      |
 
 Allowed: `claude-opus-5-5`, `claude-opus-5-5-fast` (the same model in fast mode, at twice the
-price), `claude-sonnet-5-5`, `claude-haiku-5-5`. Why these defaults: `docs/reqs.txt` Id 37.
+price), `claude-sonnet-5-5`, `claude-haiku-5-5`, and OpenAI's `gpt-6.3-astra` and `gpt-6.2-sol`
+for comparison. Why these defaults: `docs/reqs.txt` Id 37.
+
+To try an OpenAI model for a task, put `OPENAI_API_KEY` into `.env` (or Einstellungen >
+Schlüssel) and name the model in `ai-models.json`, e.g. `"review": "gpt-6.2-sol"`. The cost
+counter uses that model's prices. A side-by-side run on recorded requests:
+`docs/spikes/openai-compare.md`.
 
 ## Test pictures
 

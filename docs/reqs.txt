@@ -36,6 +36,9 @@ Name: Tech stack
 - Runtime: Electron, TypeScript (strict). Renderer: React. Build/dev: pnpm, electron-vite.
   Tests: Vitest. Lint/format: ESLint, Prettier.
 - AI: Anthropic API through the official TypeScript SDK, structured output with zod (Id 13).
+  OpenAI as a second provider to compare (Id 33): the official `openai` SDK, because its
+  zodTextFormat turns the app's zod v4 schemas into OpenAI's strict schema and it has no
+  dependencies of its own.
 - Further libraries: qrcode (renderer only, QR code of the phone upload URL, Id 29). Anything
   beyond this list needs a short note here why.
 - Target: macOS (Apple Silicon), where it is also developed. What only macOS can do (HEIC
@@ -350,8 +353,8 @@ Type: non-functional
 Name: AI usage
 
 - All AI calls go through src/main/ai with typed requests and structured answers (zod schema,
-  `messages.parse`). Prompts, schemas and the cleanup of answers live in src/shared/ai and are
-  unit-tested.
+  `messages.parse`; for an OpenAI model the Responses API with a strict JSON schema, Id 33).
+  Prompts, schemas and the cleanup of answers live in src/shared/ai and are unit-tested.
 - Six calls: the draft (with pictures, a conversation, Id 19), the category pick, the
   specifics fill, the price proposal, the picture set (with pictures, Id 24) and the text
   review (Id 36). Model and effort per call: Id 37. A finn.no offer (Id 40) has Norwegian
@@ -384,7 +387,8 @@ Name: Security and secrets
 
 - Keys never go into the repo and are never logged. Development: `.env` (git-ignored,
   documented in `.env.example`). Packaged app: Einstellungen > Schlüssel takes the Anthropic
-  key and the eBay production keyset (Client ID, Client Secret, RuName) and stores them with
+  key, the OpenAI key (optional, only for a task given to an OpenAI model, Id 33; missing, that
+  task's call fails with "OpenAI-API-Schlüssel fehlt") and the eBay production keyset (Client ID, Client Secret, RuName) and stores them with
   Electron's safeStorage (keychain-backed on macOS; where a system offers no encryption the
   files are plain text). The eBay refresh token is stored the same way. Values from the
   environment win and are shown as "aus .env".
@@ -397,7 +401,8 @@ Name: Security and secrets
 - Anthropic: a plain API key (Workload Identity Federation needs an OIDC issuer this desktop
   app does not have). No spend limit is configured; the key runs on promo credits. Revisit
   when the account moves to paid usage.
-- No telemetry, no cloud besides the Anthropic and eBay APIs.
+- No telemetry, no cloud besides the Anthropic and eBay APIs, and OpenAI's for a task given to
+  one of its models (requests are sent with `store: false`).
 
 Id: 16
 Type: constraint
@@ -442,6 +447,8 @@ Not yet seen in real use, as far as the notes say; strike what has been seen sin
   online stellen" listing it with freshly uploaded pictures, "Verwerfen" on one, and the same
   in the sandbox.
 - Pictures (Id 24): a bundle with more than 24 pictures, and a title picture the AI composes.
+- OpenAI models (Id 33): answered recorded requests in the spike only, not yet a task in the
+  running app, and only on a handful of requests: no verdict on their quality yet (Id 37).
 - Background calls (Id 37): a failed one (its error must show in its step), the cost cap
   stopping them, a bundle with many pictures.
 - Packaged app (`pnpm build:mac`): starts in production without EBAY_ENV, keys from
@@ -743,8 +750,16 @@ Type: use-case
 Name: AI model per task
 
 - The models the app knows, with their list prices: src/shared/ai/models.ts (Opus 5.5, Opus
-  5.5 in fast mode, Sonnet 5.5, Haiku 5.5). Which model does which task is set in
+  5.5 in fast mode, Sonnet 5.5, Haiku 5.5; from OpenAI, to compare, GPT-6.3 Astra, its
+  flagship, and GPT-6.2 Sol, the cheaper sibling). Which model does which task is set in
   `ai-models.json` in the repo (Id 37); there is no model choice in the wizard.
+- OpenAI: askAi (src/main/ai/client.ts) sends a request to the provider of its model. The
+  OpenAI path keeps the prompts and translates the request (src/shared/ai/openai.ts): system
+  prompt as instructions, pictures as data URLs at full detail, effort low/medium as reasoning
+  effort low/medium, max tokens as max_output_tokens, the zod schema as strict structured
+  output (every field required, nulls instead of optional fields), no prompt caching, nothing
+  stored. A refusal or an incomplete answer fails as at Anthropic. Reasoning tokens bill as
+  output. Comparison on recorded requests: docs/spikes/openai-compare.md.
 - Every draft round records its model; Artikel shows the model of the last round. The cost
   counter uses the prices of the model that answered (Id 23).
 - Where the money goes: a picture at 1024 px is about 1000 input tokens and is sent in every
@@ -866,7 +881,8 @@ standard speed. Measurements per model and task: docs/spikes/ai-latency.md.
     price     claude-opus-5-5        effort low      I wait for it
     pictures  claude-opus-5-5        effort medium   background; Sonnet turned pictures wrong
     review    claude-opus-5-5        effort medium   background; its button shows when it is ready
-  Allowed: claude-opus-5-5, claude-opus-5-5-fast, claude-sonnet-5-5, claude-haiku-5-5.
+  Allowed: claude-opus-5-5, claude-opus-5-5-fast, claude-sonnet-5-5, claude-haiku-5-5,
+  gpt-6.3-astra, gpt-6.2-sol (OpenAI, Id 33; needs the OpenAI key).
   `claude-opus-5-5-fast` is an id of the app: sent as claude-opus-5-5 with `speed: "fast"`,
   at twice the price; it stays a choice in ai-models.json. Sonnet's drafts were worse than
   Opus's (wrong identification, wrong details, weaker sizes). The review takes about 18-19 s

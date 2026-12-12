@@ -1,12 +1,12 @@
-import Anthropic from '@anthropic-ai/sdk'
-import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod'
+import type Anthropic from '@anthropic-ai/sdk'
 import type { z } from 'zod'
 import type { TokenUsage } from '@shared/ai/cost'
-import { apiModelParams, type AiModelId } from '@shared/ai/models'
+import { aiProvider, type AiModelId } from '@shared/ai/models'
 import type { Lang } from '@shared/lang'
-import { MESSAGES } from '@shared/messages'
+import { askAnthropic } from './anthropic'
+import { askOpenAi } from './openai'
 
-interface AiRequest<S extends z.ZodType> {
+export interface AiRequest<S extends z.ZodType> {
   /** Name of the call in the log, e.g. "draft". */
   what: string
   model: AiModelId
@@ -14,6 +14,7 @@ interface AiRequest<S extends z.ZodType> {
   /** Thinking counts towards this. */
   maxTokens: number
   system: string
+  /** Anthropic's message format; the OpenAI path converts it (src/shared/ai/openai.ts). */
   messages: Anthropic.MessageParam[]
   /** The structured answer the AI has to give. */
   schema: S
@@ -23,15 +24,22 @@ interface AiRequest<S extends z.ZodType> {
   lang?: Lang
 }
 
-interface AiAnswer<T> {
+export interface AiAnswer<T> {
   output: T
   usage: TokenUsage
 }
 
+/** What a provider's call returns: the answer plus how it ended and its raw text. */
+export interface ProviderAnswer<T> extends AiAnswer<T> {
+  stopReason: string
+  text: string
+}
+
 /**
- * One AI request with a structured answer; every AI call goes through this. Throws when the API
- * key is missing, the AI refuses or (unless optional) the answer does not fit the schema. Logs one
- * line per call: what, model, seconds, input and output tokens.
+ * One AI request with a structured answer; every AI call goes through this. The model's
+ * provider answers: Anthropic, or OpenAI (Id 33). Throws when the provider's API key is missing,
+ * the AI refuses or (unless optional) the answer does not fit the schema. Logs one line per call:
+ * what, model, seconds, input and output tokens.
  */
 export function askAi<S extends z.ZodType>(
   request: AiRequest<S> & { optional: true }
@@ -40,22 +48,9 @@ export function askAi<S extends z.ZodType>(request: AiRequest<S>): Promise<AiAns
 export async function askAi<S extends z.ZodType>(
   request: AiRequest<S>
 ): Promise<AiAnswer<z.infer<S> | null>> {
-  const say = MESSAGES[request.lang ?? 'de']
-  if (!process.env.ANTHROPIC_API_KEY) throw new Error(say.apiKeyMissing)
   const startedAt = Date.now()
-  const response = await new Anthropic().messages.parse({
-    // model and speed of the app's model id (Id 37)
-    ...apiModelParams(request.model),
-    max_tokens: request.maxTokens,
-    system: request.system,
-    messages: request.messages,
-    output_config: { effort: request.effort, format: zodOutputFormat(request.schema) }
-  })
-  if (response.stop_reason === 'refusal') throw new Error(say.refused)
-  if (!response.parsed_output && !request.optional) {
-    throw new Error(say.noUsableAnswer(String(response.stop_reason)))
-  }
-  const { usage } = response
+  const ask = aiProvider(request.model) === 'openai' ? askOpenAi : askAnthropic
+  const { output, usage } = await ask(request)
   const seconds = ((Date.now() - startedAt) / 1000).toFixed(1)
   console.log(
     `ai ${request.what}`,
@@ -64,5 +59,5 @@ export async function askAi<S extends z.ZodType>(
     usage.input_tokens,
     usage.output_tokens
   )
-  return { output: response.parsed_output ?? null, usage }
+  return { output, usage }
 }

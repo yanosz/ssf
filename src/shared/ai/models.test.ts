@@ -7,6 +7,7 @@ import {
   AI_TASKS,
   DEFAULT_AI_MODELS,
   aiModelLabel,
+  aiProvider,
   apiModelParams,
   resolveAiModels
 } from './models'
@@ -32,7 +33,7 @@ describe('resolveAiModels', () => {
         draft: 'claude-sonnet-5-5',
         price: 'claude-haiku-5-5',
         pictures: 'gpt',
-        review: 'claude-sonnet-5-5',
+        review: 'gpt-6.2-sol',
         x: 1
       })
     ).toEqual({
@@ -40,8 +41,17 @@ describe('resolveAiModels', () => {
       details: 'claude-opus-5-5',
       price: 'claude-haiku-5-5',
       pictures: 'claude-opus-5-5',
-      review: 'claude-sonnet-5-5'
+      review: 'gpt-6.2-sol'
     })
+  })
+})
+
+describe('aiProvider', () => {
+  it('sends Claude ids to Anthropic and gpt ids to OpenAI (Id 33)', () => {
+    expect(aiProvider('claude-opus-5-5')).toBe('anthropic')
+    expect(aiProvider('claude-opus-5-5-fast')).toBe('anthropic')
+    expect(aiProvider('gpt-6.3-astra')).toBe('openai')
+    expect(aiProvider('gpt-6.2-sol')).toBe('openai')
   })
 })
 
@@ -96,7 +106,9 @@ describe('aiModelLabel', () => {
       'Opus',
       'Opus schnell',
       'Sonnet',
-      'Haiku'
+      'Haiku',
+      'GPT-6.3 Astra',
+      'GPT-6.2 Sol'
     ])
     expect(aiModelLabel('claude-old')).toBe('claude-old')
   })
