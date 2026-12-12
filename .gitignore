@@ -15,5 +15,5 @@ pnpm-workspace.yaml
 # written by the TypeScript checks
 *.tsbuildinfo
 
-# ./debug: bridge folder, log and PID of a debug run (Id 42)
+# ./debug: run folders, log and PID of debug runs (Id 42)
 debug-run/

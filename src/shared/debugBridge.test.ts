@@ -9,6 +9,14 @@ describe('answerAction', () => {
     })
   })
 
+  it('ignores notes next to the answer', () => {
+    expect(answerAction({ output: {}, notes: 'Schema unklar' }, 'ai')).toEqual({ do: 'use' })
+    expect(answerAction({ status: 404, notes: ['Aufruf doppelt'] }, 'ebay')).toEqual({
+      do: 'use'
+    })
+    expect(answerAction({ error: 'kaputt', notes: 'x' }, 'ai').do).toBe('fail')
+  })
+
   it('fails with the error text', () => {
     expect(answerAction({ error: 'kaputt' }, 'ai')).toEqual({
       do: 'fail',

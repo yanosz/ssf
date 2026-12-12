@@ -19,7 +19,7 @@ import { ebayEnv } from '../ebay/env'
  * APIs, an agent in the shell answers. Every call is written to <folder>/pending/<name>.json and
  * waits, without a timeout, for <folder>/answers/<name>.json; then request and answer move to
  * <folder>/done/, where the pictures of the request lie as well. Tokens are blanked out in what
- * is written.
+ * is written. An answer's "notes" (the agent's remarks for a later review) are not read.
  */
 export function bridgeOn(): boolean {
   return Boolean(process.env.SSF_BRIDGE)
@@ -159,11 +159,14 @@ async function withFiles(messages: unknown, name: string, doneDir: string): Prom
 }
 
 const WRITE_HINT = 'Write the answer to a temporary name in answers/, then mv it to answerTo.'
+const NOTES_HINT =
+  'Any answer may add "notes": "<text>" or [...]: what was unclear in the prompt, a schema that forced an awkward answer, missing context, a call that seemed redundant. The app ignores it; it stays in done/ for review.'
 
 const AI_FORMATS = [
   '{"output": <object matching request.outputSchema>}: the app takes it as the model\'s answer; one that does not fit the schema is an unusable answer',
   '{"error": "<text>"}: the call fails with this text',
   'Pictures in request.messages are files: {"file": "<path>"}.',
+  NOTES_HINT,
   WRITE_HINT
 ]
 
@@ -228,6 +231,7 @@ function responseFrom(answer: Record<string, unknown>): Response {
 const EBAY_FORMATS = [
   '{"status": 200, "body": "<text>" or <JSON>, "headers"?: {...}}: the app gets this as eBay\'s HTTP response (Trading calls answer XML, REST and token calls JSON)',
   '{"error": "<text>"}: the call fails with this text',
+  NOTES_HINT,
   WRITE_HINT
 ]
 

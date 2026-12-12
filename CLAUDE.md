@@ -105,13 +105,16 @@ any work.
 - Debug run (Id 42), where an agent answers the app's AI and eBay calls instead of the APIs:
   `./debug [sandbox|production]` builds and starts SSF in the background on the machine's normal
   data folder (so not while his instance runs: it says so and quits), with the bridge folder
-  `debug-run/bridge`, log `debug-run/log.txt`, DevTools port 9223 for the window and inspector
+  `debug-run/bridge` (a symlink to this start's `debug-run/runs/<date_time>/`; old runs are
+  kept for review), log `debug-run/log.txt`, DevTools port 9223 for the window and inspector
   port 9230 for the main process (`SSF_DEBUG_PORT`, `SSF_INSPECT_PORT`). Each call waits as
   `debug-run/bridge/pending/<name>.json`, which names its answer file (`answerTo`) and the
   accepted answers; AI pictures lie next to it as files in `done/`. Write the answer to a
   temporary name in `answers/` and `mv` it to `answerTo`; answered exchanges move to `done/`.
+  An answer may add `"notes"` (text or list) for the later review: what was unclear in the
+  prompt, a schema that forced an awkward answer, missing context, a redundant call.
   The start refresh asks first: one token call, then one GetItem per running listing.
-  `./debug status` lists the pending calls, `./debug stop` ends the run. Drive the window over
+  `./debug status` names the run folder and lists the pending calls, `./debug stop` ends the run. Drive the window over
   the DevTools protocol (Node's global WebSocket; `window.confirm` blocks, replace it first).
 - To see a window: macOS may deny screen recording to the shell (`screencapture`). Earlier
   sessions drove and inspected the second instance over the DevTools protocol; otherwise ask Jan

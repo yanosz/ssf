@@ -5,9 +5,12 @@
 #   ./debug [sandbox|production]   build and start (default sandbox)
 #   ./debug status                 whether it runs, ports, folders, pending requests
 #   ./debug stop                   stop the instance started here
+# Each start gets its own bridge folder debug-run/runs/<date_time>/; debug-run/bridge is a symlink
+# to the current one. Old runs stay for review.
 cd "$(dirname "$0")" || exit 1
 root="$(pwd)/debug-run"
 bridge="$root/bridge"
+runs="$root/runs"
 log="$root/log.txt"
 pidfile="$root/pid"
 port="${SSF_DEBUG_PORT:-9223}"
@@ -47,7 +50,12 @@ case "${1:-sandbox}" in
       echo "No debug run is running."
     fi
     echo "Renderer DevTools port: $port   main process inspector: $inspect"
-    echo "Bridge: $bridge   log: $log"
+    if [ -L "$bridge" ]; then
+      echo "Current run: $root/$(readlink "$bridge")   (bridge: $bridge)"
+    else
+      echo "Current run: none yet   (bridge: $bridge)"
+    fi
+    echo "Log: $log"
     echo "Pending requests: $(pending_count)"
     find "$bridge/pending" -name '*.json' 2>/dev/null | sort | sed 's/^/  /'
     exit 0
@@ -78,18 +86,24 @@ if [ -n "$lock" ] && kill -0 "${lock##*-}" 2>/dev/null; then
   exit 1
 fi
 
-mkdir -p "$root"
-rm -rf "$bridge"
-mkdir -p "$bridge/pending" "$bridge/answers" "$bridge/done"
-echo "=== SSF debug run started $(date '+%Y-%m-%d %H:%M:%S') ($env) ===" >>"$log"
+mkdir -p "$runs"
+# a bridge folder from before runs/ existed is kept as a run of its own, named by its date
+if [ -d "$bridge" ] && [ ! -L "$bridge" ]; then
+  mv "$bridge" "$runs/$(stat -f '%Sm' -t '%Y-%m-%d_%H-%M-%S' "$bridge")"
+fi
+run="$runs/$(date '+%Y-%m-%d_%H-%M-%S')"
+echo "=== SSF debug run started $(date '+%Y-%m-%d %H:%M:%S') ($env) in $run ===" >>"$log"
 echo "Building ..."
 if ! pnpm exec electron-vite build >>"$log" 2>&1; then
   echo "Build failed, see $log" >&2
   exit 1
 fi
+mkdir -p "$run/pending" "$run/answers" "$run/done"
+# relative, so the debug-run folder can be moved; answerTo in the requests is the real run path
+ln -sfn "runs/${run##*/}" "$bridge"
 # the Electron binary itself, so the PID is the app's main process
 electron="$(node -p "require('electron')")"
-SSF_BRIDGE="$bridge" EBAY_ENV="$env" nohup "$electron" "$(pwd)" \
+SSF_BRIDGE="$run" EBAY_ENV="$env" nohup "$electron" "$(pwd)" \
   --remote-debugging-port="$port" --inspect="$inspect" >>"$log" 2>&1 &
 pid=$!
 echo "$pid" >"$pidfile"
@@ -117,6 +131,7 @@ cat <<EOF
 SSF debug run started ($env), PID $pid
   Renderer DevTools: http://127.0.0.1:$port/json   main process inspector: 127.0.0.1:$inspect
   Log: $log
+  Run folder: $run (also $bridge)
   Requests: $bridge/pending/<name>.json; each names its answer file (answerTo) and the
   accepted answers (formats). Answered exchanges move to $bridge/done/.
   Status: ./debug status   Stop: ./debug stop

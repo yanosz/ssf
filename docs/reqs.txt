@@ -1131,8 +1131,11 @@ for AI calls or waiting for eBay to be in the state wanted.
   SSF_BRIDGE set, on the machine's normal data folder. It is meant for a machine other than the
   one I sell from; where another SSF instance runs, the start says so and ends (one instance per
   data folder, Id 30). `./debug status` says whether it runs, its ports and the pending
-  requests; `./debug stop` ends it by its PID. Log: debug-run/log.txt, with a start line per
-  run as ./run writes. The window can be driven over the DevTools protocol (port 9223) and the
+  requests and names the current run folder; `./debug stop` ends it by its PID. Log:
+  debug-run/log.txt, with a start line per run as ./run writes.
+- Each start gets its own folder debug-run/runs/<YYYY-MM-DD_HH-MM-SS>/ (pending, answers,
+  done); debug-run/bridge is a symlink to the current one, so agents always use that path.
+  Nothing of earlier runs is deleted, so each session can be reviewed afterwards. The window can be driven over the DevTools protocol (port 9223) and the
   main process inspected (port 9230); both ports can be changed.
 - With the bridge on, every AI call (askAi, src/main/ai/client.ts) and every eBay call (token,
   REST, Trading API, picture upload) is written as debug-run/bridge/pending/<name>.json and
@@ -1144,7 +1147,10 @@ for AI calls or waiting for eBay to be in the state wanted.
 - Answers: AI `{"output": ...}`, checked against the schema like the model's answer (one that
   does not fit is an unusable answer, Id 13); eBay `{"status", "body", "headers"?}`, which the
   app takes as eBay's HTTP response; both `{"error": "..."}`, which fails the call with that
-  text. Nothing goes to the real APIs: the agent is the outside world.
+  text. Nothing goes to the real APIs: the agent is the outside world. Any answer may add
+  `"notes"` (text or list): what was unclear in the prompt, a schema that forced an awkward
+  answer, missing context, a call that seemed redundant. The app ignores them; they stay in
+  done/ with the answer, for reviewing a session for pitfalls and room for improvement.
 - Tokens, keys and the client secret are blanked out in what is written (Id 15).
 - Off (SSF_BRIDGE unset), the app behaves exactly as without this. The pages the app opens in
   windows (login, research, Kleinanzeigen, finn.no) are real websites and not bridged.
