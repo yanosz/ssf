@@ -1,4 +1,5 @@
 import { parseTradingResponse, type TradingResponse } from '@shared/ebay/xml'
+import { bridgedFetch } from '../debug/bridge'
 import { ebayApiHost, ebayEnv } from './env'
 
 const MEDIA_UPLOAD_URL = 'https://apim.ebay.com/commerce/media/v1_beta/image/create_image_from_file'
@@ -20,7 +21,7 @@ export async function tradingCall(
   xml: string,
   token: string
 ): Promise<TradingResponse> {
-  const response = await fetch(`${ebayApiHost()}/ws/api.dll`, {
+  const response = await bridgedFetch(callName, `${ebayApiHost()}/ws/api.dll`, {
     method: 'POST',
     headers: { ...headers(callName, token), 'Content-Type': 'text/xml' },
     body: xml
@@ -46,7 +47,7 @@ export async function uploadPicture(jpeg: Buffer, name: string, token: string): 
 async function uploadViaMediaApi(jpeg: Buffer, token: string): Promise<string> {
   const form = new FormData()
   form.append('image', new Blob([new Uint8Array(jpeg)], { type: 'image/jpeg' }), 'picture.jpg')
-  const response = await fetch(MEDIA_UPLOAD_URL, {
+  const response = await bridgedFetch('media-upload', MEDIA_UPLOAD_URL, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
     body: form
@@ -70,7 +71,7 @@ async function uploadViaTrading(jpeg: Buffer, name: string, token: string): Prom
   const form = new FormData()
   form.append('XML Payload', new Blob([xml], { type: 'text/xml' }), 'payload.xml')
   form.append('dummy', new Blob([new Uint8Array(jpeg)], { type: 'image/jpeg' }), 'picture.jpg')
-  const response = await fetch(`${ebayApiHost()}/ws/api.dll`, {
+  const response = await bridgedFetch('UploadSiteHostedPictures', `${ebayApiHost()}/ws/api.dll`, {
     method: 'POST',
     headers: headers('UploadSiteHostedPictures', token),
     body: form

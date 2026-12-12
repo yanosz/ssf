@@ -5,8 +5,9 @@ import type { TokenUsage } from '@shared/ai/cost'
 import { apiModelParams, type AiModelId } from '@shared/ai/models'
 import type { Lang } from '@shared/lang'
 import { MESSAGES } from '@shared/messages'
+import { bridgedAi, bridgeOn } from '../debug/bridge'
 
-interface AiRequest<S extends z.ZodType> {
+export interface AiRequest<S extends z.ZodType> {
   /** Name of the call in the log, e.g. "draft". */
   what: string
   model: AiModelId
@@ -23,7 +24,7 @@ interface AiRequest<S extends z.ZodType> {
   lang?: Lang
 }
 
-interface AiAnswer<T> {
+export interface AiAnswer<T> {
   output: T
   usage: TokenUsage
 }
@@ -31,7 +32,8 @@ interface AiAnswer<T> {
 /**
  * One AI request with a structured answer; every AI call goes through this. Throws when the API
  * key is missing, the AI refuses or (unless optional) the answer does not fit the schema. Logs one
- * line per call: what, model, seconds, input and output tokens.
+ * line per call: what, model, seconds, input and output tokens. With the debug bridge on (Id 42)
+ * an agent in the shell answers instead.
  */
 export function askAi<S extends z.ZodType>(
   request: AiRequest<S> & { optional: true }
@@ -40,6 +42,7 @@ export function askAi<S extends z.ZodType>(request: AiRequest<S>): Promise<AiAns
 export async function askAi<S extends z.ZodType>(
   request: AiRequest<S>
 ): Promise<AiAnswer<z.infer<S> | null>> {
+  if (bridgeOn()) return bridgedAi(request)
   const say = MESSAGES[request.lang ?? 'de']
   if (!process.env.ANTHROPIC_API_KEY) throw new Error(say.apiKeyMissing)
   const startedAt = Date.now()

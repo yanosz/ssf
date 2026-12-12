@@ -61,14 +61,16 @@ any work.
   (prompts, schemas, answer cleanup, models and cost, what an AI answer changes in an offer),
   `ebay/` (listing XML, item specifics, categories), `shipping/` (price tables, tiers, handling
   time), picture geometry, listing text and checks, wizard step rules per platform, the views of
-  the offer list (`platform.ts`), the rows of Bearbeitungszeiten (`handlingUpdate.ts`).
+  the offer list (`platform.ts`), the rows of Bearbeitungszeiten (`handlingUpdate.ts`), the
+  rules of the debug bridge (`debugBridge.ts`).
 - `src/main`: Electron main process. `ipc.ts` only registers the handlers. `ai/` makes the
   Anthropic calls: `client.ts` is the one request helper, `tasks.ts` runs what a wizard step asks
   for (draft round, category and specifics, price, picture set, text review), the other files
   build one request each. `ebay/` holds the eBay calls (`env.ts` sandbox or production and keys,
   login, REST lookups, Trading API listing, handling time of running listings). `pictures/` scans
   (`library.ts`), turns and renders pictures; `phone/` is the upload server; `platform/` the
-  macOS adapters; `store.ts` and `config.ts` are the files in the data folder.
+  macOS adapters; `store.ts` and `config.ts` are the files in the data folder;
+  `debug/bridge.ts` is the debug bridge (Id 42).
 - `src/preload`: exposes the IPC contract as `window.api`.
 - `src/renderer/src`: React. `wizard/` has one component per step plus `Wizard.tsx` (step bar,
   footer, background AI calls via `hooks/useAiCalls.ts` and `hooks/useTextReview.ts`).
@@ -79,6 +81,8 @@ any work.
 
 - `pnpm install` - install dependencies (downloads Electron)
 - `pnpm dev` - run the app with hot reload, against the eBay sandbox
+- `./debug [sandbox|production] | status | stop` - debug run, an agent answers the API calls
+  (see "On Jan's Mac")
 - `./run [production|sandbox]` - how Jan starts the app; all output (main process console) is
   appended to `log.txt` in the repo root, each run after a line "=== SSF started <date time> ...".
   "Check log" means read the last run there (tail from the last start line).
@@ -92,13 +96,23 @@ any work.
 - Jan usually has the app running from this checkout (`./run`), with his real data in
   `~/Library/Application Support/ebay-sell` and his real eBay account. Never kill or restart his
   instance. Renderer edits hot-reload into it; main-process edits need a restart, so tell him.
-- To try something yourself, start a second instance with its own data folder (a copy of his,
-  or an empty one), never on his data folder: `pnpm exec electron-vite build`, then
+- Agents may act on his real account and data (listings, offers, settings): the items are
+  cheap and getting rid of them is the goal (Id 1). Secrets stay out of files and logs.
+- To try something while his instance runs, start a second instance with its own data folder
+  (a copy of his, or an empty one): `pnpm exec electron-vite build`, then
   `pnpm exec electron . --user-data-dir=<folder>`. It cannot have the phone upload port, which
   his instance holds; the app says so and works without it. Stop it by its PID, not with pkill.
-- Against production, lookups are harmless, but "Bei eBay anlegen", "Jetzt online stellen",
-  "Verwerfen" and "… Bearbeitungszeiten bei eBay ändern" act on his real account: only Jan
-  clicks those. VerifyAddItem validates a listing without creating anything.
+- Debug run (Id 42), where an agent answers the app's AI and eBay calls instead of the APIs:
+  `./debug [sandbox|production]` builds and starts SSF in the background on the machine's normal
+  data folder (so not while his instance runs: it says so and quits), with the bridge folder
+  `debug-run/bridge`, log `debug-run/log.txt`, DevTools port 9223 for the window and inspector
+  port 9230 for the main process (`SSF_DEBUG_PORT`, `SSF_INSPECT_PORT`). Each call waits as
+  `debug-run/bridge/pending/<name>.json`, which names its answer file (`answerTo`) and the
+  accepted answers; AI pictures lie next to it as files in `done/`. Write the answer to a
+  temporary name in `answers/` and `mv` it to `answerTo`; answered exchanges move to `done/`.
+  The start refresh asks first: one token call, then one GetItem per running listing.
+  `./debug status` lists the pending calls, `./debug stop` ends the run. Drive the window over
+  the DevTools protocol (Node's global WebSocket; `window.confirm` blocks, replace it first).
 - To see a window: macOS may deny screen recording to the shell (`screencapture`). Earlier
   sessions drove and inspected the second instance over the DevTools protocol; otherwise ask Jan
   what he sees.

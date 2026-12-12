@@ -59,7 +59,11 @@ async function createWindow(): Promise<void> {
 // One instance only (Id 30): a second one would serve the same offers and settings files and
 // fight over the upload port. Starting SSF again brings the running window to the front.
 const firstInstance = app.requestSingleInstanceLock()
-if (!firstInstance) app.quit()
+if (!firstInstance) {
+  // ./debug reads this line to say why its start ended at once (Id 42)
+  console.log('SSF is already running on this machine; this start quits.')
+  app.quit()
+}
 app.on('second-instance', () => {
   // the visible one: the barcode reader (Id 31) is a hidden window
   const window = BrowserWindow.getAllWindows().find((candidate) => candidate.isVisible())
