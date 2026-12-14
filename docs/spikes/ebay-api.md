@@ -286,17 +286,17 @@ created? Sandbox, site 77, three listings made with `AddItem` the way the app ma
 auction (start in 3 days), a running auction with Sofort-Kaufen (3 days), a running fixed price
 with Preisvorschlag. Calls: `docs/spikes/ebay-handling-time.sh`.
 
-| call                                                                  | answer                                                                       |
-| --------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `GetItem` with `OutputSelector` DispatchTimeMax, EndTime, BidCount, … | all three, the scheduled one too: `DispatchTimeMax` 5                        |
-| `ReviseItem`, `Item` = `ItemID` + `DispatchTimeMax` only              | `Ack` Success, no warning, and **nothing changes**: `GetItem` still says 5   |
-| the same with 8, a value ebay.de does not allow                       | `Ack` Success as well, still 5: the field is not even looked at              |
-| `ReviseItem`, `ItemID` + `DispatchTimeMax` + the whole `ShippingDetails` | changed, read back with `GetItem`; shipping services and prices unchanged |
-| … on the scheduled auction (5 -> 2)                                   | changed; `StartTime` stays                                                   |
-| … on the running auction without bids, shorter (1) and longer (10)    | both changed                                                                 |
-| … on the running fixed price: 2, 0, 3                                 | changed                                                                      |
-| … with 8                                                              | `Failure`, error 23102 "Ungültige Bearbeitungszeit"                          |
-| … with `<VerifyOnly>true</VerifyOnly>`                                | `Ack` as for the real call, nothing changes                                  |
+| call                                                                     | answer                                                                     |
+| ------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| `GetItem` with `OutputSelector` DispatchTimeMax, EndTime, BidCount, …    | all three, the scheduled one too: `DispatchTimeMax` 5                      |
+| `ReviseItem`, `Item` = `ItemID` + `DispatchTimeMax` only                 | `Ack` Success, no warning, and **nothing changes**: `GetItem` still says 5 |
+| the same with 8, a value ebay.de does not allow                          | `Ack` Success as well, still 5: the field is not even looked at            |
+| `ReviseItem`, `ItemID` + `DispatchTimeMax` + the whole `ShippingDetails` | changed, read back with `GetItem`; shipping services and prices unchanged  |
+| … on the scheduled auction (5 -> 2)                                      | changed; `StartTime` stays                                                 |
+| … on the running auction without bids, shorter (1) and longer (10)       | both changed                                                               |
+| … on the running fixed price: 2, 0, 3                                    | changed                                                                    |
+| … with 8                                                                 | `Failure`, error 23102 "Ungültige Bearbeitungszeit"                        |
+| … with `<VerifyOnly>true</VerifyOnly>`                                   | `Ack` as for the real call, nothing changes                                |
 
 So: send the handling time together with the shipping options, and read the value back with
 `GetItem`, because `Success` alone proves nothing. `ShippingDetails` rebuilt from `GetItem`'s

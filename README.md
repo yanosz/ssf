@@ -14,11 +14,13 @@ Take pictures with your phone, uploaded instantly, and a wizard-like workflow cr
 6. AI uploads and creates offers (Note: ebay.de offers are created for real - for kleinanzeigen.de / finn.no you need to click "ok" in the app's browser window)
 
 The prototype needs:
+
 - An Anthropic API key
 - A respective platform account (ebay.de, kleinanzeigen.de, finn.no)
 - For eBay Germany: a developer account for the API.
 
 Purpose of this prototype
+
 - Check to what extent AI could speed up the process, and help me sell a lot of old stuff very fast
 - Discover what UX results from AI-generated code, and how to have the AI provide a reasonable UX in my case
 - Evaluate how much money needs to be spent on AI API tokens for the different tasks.
@@ -55,7 +57,6 @@ Optional, all in Einstellungen:
 - **Kleinanzeigen**: "Bei Kleinanzeigen anmelden…".
 - **finn.no**: "Bei finn.no anmelden…" (a code by e-mail and BankID, once, in the app's own
   window).
-
 
 ## AI models
 
