@@ -689,8 +689,12 @@ no cloud in the path (iCloud Photos needed about 3.5 minutes).
 - The upload page is German and phone-first, inline, no framework. The camera button fills
   nearly the whole screen and reads "Nächstes Foto" after the first picture; "Aus Mediathek
   wählen" takes several. Each file uploads at once; what was sent is a strip of small pictures
-  with a mark (sending, arrived, failed: tap to send again) and one status line. Staying
-  inside the camera for several shots would need HTTPS.
+  with a mark (sending, arrived, failed: tap to send again) and one status line.
+- After "Foto benutzen" the page is back and the next picture starts with a tap on the
+  button: the page asks for the camera again by itself, but iOS Safari opens it only on a
+  tap. Not chosen: a live camera in the page (needs HTTPS and gives video frames instead of
+  photos, not good enough) and an iOS Shortcut that loops camera and upload (untried).
+  Staying in the camera from shot to shot is left to a mobile app (Id 43).
 - Connecting: "Handy verbinden" on Bilder opens a floating panel with the QR code, the URL
   and two sentences (scan once, put the page on the home screen, same WLAN). A taken port or
   a Mac without network is said there in plain German; the rest of the app works without the
@@ -1190,3 +1194,11 @@ Type: non-functional
 Name: Debug run: an agent in the shell answers the app's API calls [removed]
 
 The app calls the AI and eBay APIs directly; there is no debug bridge.
+
+Id: 43
+Type: open
+Name: Mobile app (idea, not planned)
+
+A phone app of its own in place of the upload page of Id 29. What it would be for so far:
+- Staying in the camera from one shot to the next, with real photos, each one sent to the
+  Mac as it is taken. The page needs a tap on its button before every picture (Id 29).
