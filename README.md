@@ -15,7 +15,7 @@ Take pictures with your phone, uploaded instantly, and a wizard-like workflow cr
 
 The prototype needs:
 
-- An Anthropic API key
+- An Anthropic API key (or OpenAI)
 - A respective platform account (ebay.de, kleinanzeigen.de, finn.no)
 - For eBay Germany: a developer account for the API.
 
