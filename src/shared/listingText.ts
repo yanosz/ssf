@@ -1,4 +1,5 @@
 import type { Lang } from './lang'
+import { listingShipping, type ShippingFields } from './shipping/dhl'
 import type { Offer } from './types'
 
 /** Exact wording decided on 2026-11-29 (Id 11); returns stay excluded by the return policy. */
@@ -51,12 +52,13 @@ export function placeCondition(
 }
 
 /**
- * The listing description eBay gets (Ids 5, 6, 11): the short text that says what it is, the
+ * The listing description eBay gets (Ids 5, 6, 8, 11): the short text that says what it is, the
  * bullet points with all details, my condition text verbatim (defects are never hidden), then
- * the two fixed lines. The private-sale line is always the last one.
+ * the fixed lines: scope, how the parcel goes (when the shipping options call for it), private
+ * sale. The private-sale line is always the last one.
  */
 export function composeDescription(
-  offer: Pick<Offer, 'bullets' | 'description' | 'conditionText'>
+  offer: Pick<Offer, 'bullets' | 'description' | 'conditionText'> & ShippingFields
 ): string {
   const parts: string[] = []
   if (offer.description.trim()) parts.push(paragraphs(offer.description))
@@ -67,6 +69,8 @@ export function composeDescription(
   }
   if (paragraph) parts.push(paragraphs(paragraph))
   parts.push(`<p>${SCOPE_LINE}</p>`)
+  const { descriptionLine } = listingShipping(offer)
+  if (descriptionLine) parts.push(`<p>${escapeHtml(descriptionLine)}</p>`)
   parts.push(`<p>${PRIVATE_SALE_LINE}</p>`)
   return parts.join('\n')
 }

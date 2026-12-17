@@ -32,7 +32,7 @@ import { langOf, type Lang } from '@shared/lang'
 import { MESSAGES } from '@shared/messages'
 import { categoryQueries, mergeCategories } from '@shared/ebay/categories'
 import { mapLimit } from '@shared/mapLimit'
-import { offeredTiers } from '@shared/shipping/dhl'
+import { listingShipping } from '@shared/shipping/dhl'
 import { searchComps } from '../ebay/browse'
 import { aspectsForCategory, conditionsForCategory, suggestCategories } from '../ebay/taxonomy'
 import { downscaleForAi } from '../pictures/downscale'
@@ -320,8 +320,9 @@ export async function runPriceProposal(id: string): Promise<PriceOutcome> {
     '|',
     compsQuery
   )
-  // an ad on Kleinanzeigen is pickup only (Id 32)
-  const cheapest = offer.platform === 'kleinanzeigen' ? null : (offeredTiers(offer)[0] ?? null)
+  // an ad on Kleinanzeigen is pickup only (Id 32); else the cheapest option the listing carries
+  const cheapest =
+    offer.platform === 'kleinanzeigen' ? null : (listingShipping(offer).options[0] ?? null)
   const model = await loadAiModel()
   const { proposal, usage } = await proposePriceWithAi(
     offer,

@@ -1,9 +1,21 @@
 import { describe, expect, it } from 'vitest'
 import { PRIVATE_SALE_LINE, SCOPE_LINE, composeDescription, placeCondition } from './listingText'
+import { NO_TIER, PARCEL_LINE } from './shipping/dhl'
+
+/** Shipping fields: no sizes and no choices = pickup only. */
+const pickupOnly = {
+  dimensionsCm: null,
+  weightKg: null,
+  shippingCheapTierId: null,
+  shippingInsuredTierId: null
+}
+/** Box 55 x 30 x 25 cm, 8 kg: DHL Paket 10 kg and Hermes M fit. */
+const parcel = { ...pickupOnly, dimensionsCm: { length: 45, width: 20, height: 15 }, weightKg: 8 }
 
 describe('composeDescription', () => {
   it('builds description, bullets, condition and the fixed lines, in this order', () => {
     const html = composeDescription({
+      ...pickupOnly,
       bullets: ['Marke: Skylar', ' ', 'Größe: XL'],
       description: 'Einteiler, gebraucht.\n\nZweiter Absatz',
       conditionText: 'Kleiner Fleck am Ärmel <links>'
@@ -18,19 +30,52 @@ describe('composeDescription', () => {
     expect(positions[0]).toBe(0)
   })
   it('omits empty parts but always has the fixed lines', () => {
-    const html = composeDescription({ bullets: [], description: '', conditionText: '' })
+    const html = composeDescription({
+      ...pickupOnly,
+      bullets: [],
+      description: '',
+      conditionText: ''
+    })
     expect(html).toBe(`<p>${SCOPE_LINE}</p>\n<p>${PRIVATE_SALE_LINE}</p>`)
   })
   it('ends with the private-sale disclaimer in its exact wording, exactly once', () => {
     const disclaimer = '<p>Der Artikel wird privat ohne Garantie oder Gewährleistung verkauft.</p>'
     for (const offer of [
-      { bullets: [], description: '', conditionText: '' },
-      { bullets: ['Marke: Skylar'], description: 'Einteiler, gebraucht.', conditionText: 'Gut' }
+      { ...pickupOnly, bullets: [], description: '', conditionText: '' },
+      {
+        ...parcel,
+        bullets: ['Marke: Skylar'],
+        description: 'Einteiler, gebraucht.',
+        conditionText: 'Gut'
+      }
     ]) {
       const html = composeDescription(offer)
       expect(html.endsWith(disclaimer)).toBe(true)
       expect(html.split(disclaimer)).toHaveLength(2)
     }
+  })
+})
+
+describe('composeDescription: how the parcel goes (Id 8)', () => {
+  const text = { bullets: ['Marke: Skylar'], description: 'Einteiler.', conditionText: '' }
+  const fixed = `<p>${SCOPE_LINE}</p>\n<p>${PRIVATE_SALE_LINE}</p>`
+  it('puts the parcel line between the scope and the private-sale line', () => {
+    const withLine = `<p>${SCOPE_LINE}</p>\n<p>${PARCEL_LINE}</p>\n<p>${PRIVATE_SALE_LINE}</p>`
+    expect(composeDescription({ ...text, ...parcel }).endsWith(withLine)).toBe(true)
+    // also with one carrier only
+    expect(
+      composeDescription({ ...text, ...parcel, shippingHermesTierId: NO_TIER }).endsWith(withLine)
+    ).toBe(true)
+  })
+  it('has no line without a parcel option', () => {
+    expect(composeDescription({ ...text, ...pickupOnly }).endsWith(fixed)).toBe(true)
+    const book = {
+      ...pickupOnly,
+      dimensionsCm: { length: 25, width: 18, height: 2 },
+      weightKg: 0.4
+    }
+    const lowCostOnly = { shippingInsuredTierId: NO_TIER, shippingHermesTierId: NO_TIER }
+    expect(composeDescription({ ...text, ...book, ...lowCostOnly }).endsWith(fixed)).toBe(true)
   })
 })
 
@@ -92,6 +137,7 @@ describe('placeCondition', () => {
 describe('composeDescription with a Zustand bullet', () => {
   it('names the condition once, in my words', () => {
     const html = composeDescription({
+      ...pickupOnly,
       bullets: ['Marke: Joma', 'Zustand: gebraucht, selten getragen'],
       description: 'Joma Triathlonanzug.',
       conditionText: 'Selten getragen\nNaht <offen>'

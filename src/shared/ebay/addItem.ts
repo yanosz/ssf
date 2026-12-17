@@ -1,6 +1,6 @@
 import { isProductNumber } from '../ean'
 import { composeDescription } from '../listingText'
-import { offeredTiers } from '../shipping/dhl'
+import { listingShipping } from '../shipping/dhl'
 import { EBAY_PICKUP_SERVICE } from '../shipping/dhlPrices'
 import { handlingDaysFor, parseIsoDate } from '../shipping/handling'
 import { requiredPrice, shipByProblem } from '../listingChecks'
@@ -100,10 +100,10 @@ export function listingAspects(offer: Pick<Offer, 'aspects'>): Offer['aspects'] 
   return offer.aspects.filter((a) => a.name.trim() && a.value.trim())
 }
 
-/** The shipping options of the listing (Id 8): the offered tiers, cheapest first, pickup last. */
+/** The shipping options of the listing (Id 8): cheapest first, pickup last. */
 export function shippingServices(offer: Offer): ListingInput['shippingServices'] {
   return [
-    ...offeredTiers(offer).map((t) => ({ service: t.ebayService, costEur: t.priceEur })),
+    ...listingShipping(offer).options.map((o) => ({ service: o.ebayService, costEur: o.priceEur })),
     { service: EBAY_PICKUP_SERVICE, costEur: 0 }
   ]
 }

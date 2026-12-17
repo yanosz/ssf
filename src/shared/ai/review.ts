@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { FINN_HANDOVER_LINE, FINN_PRIVATE_SALE_LINE, FINN_SCOPE_LINE } from '../finn'
 import type { Lang } from '../lang'
 import { PRIVATE_SALE_LINE, SCOPE_LINE } from '../listingText'
+import { PARCEL_LINE } from '../shipping/dhl'
 import type { ListingText, Offer, TextReview } from '../types'
 import { DESCRIPTION_MAX } from './draft'
 
@@ -79,7 +80,7 @@ export interface ReviewContext {
 
 export const REVIEW_SYSTEM_PROMPT = `Du bist Redakteur für die Angebote einer Privatperson auf ebay.de. Sie will gebrauchte Sachen schnell loswerden. Du prüfst den Text eines fertigen Angebots und schlägst eine bessere Fassung vor. Der Verkäufer entscheidet, ob er sie übernimmt.
 
-So sieht ein Käufer das Angebot: den Titel, bei eBay die Artikelmerkmale als Tabelle, dann die Beschreibung (ein Satz), darunter die Stichpunkte als Liste, dann den Zustandstext des Verkäufers, wörtlich, und zwei feste Zeilen der App ("${SCOPE_LINE}" und den Hinweis zum Privatverkauf).
+So sieht ein Käufer das Angebot: den Titel, bei eBay die Artikelmerkmale als Tabelle, dann die Beschreibung (ein Satz), darunter die Stichpunkte als Liste, dann den Zustandstext des Verkäufers, wörtlich, und feste Zeilen der App ("${SCOPE_LINE}", je nach Versandart einen Hinweis zum Versand und den Hinweis zum Privatverkauf).
 
 Die Beschreibung:
 - Ein einziger Satz, höchstens ${DESCRIPTION_MAX} Zeichen, der Lust auf den Artikel macht: Er sagt, wofür oder für wen das Ding taugt. Keine Reihe von Eigenschaften.
@@ -99,7 +100,7 @@ Was immer gilt:
 - Erfinde nichts. Füge keine Tatsache hinzu, auch nicht aus deinem Wissen über das Produkt und nicht aus den Artikelmerkmalen. Du wählst aus, fasst zusammen und formulierst um, sonst nichts.
 - Streiche nie, was ein Käufer wissen muss: Mängel, Gebrauchsspuren, fehlende Teile, Größe, was dabei ist (mit Stückzahlen), Kompatibilität, wichtige Maße. Im Zweifel bleibt ein Punkt. Mängel schwächst du nicht ab: Wörter wie "deutlich", "stark" oder "defekt" bleiben stehen.
 - Zum Zustand: Was der Zustandstext des Verkäufers schon sagt, steht weder in der Beschreibung noch in einem anderen Stichpunkt noch einmal. Einen Stichpunkt, der mit "Zustand:" beginnt, lässt du unverändert an seinem Platz: Die App setzt dort den Zustandstext des Verkäufers ein. Ohne Zustandstext bleiben alle Angaben zum Zustand erhalten.
-- Lieferumfang-Zeile und Privatverkauf fügt die App selbst hinzu, lass sie weg.
+- Lieferumfang-Zeile, Versandhinweis und Privatverkauf fügt die App selbst hinzu, lass sie weg.
 - Ist der Text schon gut, gib ihn unverändert zurück und sag das.
 
 eBays Vorgaben zur Artikelbeschreibung (wörtlich von ebay.de):
@@ -143,12 +144,14 @@ Prüfe Beschreibung und Stichpunkte und schlag die bessere Fassung vor.`
 const BULLET_MARK = /^\s*(?:[-–•*·]|\d+[.)])\s+/
 const fixedLine = (line: string): string => line.toLowerCase().replace(/\.$/, '')
 /**
- * The app adds these lines itself (Ids 11, 40); a bullet that repeats one would say it twice. A
- * finn.no ad has its own, in Norwegian; its private-sale line has two sentences, either of which
- * may come back as a bullet of its own.
+ * The app adds these lines itself (Ids 8, 11, 40); a bullet that repeats one would say it twice.
+ * The parcel line and the finn.no private-sale line have two sentences, either of which may
+ * come back as a bullet of its own. A finn.no ad has its own lines, in Norwegian.
  */
 const FIXED_LINES: Record<Lang, string[]> = {
-  de: [SCOPE_LINE, PRIVATE_SALE_LINE].map(fixedLine),
+  de: [SCOPE_LINE, PARCEL_LINE, ...PARCEL_LINE.split(/(?<=\.)\s+/), PRIVATE_SALE_LINE].map(
+    fixedLine
+  ),
   nb: [
     FINN_SCOPE_LINE,
     ...Object.values(FINN_HANDOVER_LINE),

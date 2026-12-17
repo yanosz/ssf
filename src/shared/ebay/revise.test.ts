@@ -150,6 +150,34 @@ describe('buildReviseItemXml: the listing changed on eBay (Id 9)', () => {
     const xml = buildReviseItemXml('1', input, ['shipping'])
     expect(xml).toContain('<DispatchTimeMax>3</DispatchTimeMax><ShippingDetails>')
   })
+  it('sends the carrier-neutral Paketversand at the lower price, no carrier by name (Id 8)', () => {
+    // box 61 x 41 x 20 cm, 2.5 kg: DHL Paket 5 kg 7,69, Hermes L 10,99
+    const xml = buildReviseItemXml('1', input, ['shipping'])
+    expect(xml).toContain(
+      '<ShippingServicePriority>1</ShippingServicePriority><ShippingService>DE_Paket</ShippingService><ShippingServiceCost>7.69</ShippingServiceCost>'
+    )
+    expect(xml).not.toContain('DE_DHLPaket')
+    expect(xml).not.toContain('DE_HERMES')
+    expect(sentListingOf(offer, now).description).toContain(
+      '<p>Das Paket wird je nach Verfügbarkeit mit DHL oder Hermes gesendet. Versand an Packstation nur nach Absprache.</p>'
+    )
+  })
+  it('finds description and shipping changed for a listing sent with the carriers side by side', () => {
+    const sent = sentListingOf(offer, now)
+    const before = {
+      ...sent,
+      description: sent.description.replace(/<p>Das Paket[^<]*<\/p>\n/, ''),
+      shipping: [
+        { service: 'DE_DHLPaket', costEur: 7.69 },
+        { service: 'DE_HERMES_PAKET_NAT_LARGE', costEur: 10.99 },
+        { service: 'DE_Pickup', costEur: 0 }
+      ]
+    }
+    expect(unsentParts({ ...offer, ebay: { ...offer.ebay, sent: before } })).toEqual([
+      'description',
+      'shipping'
+    ])
+  })
   it('keeps the auction duration but not the format', () => {
     const auction = listingInputFromOffer(
       { ...offer, format: 'auction', buyNowPriceEur: 20 },

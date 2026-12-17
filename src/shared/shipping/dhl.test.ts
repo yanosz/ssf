@@ -5,7 +5,8 @@ import {
   cheapestTier,
   estimateShipping,
   fitsTier,
-  offeredTiers,
+  listingShipping,
+  PARCEL_LINE,
   resolveTier,
   slotTiers,
   tierById
@@ -113,54 +114,127 @@ describe('resolveTier', () => {
   })
 })
 
-describe('offeredTiers', () => {
+describe('listingShipping', () => {
   const saw = { dimensionsCm: { length: 45, width: 20, height: 15 }, weightKg: 8 }
+  const book = { dimensionsCm: { length: 25, width: 18, height: 2 }, weightKg: 0.4 }
   const auto = { shippingCheapTierId: null, shippingInsuredTierId: null }
-  it('offers a DHL and a Hermes parcel side by side, cheapest first', () => {
-    // box 55 x 30 x 25 cm, 8 kg: no low-cost option, DHL Paket 10 kg, Hermes M
-    expect(offeredTiers({ ...saw, ...auto }).map((t) => t.id)).toEqual(['hermes-m', 'paket-10'])
-    // a light flat thing gets all three
-    const book = { dimensionsCm: { length: 25, width: 18, height: 2 }, weightKg: 0.4 }
-    expect(offeredTiers({ ...book, ...auto }).map((t) => t.id)).toEqual([
-      'warensendung-1',
-      'hermes-s',
-      'paket-2'
+  const listed = (
+    offer: Parameters<typeof listingShipping>[0]
+  ): { kind: string; name: string; service: string; eur: number; tiers: string[] }[] =>
+    listingShipping(offer).options.map((o) => ({
+      kind: o.kind,
+      name: o.name,
+      service: o.ebayService,
+      eur: o.priceEur,
+      tiers: o.tiers.map((t) => t.id)
+    }))
+
+  it('lists the DHL and the Hermes parcel as one Paketversand at the lower price', () => {
+    // box 55 x 30 x 25 cm, 8 kg: no low-cost option, DHL Paket 10 kg 10,49, Hermes M 6,99
+    expect(listed({ ...saw, ...auto })).toEqual([
+      {
+        kind: 'parcel',
+        name: 'Paketversand',
+        service: 'DE_Paket',
+        eur: 6.99,
+        tiers: ['paket-10', 'hermes-m']
+      }
     ])
+    expect(listingShipping({ ...saw, ...auto }).descriptionLine).toBe(PARCEL_LINE)
+    // DHL the cheaper one
+    expect(
+      listed({ ...saw, ...auto, shippingHermesTierId: 'hermes-l' }).map((o) => [o.service, o.eur])
+    ).toEqual([['DE_Paket', 10.49]])
+  })
+  it('puts the low-cost option first under its own name', () => {
+    expect(listed({ ...book, ...auto }).map((o) => [o.name, o.service, o.eur])).toEqual([
+      ['Warensendung bis 1 kg', 'DE_DPBuecherWarensendung', 2.7],
+      ['Paketversand', 'DE_Paket', 5.79]
+    ])
+  })
+  it('names no carrier also when only one parcel fits or is chosen', () => {
+    for (const choice of [
+      { shippingHermesTierId: NO_TIER },
+      { shippingInsuredTierId: NO_TIER, shippingHermesTierId: null }
+    ]) {
+      const shipping = listingShipping({ ...saw, ...auto, ...choice })
+      expect(shipping.options.map((o) => [o.kind, o.ebayService])).toEqual([['parcel', 'DE_Paket']])
+      expect(shipping.descriptionLine).toBe(PARCEL_LINE)
+    }
+    expect(
+      listed({ ...saw, ...auto, shippingHermesTierId: NO_TIER }).map((o) => [o.eur, o.tiers])
+    ).toEqual([[10.49, ['paket-10']]])
   })
   it('follows my choices per slot', () => {
     expect(
-      offeredTiers({ ...saw, ...auto, shippingHermesTierId: NO_TIER }).map((t) => t.id)
-    ).toEqual(['paket-10'])
-    expect(
-      offeredTiers({
+      listed({
         ...saw,
         shippingCheapTierId: NO_TIER,
         shippingInsuredTierId: 'paket-20',
         shippingHermesTierId: 'hermes-l'
-      }).map((t) => t.id)
-    ).toEqual(['hermes-l', 'paket-20'])
+      }).map((o) => [o.name, o.eur, o.tiers])
+    ).toEqual([['Paketversand', 10.99, ['paket-20', 'hermes-l']]])
   })
-  it('lists a tier once, also when an older offer names a Hermes tier in the DHL slot', () => {
+  it('counts a tier once, also when an older offer names a Hermes tier in the DHL slot', () => {
     expect(
-      offeredTiers({ ...saw, shippingCheapTierId: null, shippingInsuredTierId: 'hermes-m' }).map(
-        (t) => t.id
+      listed({ ...saw, shippingCheapTierId: null, shippingInsuredTierId: 'hermes-m' }).map(
+        (o) => o.tiers
       )
-    ).toEqual(['hermes-m'])
+    ).toEqual([['hermes-m']])
   })
-  it('lists the Hermes Päckchen once when the low-cost and the Hermes slot both name it', () => {
+  it('does not count the Hermes Päckchen for the parcel when it is the low-cost option', () => {
     // box 25 x 20 x 12 cm, 4 kg: too heavy for Warensendung and DHL Päckchen
     const small = { dimensionsCm: { length: 15, width: 10, height: 2 }, weightKg: 4 }
-    expect(offeredTiers({ ...small, ...auto }).map((t) => t.id)).toEqual([
-      'hermes-paeckchen',
-      'hermes-s',
-      'paket-5'
+    expect(listed({ ...small, ...auto }).map((o) => [o.name, o.eur, o.tiers])).toEqual([
+      ['Hermes Päckchen', 5.19, ['hermes-paeckchen']],
+      ['Paketversand', 5.79, ['paket-5', 'hermes-s']]
     ])
     expect(
-      offeredTiers({ ...small, ...auto, shippingHermesTierId: 'hermes-paeckchen' }).map((t) => t.id)
-    ).toEqual(['hermes-paeckchen', 'paket-5'])
+      listed({ ...small, ...auto, shippingHermesTierId: 'hermes-paeckchen' }).map((o) => [
+        o.name,
+        o.service,
+        o.eur,
+        o.tiers
+      ])
+    ).toEqual([
+      ['Hermes Päckchen', 'DE_HermesPackchen', 5.19, ['hermes-paeckchen']],
+      ['Paketversand', 'DE_Paket', 7.69, ['paket-5']]
+    ])
+  })
+  it('counts the Hermes Päckchen for the parcel when another tier is the low-cost one', () => {
+    // at the same price the low-cost option stays first
+    expect(
+      listed({
+        ...book,
+        shippingCheapTierId: 'paeckchen-m',
+        shippingInsuredTierId: null,
+        shippingHermesTierId: 'hermes-paeckchen'
+      }).map((o) => [o.name, o.eur, o.tiers])
+    ).toEqual([
+      ['DHL Päckchen M', 5.19, ['paeckchen-m']],
+      ['Paketversand', 5.19, ['paket-2', 'hermes-paeckchen']]
+    ])
+  })
+  it('has no line without a parcel', () => {
+    const shipping = listingShipping({
+      ...book,
+      shippingCheapTierId: null,
+      shippingInsuredTierId: NO_TIER,
+      shippingHermesTierId: NO_TIER
+    })
+    expect(shipping.options.map((o) => o.ebayService)).toEqual(['DE_DPBuecherWarensendung'])
+    expect(shipping.descriptionLine).toBeNull()
   })
   it('is empty without sizes and without choices', () => {
-    expect(offeredTiers({ dimensionsCm: null, weightKg: null, ...auto })).toEqual([])
+    expect(listingShipping({ dimensionsCm: null, weightKg: null, ...auto })).toEqual({
+      options: [],
+      descriptionLine: null
+    })
+  })
+  it("keeps Jan's wording of the line", () => {
+    expect(PARCEL_LINE).toBe(
+      'Das Paket wird je nach Verfügbarkeit mit DHL oder Hermes gesendet. Versand an Packstation nur nach Absprache.'
+    )
   })
 })
 

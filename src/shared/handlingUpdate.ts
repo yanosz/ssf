@@ -1,4 +1,4 @@
-import { offeredTiers } from './shipping/dhl'
+import { listingShipping } from './shipping/dhl'
 import { handlingDaysFor, parseIsoDate, shipByPassed } from './shipping/handling'
 import type { Offer } from './types'
 
@@ -42,7 +42,7 @@ export function shipsAtFixedPrice(offer: Offer): boolean {
     offer.platform === 'ebay' &&
     offer.format === 'fixedPrice' &&
     offer.ebay.itemId !== null &&
-    offeredTiers(offer).length > 0
+    listingShipping(offer).options.length > 0
   )
 }
 

@@ -3,7 +3,7 @@ import {
   SHIPPING_SLOTS,
   SLOT_FIELD,
   estimateShipping,
-  offeredTiers,
+  listingShipping,
   slotTiers
 } from '@shared/shipping/dhl'
 import {
@@ -25,8 +25,9 @@ interface Props {
 
 const SLOT_LABEL = {
   cheap: '1. Günstig (Warensendung, Päckchen)',
-  dhl: '2. DHL Paket, versichert mit Sendungsverfolgung',
-  hermes: '3. Hermes mit Sendungsverfolgung (Paket versichert bis 500 €, Päckchen bis 50 €)'
+  dhl: '2. Paket mit DHL (versichert, mit Sendungsverfolgung)',
+  hermes:
+    '3. Paket mit Hermes (mit Sendungsverfolgung; Paket versichert bis 500 €, Päckchen bis 50 €)'
 } as const
 
 /** Versand (Ids 8, 26): size, the shipping options, pickup, and the ship-by calendar. */
@@ -40,7 +41,8 @@ export function ShippingStep({ offer, onChange }: Props): React.JSX.Element {
     : null
   const passed = shipByPassed(offer.shipByDate, today)
   const estimate = estimateShipping(offer.dimensionsCm, offer.weightKg)
-  const offered = offeredTiers(offer)
+  const { options, descriptionLine } = listingShipping(offer)
+  const parcel = options.find((o) => o.kind === 'parcel')
   const proposal = offer.priceProposal
 
   return (
@@ -109,9 +111,9 @@ export function ShippingStep({ offer, onChange }: Props): React.JSX.Element {
         )
       })}
       <p>
-        {offered.length > 0
-          ? `Im Angebot, der Käufer wählt: ${offered
-              .map((t) => `${t.name} ${eur(t.priceEur)}`)
+        {options.length > 0
+          ? `Im Angebot: ${options
+              .map((o) => `${o.name} ${eur(o.priceEur)}`)
               .join(', ')} und Abholung.`
           : 'Im Angebot: nur Abholung.'}
         {proposal && (
@@ -121,6 +123,18 @@ export function ShippingStep({ offer, onChange }: Props): React.JSX.Element {
           </span>
         )}
       </p>
+      {parcel && (
+        <p className="muted">
+          „Paketversand“: Der Käufer zahlt {eur(parcel.priceEur)} und wählt keinen Paketdienst. Du
+          entscheidest nach dem Verkauf, mit welchem du schickst (geschätzt:{' '}
+          {parcel.tiers.map((t) => `${t.name} ${eur(t.priceEur)}`).join(', ')}).
+        </p>
+      )}
+      {descriptionLine && (
+        <p className="muted">
+          In die Beschreibung kommt: <em>{descriptionLine}</em>
+        </p>
+      )}
 
       <h3>Wann kannst du zur Post?</h3>
       <div className="ship-when">

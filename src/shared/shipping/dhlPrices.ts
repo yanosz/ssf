@@ -3,7 +3,8 @@
  * update when Deutsche Post / DHL change prices (usually in January).
  *
  * Two kinds (Id 8): "cheap" = no tracking, no insurance (Warensendung, Päckchen), offered
- * first when it fits; "insured" = DHL Paket with tracking and liability up to 500 EUR.
+ * first when it fits; "insured" = DHL Paket with tracking and liability up to 500 EUR. A Paket
+ * is listed with the carrier-neutral code (EBAY_PARCEL_SERVICE), never its own (Id 8).
  *
  * Sources, checked 2026-10-28: porto-rechner24.de and paketda.de (DHL Paket/Päckchen),
  * monsterdealz.de and kartonplus.de (Warensendung 2,70 EUR bis 1 kg, 3,55 EUR bis 2 kg,
@@ -20,7 +21,10 @@ export interface ShippingTier {
   name: string
   carrier: Carrier
   kind: TierKind
-  /** eBay shipping service code for ebay.de (GeteBayDetails ShippingServiceDetails). */
+  /**
+   * eBay shipping service code for ebay.de (GeteBayDetails ShippingServiceDetails). Only the
+   * low-cost tiers are listed with it; a Paket goes out as EBAY_PARCEL_SERVICE (Id 8).
+   */
   ebayService: string
   /** Padded envelope (Warensendung) or a box: decides the padding added to the item. */
   packaging: 'envelope' | 'box'
@@ -136,3 +140,10 @@ export const DHL_TIERS: ShippingTier[] = [
 
 /** Pickup is always offered (Id 8). */
 export const EBAY_PICKUP_SERVICE = 'DE_Pickup'
+
+/**
+ * Carrier-neutral parcel ("Paketversand" on ebay.de, Id 8): the one parcel option of a listing;
+ * I pick DHL or Hermes after the sale. Sell Metadata API, 2026-12-17: no carrier, no
+ * package limits, flat cost.
+ */
+export const EBAY_PARCEL_SERVICE = 'DE_Paket'

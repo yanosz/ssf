@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { PRIVATE_SALE_LINE, SCOPE_LINE } from '../listingText'
 import type { Offer } from '../types'
 import {
   aspectValues,
@@ -53,14 +54,18 @@ describe('listingInputFromOffer', () => {
     new Date(2026, 10, 6),
     '2026-11-27T10:00:00.000Z'
   )
-  it('maps shipping to the low-cost option, a Hermes and a DHL parcel and pickup, cheapest first', () => {
-    // box 35 x 28 x 12 cm, 0.4 kg
+  it('maps shipping to the low-cost option, one carrier-neutral parcel and pickup, cheapest first', () => {
+    // box 35 x 28 x 12 cm, 0.4 kg: Hermes S 5,79 is cheaper than DHL Paket 2 kg 6,19
     expect(input.shippingServices).toEqual([
       { service: 'DE_DPBuecherWarensendung', costEur: 2.7 },
-      { service: 'DE_HERMES_PAKET_NAT_SMALL', costEur: 5.79 },
-      { service: 'DE_DHLPaket', costEur: 6.19 },
+      { service: 'DE_Paket', costEur: 5.79 },
       { service: 'DE_Pickup', costEur: 0 }
     ])
+  })
+  it('says in the description how the parcel goes, before the private-sale line', () => {
+    expect(input.descriptionHtml).toContain(
+      `<p>${SCOPE_LINE}</p>\n<p>Das Paket wird je nach Verfügbarkeit mit DHL oder Hermes gesendet. Versand an Packstation nur nach Absprache.</p>\n<p>${PRIVATE_SALE_LINE}</p>`
+    )
   })
   it('derives handling time from the ship-by date and drops empty aspects', () => {
     expect(input.handlingDays).toBe(1)
@@ -90,7 +95,10 @@ describe('buildAddItemXml', () => {
     expect(xml).not.toContain('<ScheduleTime>')
     expect(xml).toContain('<ConditionDescription>Kleiner Fleck</ConditionDescription>')
     expect(xml).toContain(
-      '<ShippingServicePriority>4</ShippingServicePriority><ShippingService>DE_Pickup</ShippingService><ShippingServiceCost>0.00</ShippingServiceCost>'
+      '<ShippingServicePriority>2</ShippingServicePriority><ShippingService>DE_Paket</ShippingService><ShippingServiceCost>5.79</ShippingServiceCost>'
+    )
+    expect(xml).toContain(
+      '<ShippingServicePriority>3</ShippingServicePriority><ShippingService>DE_Pickup</ShippingService><ShippingServiceCost>0.00</ShippingServiceCost>'
     )
     expect(xml).toContain('<Description>&lt;p&gt;Gut erhalten.&lt;/p&gt;\n&lt;ul&gt;')
     // no returns is part of the listing; no business policies are referenced

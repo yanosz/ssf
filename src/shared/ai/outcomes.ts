@@ -1,6 +1,6 @@
 import { wholeEuros } from '../kleinanzeigen'
 import { langOf } from '../lang'
-import { NO_TIER, offeredTiers } from '../shipping/dhl'
+import { NO_TIER, listingShipping } from '../shipping/dhl'
 import type {
   AiCostByProvider,
   BarcodeCheck,
@@ -140,7 +140,7 @@ export function applyPriceOutcome(offer: Offer, outcome: PriceOutcome): Offer {
       outcome.cost
     )
   }
-  const noShipping = !proposal.shippingWorthIt || offeredTiers(offer).length === 0
+  const noShipping = !proposal.shippingWorthIt || listingShipping(offer).options.length === 0
   return addAiCost(
     {
       ...offer,

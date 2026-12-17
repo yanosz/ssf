@@ -9,7 +9,8 @@ import type { ShippingTier } from './dhlPrices'
  * Source, checked 2026-11-29: myhermes.de/preise/paeckchen-paket (price list valid from
  * 2026-03-02). Päckchen: tracking, liability 50 EUR; Pakete: tracking, liability 500 EUR.
  * eBay service codes from GeteBayDetails on ebay.de, each accepted by VerifyAddItem the same
- * day. Left out: XXL (33,99 EUR, extra rule for the third side) and the bulky-goods surcharge.
+ * day. Only the Päckchen is listed with its own code; a Paket goes out as the carrier-neutral
+ * "Paketversand" (Id 8, `listingShipping`). Left out: XXL (33,99 EUR, extra rule for the third side) and the bulky-goods surcharge.
  */
 
 const hermes = (

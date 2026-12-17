@@ -8,7 +8,7 @@ import {
 } from '@shared/kleinanzeigen'
 import { canBeRevised, partsText, unsentParts } from '@shared/ebay/revise'
 import { composeDescription } from '@shared/listingText'
-import { offeredTiers } from '@shared/shipping/dhl'
+import { listingShipping, type ShippingOption } from '@shared/shipping/dhl'
 import { handlingDaysFor, parseIsoDate } from '@shared/shipping/handling'
 import type { ConditionOption, Offer } from '@shared/types'
 import { api } from '../api'
@@ -34,6 +34,10 @@ const STAGE_LABEL: Record<Offer['status'], string> = {
   live: 'Online',
   sold: 'Verkauft'
 }
+
+/** A shipping option under the name the buyer sees, with what it means for me (Id 8). */
+const optionText = (o: ShippingOption): string =>
+  `${o.name} ${eur(o.priceEur)}${o.kind === 'parcel' ? ' (DHL oder Hermes, du wählst)' : ''}`
 
 /** Zusammenfassung (Id 9): everything that goes to eBay, on one page, plus what is missing. */
 export function SummaryStep({ offer, onChange, ai }: Props): React.JSX.Element {
@@ -156,7 +160,7 @@ export function SummaryStep({ offer, onChange, ai }: Props): React.JSX.Element {
   const revisable = canBeRevised(offer.status) && offer.ebay.itemId !== null
   const unsent = revisable ? unsentParts(offer) : null
   const pending = unsent !== null && unsent.length > 0
-  const tiers = offeredTiers(offer)
+  const shipping = listingShipping(offer).options
   const kleinanzeigenPriceEur = kleinanzeigenPrice(offer)
   const handlingDays = offer.shipByDate
     ? handlingDaysFor(now, parseIsoDate(offer.shipByDate))
@@ -239,8 +243,8 @@ export function SummaryStep({ offer, onChange, ai }: Props): React.JSX.Element {
           )}
           <dt>Versand</dt>
           <dd>
-            {tiers.length > 0
-              ? `${tiers.map((t) => `${t.name} ${eur(t.priceEur)}`).join(', ')}, Abholung`
+            {shipping.length > 0
+              ? `${shipping.map(optionText).join(', ')}, Abholung`
               : 'nur Abholung'}
             {offer.shipByDate &&
               handlingDays !== null &&

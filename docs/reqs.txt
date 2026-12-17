@@ -141,8 +141,8 @@ Name: Condition input
   conditionDescription (which eBay takes for used items only, 1000 characters at most). No AI
   rewriting, so a defect can never get softened.
 - The description eBay gets is composed by the app, always in this order: description
-  sentence, bullet points, condition, "Lieferumfang wie abgebildet.", the private-sale line
-  (Id 11) last (src/shared/listingText.ts).
+  sentence, bullet points, condition, "Lieferumfang wie abgebildet.", the parcel line when a
+  parcel is offered (Id 8), the private-sale line (Id 11) last (src/shared/listingText.ts).
 - The condition is said once: if the draft has a bullet point starting with "Zustand:", my
   text takes its place; otherwise it is a paragraph of its own. Same for Kleinanzeigen (Id 32).
 
@@ -179,19 +179,39 @@ Name: Shipping
 - Pickup is offered on every listing. Shipping is offered in addition when it makes sense; the
   AI's "worth it" verdict (Id 7) only preselects, I decide in Versand.
 - The buyer pays shipping at list price; it is never part of the item price.
-- Up to three shipping options, the buyer chooses: the cheapest low-cost one without insurance
-  (Warensendung up to 1 or 2 kg, DHL Päckchen S/M, Hermes Päckchen), the cheapest fitting DHL
-  Paket (2/5/10/20/31,5 kg) and the cheapest fitting Hermes Paket (S/M/L/XL). Each can be set
-  to another tier or switched off. In the listing: cheapest first, pickup last, a tier chosen
-  twice listed once.
-- Why both carriers: DHL charges by weight, Hermes by size (longest plus shortest side, the
-  same price up to 25 kg; XL up to 31,5 kg), which makes heavy things affordable.
+- Versand has three slots: the cheapest low-cost option without insurance (Warensendung up to
+  1 or 2 kg, DHL Päckchen S/M, Hermes Päckchen), the cheapest fitting DHL Paket
+  (2/5/10/20/31,5 kg) and the cheapest fitting Hermes Paket (S/M/L/XL). Each can be set to
+  another tier or switched off; the Hermes slot also takes the Hermes Päckchen.
+- The buyer never chooses the carrier. The listing carries at most two options besides pickup:
+  - the low-cost option under its own name and eBay service code;
+  - one parcel option, "Paketversand" (eBay code DE_Paket, no carrier), whenever the DHL or the
+    Hermes slot (or both) holds a tier, at the lower price of the two. Also when only one
+    carrier fits: never a parcel option named after a carrier. I pick DHL or Hermes after the
+    sale.
+  A tier the low-cost slot already offers (the Hermes Päckchen in both) is listed once, as the
+  low-cost option, and does not count for the parcel. Cheapest first, pickup last.
+- Why: I do not know beforehand which box I will have, and the real parcel is now and then a
+  few mm over a Hermes size limit or a few grams over a DHL weight limit, so the estimate
+  cannot promise a carrier; once the buyer had picked the Hermes that was harder for me to
+  reach. Why both carriers at all: DHL charges by weight, Hermes by size (longest plus
+  shortest side, the same price up to 25 kg; XL up to 31,5 kg), which makes heavy things
+  affordable.
+- With a parcel option the description says, after the scope line and before the private-sale
+  line: "Das Paket wird je nach Verfügbarkeit mit DHL oder Hermes gesendet. Versand an
+  Packstation nur nach Absprache." Without one, no such line. Why: Hermes cannot deliver to a
+  Packstation, and DHL can cost far more or not take the box at all (the slot track would have
+  cost 8,50 EUR more), so a Packstation needs an agreement before the purchase. The listing
+  only says so; Packstation is not excluded in eBay's ship-to settings.
 - Size and weight are the AI's estimate (Id 5). Box = item + 10 cm on each dimension; padded
   envelope for a Warensendung = item + 2 cm. What fits no tier is pickup only.
 - Price tables with limits, eBay service codes and sources: src/shared/shipping/dhlPrices.ts
   and hermesPrices.ts. Check them every January, when DHL changes prices.
-- `offeredTiers(offer)` (src/shared/shipping/dhl.ts) is the one list the listing, Versand, the
-  Zusammenfassung and the price proposal use.
+- `listingShipping(offer)` (src/shared/shipping/dhl.ts) gives the options (name the buyer
+  sees, eBay code, price, the tiers behind them) and the description line; it is the one list
+  the listing, Versand, the Zusammenfassung and the price proposal (cheapest option) use.
+  Versand says what the listing carries, what "Paketversand" means and the sentence that goes
+  into the description.
 - Shipping goes inline into the listing together with the handling time (Id 26); no shipping
   business policy (Id 10).
 - Everything computed here is a proposal I check in Versand before anything goes to eBay.
@@ -438,6 +458,10 @@ Not yet seen in real use, as far as the notes say; strike what has been seen sin
 - "Bei eBay ändern" (Id 9): not yet seen: changed pictures or prices (the second call for the
   minimum of Preisvorschläge), a DeletedField, a scheduled listing, an auction with bids.
 - eBay login in the system browser with a passkey (Id 10).
+- "Paketversand" (DE_Paket, Id 8): only seen in eBay's Sell Metadata list for EBAY_DE
+  (production, 2026-12-17). Not yet: VerifyAddItem or AddItem with it, how the listing page
+  on ebay.de shows it and the parcel line, a buyer asking for a Packstation, and "Bei eBay
+  ändern" on a running listing that still names DHL and Hermes.
 - The start refresh's message (Id 9): seen in a test instance on a copy of my data
   (production, two relists set back by hand), not yet in my own app; some offers failing
   (network) is unseen.
@@ -882,7 +906,8 @@ Why: drafts were redundant and not catchy; similar bullet points put load on the
   - Never adds a fact and never drops what a buyer must know (defects, wear, missing parts,
     size, what is included with counts, compatibility). Defects are never softened.
   - The condition is said once (Id 6): what my condition text says is not repeated.
-  - The lines the app adds itself (Lieferumfang, private sale) are dropped if repeated.
+  - The lines the app adds itself (Lieferumfang, parcel line, private sale) are dropped if
+    repeated.
 - Mild wording the review adds on its own ("für Bastler und Sammler") is fine with me: it
   is no fact a buyer could hold me to. The prompt does not ask for it.
 - The prompt carries eBay's own German sentences on descriptions verbatim (copied 2026-12-01

@@ -1,6 +1,12 @@
 import { ENVELOPE_PADDING_CM, boxSizeFor, type Dimensions } from './boxSize'
 import type { Offer } from '../types'
-import { DHL_TIERS, type Carrier, type ShippingTier, type TierKind } from './dhlPrices'
+import {
+  DHL_TIERS,
+  EBAY_PARCEL_SERVICE,
+  type Carrier,
+  type ShippingTier,
+  type TierKind
+} from './dhlPrices'
 import { HERMES_TIERS } from './hermesPrices'
 
 /** Every tier the app knows, DHL and Hermes. */
@@ -41,8 +47,8 @@ export function cheapestTier(
 }
 
 /**
- * The shipping options a listing can carry besides pickup (Id 8): one low-cost option and one
- * option of each carrier, so the buyer chooses between DHL and Hermes.
+ * The slots I fill in Versand (Id 8): one low-cost option, a DHL and a Hermes parcel. The
+ * parcels become one carrier-neutral option in the listing (`listingShipping`).
  */
 type ShippingSlot = 'cheap' | 'dhl' | 'hermes'
 export const SHIPPING_SLOTS: ShippingSlot[] = ['cheap', 'dhl', 'hermes']
@@ -123,25 +129,79 @@ export function resolveTier(
   return estimate ? estimate[slot] : null
 }
 
+/** The offer fields that decide its shipping options. */
+export type ShippingFields = Pick<
+  Offer,
+  | 'dimensionsCm'
+  | 'weightKg'
+  | 'shippingCheapTierId'
+  | 'shippingInsuredTierId'
+  | 'shippingHermesTierId'
+>
+
 /**
- * The shipping options an offer carries besides pickup, cheapest first: what the listing gets
- * and what the buyer chooses from. Each tier once, even if two slots name the same one.
+ * One shipping option of the listing besides pickup (Id 8), as the buyer sees it.
+ * - 'tier': the low-cost tier, under its own name and service code.
+ * - 'parcel': "Paketversand" (DE_Paket) at the lower price of the DHL and the Hermes parcel that
+ *   are there (`tiers`, DHL first); I pick the carrier after the sale.
  */
-export function offeredTiers(
-  offer: Pick<
-    Offer,
-    | 'dimensionsCm'
-    | 'weightKg'
-    | 'shippingCheapTierId'
-    | 'shippingInsuredTierId'
-    | 'shippingHermesTierId'
-  >
-): ShippingTier[] {
+export interface ShippingOption {
+  kind: 'tier' | 'parcel'
+  /** The name the buyer sees on ebay.de (for a 'tier' the tier's name). */
+  name: string
+  ebayService: string
+  priceEur: number
+  tiers: ShippingTier[]
+}
+
+/** The line in the eBay description when a parcel is offered (Id 8); Jan's wording. */
+export const PARCEL_LINE =
+  'Das Paket wird je nach Verfügbarkeit mit DHL oder Hermes gesendet. Versand an Packstation nur nach Absprache.'
+
+/**
+ * What the listing carries besides pickup (Id 8), the one list the listing, Versand, the
+ * Zusammenfassung and the price proposal use: the options, cheapest first, and the line for the
+ * description (null = none). The buyer never chooses the carrier: whatever the DHL and the
+ * Hermes slot hold becomes one "Paketversand" at the lower price, also when only one carrier
+ * fits, because the real box may end up a few mm or grams over the estimate. A tier that the
+ * low-cost slot already offers counts once, as the low-cost option.
+ */
+export function listingShipping(offer: ShippingFields): {
+  options: ShippingOption[]
+  descriptionLine: string | null
+} {
   const estimate = estimateShipping(offer.dimensionsCm, offer.weightKg)
-  const tiers = new Map<string, ShippingTier>()
-  for (const slot of SHIPPING_SLOTS) {
+  const seen = new Set<string>()
+  const slotTier = (slot: ShippingSlot): ShippingTier | null => {
     const tier = resolveTier(offer[SLOT_FIELD[slot]], estimate, slot)
-    if (tier) tiers.set(tier.id, tier)
+    if (!tier || seen.has(tier.id)) return null
+    seen.add(tier.id)
+    return tier
   }
-  return [...tiers.values()].sort((a, b) => a.priceEur - b.priceEur)
+  const options: ShippingOption[] = []
+  const cheap = slotTier('cheap')
+  if (cheap) {
+    options.push({
+      kind: 'tier',
+      name: cheap.name,
+      ebayService: cheap.ebayService,
+      priceEur: cheap.priceEur,
+      tiers: [cheap]
+    })
+  }
+  const parcels = [slotTier('dhl'), slotTier('hermes')].filter((t): t is ShippingTier => !!t)
+  if (parcels.length > 0) {
+    options.push({
+      kind: 'parcel',
+      name: 'Paketversand',
+      ebayService: EBAY_PARCEL_SERVICE,
+      priceEur: Math.min(...parcels.map((t) => t.priceEur)),
+      tiers: parcels
+    })
+  }
+  // stable: at the same price the low-cost option stays before the parcel
+  return {
+    options: options.sort((a, b) => a.priceEur - b.priceEur),
+    descriptionLine: parcels.length > 0 ? PARCEL_LINE : null
+  }
 }

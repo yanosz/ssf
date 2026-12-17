@@ -109,6 +109,8 @@ describe('normalizeReview', () => {
           '1x Trafo',
           '  ',
           'Lieferumfang wie abgebildet',
+          'Das Paket wird je nach Verfügbarkeit mit DHL oder Hermes gesendet',
+          'Versand an Packstation nur nach Absprache.',
           PRIVATE_SALE_LINE
         ],
         note: ' Gekürzt. ',
